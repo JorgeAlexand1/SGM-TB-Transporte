@@ -14,17 +14,17 @@
 | **Usabilidad** | Reconocibilidad / protección frente a errores | Datos simulados con cinta e insignia; filtros reales/simulados; interfaz en español (es_EC); menús por perfil; llegada calculada y choques de horario. Finalización automática con salvaguardas contra cierres accidentales (pasar cerca del destino al salir, llegar demasiado pronto, posiciones antiguas, fuera de orden, duplicadas o provisionales) | CP-17, CP-22, CP-26, CP-30, CP-44, CP-45 |
 | | Operabilidad / accesibilidad (29/11) | El conductor no usa Odoo (solo Traccar Client) y no tiene que finalizar; estudiantes consultan buses y horarios sin cuenta en una página de una columna para el celular, con avisos de información desactualizada | CP-42, CP-49 |
 | | Operabilidad | Formulario de bus 61 → 15 campos; registro + programación 12 → 5 datos (medición de interfaz, sin usuarios reales) | CP-35, `MEJORA_CONTINUA.md` §7 y §10 |
-| **Fiabilidad** | Madurez | 0 fallos en 165 pruebas Odoo + 175 pytest + 7 de interfaz + 3 en vivo (29/11, BD desechable); 0 bugs SonarQube (28/11) | `PLAN_PRUEBAS.md` §3 |
+| **Fiabilidad** | Madurez | 0 fallos en 165 pruebas Odoo + 175 pytest + 7 de interfaz + 3 en vivo (29/11, BD desechable); SonarQube (29/11, `fcaf32b`): Fiabilidad **C** (3 hallazgos: `pytz` en 2 archivos y `parseInt` en `dashboard.js`, sin defectos funcionales) | `PLAN_PRUEBAS.md` §3 |
 | | Disponibilidad | El receptor GPS público (Quick Tunnel) se perdió en las 3 suspensiones del servidor del 27/11 | Caso B, `MEJORA_CONTINUA.md` §9 |
 | | Tolerancia a fallos | Traccar caído → log con error y el cron sigue (4 fallos el 26/11, recuperados solos); cada bus se sincroniza aislado (savepoint). Un error al finalizar automáticamente no impide guardar posiciones; el administrador puede finalizar a mano | tests GPS, CP-47 |
 | | Recuperabilidad | Traccar Client guarda las posiciones sin conexión; desde D-11 la conciliación horaria las importa (completitud 100 % en `transporte_dev`, 29/11); la Quick Tunnel sigue exigiendo URL nueva | CP-41, `MEJORA_CONTINUA.md` §13 |
 | | Integridad de datos | UNIQUE de posiciones (0 duplicados en `transporte_dev`), integridad 100 %, exactitud 100 % (1 356 posiciones reales), completitud 100 % tras D-11. Una posición atrasada o con id provisional no cierra un recorrido | CP-14, CP-19, CP-41, CP-45, CP-47 |
-| **Seguridad** | Confidencialidad | RBAC (Consulta / Administrador; botones del recorrido solo para el administrador); defecto D-02 corregido. Consulta pública: el anónimo no tiene permisos sobre modelos, solo GET, datos en lista blanca (sin coordenadas de buses, ids de dispositivos, conductores, logs ni tokens), backend con login | CP-18, CP-49–CP-51 |
+| **Seguridad** | Confidencialidad | RBAC (Consulta / Administrador; botones del recorrido solo para el administrador); defecto D-02 corregido. Consulta pública: el anónimo no tiene permisos sobre modelos, solo GET, datos en lista blanca (sin coordenadas de buses, ids de dispositivos, conductores, logs ni tokens), backend con login. SonarQube (29/11, `fcaf32b`): Seguridad **B** (2 hallazgos por uso de `pytz`), **0** Security Hotspots | CP-18, CP-49–CP-51 |
 | | Autenticidad | Webhook con Bearer en tiempo constante; 401 sin token | tests GPS |
 | | Responsabilidad | Chatter con seguimiento en viajes e incidencias; incidencias automáticas no borrables; cada recorrido guarda si lo finalizó el GPS o el administrador (`metodo_finalizacion`) y un mensaje con la posición Traccar de llegada | CP-15, CP-42 |
 | **Mantenibilidad** | Modularidad | 4 módulos con dependencias unidireccionales; lógica pura en `lib/`; una función por regla de detección | — |
-| | Capacidad de prueba | Cobertura `lib/` 97–99 % (ramas; `finalizacion.py` 100 %); reglas de finalización en funciones puras probadas con pytest; `scripts/ejecutar_pruebas.sh` | — |
-| | Analizabilidad / modificabilidad | SonarQube (§2, 28/11): mantenibilidad A, deuda 0,1 %, duplicación 0,2 %; tolerancias parametrizadas sin tocar código | — |
+| | Capacidad de prueba | Cobertura `lib/` en SonarQube **97,6 %** (29/11, `fcaf32b`; `finalizacion.py` 100 % en pytest); reglas de finalización en funciones puras probadas con pytest; `scripts/ejecutar_pruebas.sh` | — |
+| | Analizabilidad / modificabilidad | SonarQube (§2, 29/11, `fcaf32b`): mantenibilidad **A** (69 hallazgos), duplicación **0,2 %**; tolerancias parametrizadas sin tocar código | — |
 | **Portabilidad** | Instalabilidad | Docker Compose; perfiles `tunel` y `tunel-fijo` | `GUIA_INSTALACION.md` |
 
 ## 2. SonarQube
@@ -114,22 +114,28 @@ Puntos de seguridad revisados manualmente (aunque SonarQube no los marcó):
 - `wizard/simulacion.py` ejecuta SQL directo (`SELECT LEAST(MIN(...))`): consulta fija, sin parámetros del usuario.
 - Popups de los mapas: nombres de rutas/paradas escapados (`escape`) para evitar XSS almacenado.
 
-### Estado del análisis final sobre `b927df7` (29/11/2026)
+### Análisis final de SonarQube (29/11/2026 · commit `fcaf32b` · evidencia `docs/evidencias/sonarqube_20261129.txt`)
 
-El último análisis completo registrado corresponde al **28/11/2026** sobre el commit `85f3201` (`docs/evidencias/sonarqube_20261128.json`), ejecutado en un servidor efímero (`sgmtb_sonarqube --rm`) que dejó de existir al finalizar esa sesión.
+El análisis final se ejecutó el **29/11/2026** sobre el commit `fcaf32b` (incluye D-11/D-15, roles, consulta pública, finalización automática por GPS y cierre documental).
 
-Al intentar ejecutar el análisis final el **29/11/2026** sobre `b927df7` (para incluir D-11/D-15 en `ef3ee44` y roles/consulta pública/finalización automática en `4fc9bdb`):
-- **Impedimento técnico:** el contenedor `sonarqube` (`26.3.0.120487`) disponible en el host corresponde a una instancia distinta (`server id` diferente al de `backups/sonar/scanner.log`) y **no se dispone de `SONAR_TOKEN` ni de credenciales de administrador** en el entorno (`.env` ni variables de sistema) para autenticar el escáner sin crear un proyecto nuevo ni alterar credenciales.
-- Por rigor académico, **no se inventan métricas** para `b927df7`; las cifras oficiales vigentes de SonarQube son las del **28/11/2026** (`85f3201`: Quality Gate Aprobado, 0 bugs, 0 vulnerabilidades, 0 hotspots, 58 code smells / A, 0,2 % duplicación, 97,2 % cobertura sobre `lib/`). La cobertura de `lib/` tras `4fc9bdb` se validó con `pytest` (`175/175` OK, `finalizacion.py` 100 %).
+| Métrica (Overall Code) | 20/11/2026 (línea base) | 28/11/2026 (`85f3201`) | 29/11/2026 (`fcaf32b`) |
+| :--- | :-: | :-: | :-: |
+| Quality Gate | Aprobado | Aprobado | **Pendiente de verificación** *(API local responde `401` sin token)* |
+| Cobertura (`lib/`) | 97,2 % | 97,2 % | **97,6 %** |
+| Duplicación | 0,3 % | 0,2 % | **0,2 %** |
+| Mantenibilidad (rating / hallazgos) | A / 64 | A / 58 | **A / 69** |
+| Seguridad (rating / hallazgos) | A / 0 | A / 0 | **B / 2** |
+| Fiabilidad (rating / hallazgos) | A / 0 | A / 0 | **C / 3** |
+| Security Hotspots | 0 | 1 → 0 | **0** |
 
-**Pasos mínimos para ejecutar el análisis final en cuanto el usuario genere/ingrese un token:**
-```bash
-# 1. Entrar a http://localhost:9000 (admin) -> My Account -> Security -> Generate Token
-# 2. Actualizar los XML de cobertura con rutas del contenedor (Windows):
-sed "s#<source>[^<]*</source>#<source>/usr/src/addons/transporte_gps_traccar/lib</source>#" backups/coverage-transporte_gps_traccar.xml > backups/sonar/coverage-transporte_gps_traccar.xml
-sed "s#<source>[^<]*</source>#<source>/usr/src/addons/transporte_calidad/lib</source>#" backups/coverage-transporte_calidad.xml > backups/sonar/coverage-transporte_calidad.xml
-# 3. Ejecutar el escáner sobre el proyecto existente sgm-tb-transporte:
-docker run --rm --network host -e SONAR_HOST_URL=http://localhost:9000 -e SONAR_TOKEN=<tu_token> \
-  -v "$PWD:/usr/src" -w /usr/src sonarsource/sonar-scanner-cli \
-  -Dsonar.python.coverage.reportPaths=backups/sonar/coverage-transporte_gps_traccar.xml,backups/sonar/coverage-transporte_calidad.xml
-```
+**Identificación, regla y justificación técnica de los hallazgos de Seguridad y Fiabilidad (`fcaf32b`):**
+
+1. **Uso de `pytz` en `addons/transporte_calidad/wizard/simulacion.py` (líneas 9, 53, 55, 80)** — Regla **`python:S6890`** *(seguridad / fiabilidad)*.
+   - *Contexto:* convierte fechas y horas de simulación entre `America/Guayaquil` y `UTC` (`pytz.timezone`, `pytz.utc.localize`).
+   - *Justificación y decisión:* Odoo 16 utiliza `pytz` de forma nativa en su núcleo para el manejo de zonas horarias (`self.env.user.tz` y campos `Datetime`). Se decide **mantener temporalmente `pytz`** por compatibilidad con Odoo 16, sujeto a validación posterior ante una eventual migración a `zoneinfo`. No se clasifica como falso positivo ni se ha modificado el código.
+2. **Uso de `pytz` en `addons/transporte_ui/models/transporte_consulta_publica.py` (líneas 12, 33, 40, 53)** — Regla **`python:S6890`** *(seguridad / fiabilidad)*.
+   - *Contexto:* convierte marcas temporales `UTC` a la hora local `America/Guayaquil` para la vista pública de solo lectura (`/transporte/consulta`).
+   - *Justificación y decisión:* mismo criterio de compatibilidad con el ecosistema de fechas de Odoo 16. Se decide **mantener temporalmente `pytz`**, sujeto a validación posterior.
+3. **Preferencia por `Number.parseInt()` en `addons/transporte_calidad/static/src/js/dashboard.js` (línea 97)** — Regla **`javascript:S7773`** *(fiabilidad)*.
+   - *Contexto:* `parseInt(valor) || false` al leer los filtros `<select>` de `ruta_id` y `vehicle_id`.
+   - *Justificación y decisión:* hallazgo de estilo/robustez estática en JavaScript sin impacto funcional sobre identificadores enteros de Odoo. Por restricción de cierre técnico (no alterar código funcional en producción), queda registrado como mejora menor pendiente.

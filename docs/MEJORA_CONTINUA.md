@@ -733,3 +733,10 @@ El 29/11/2026 se ejecutó el recorrido real `VJ/2026/00083` sobre la ruta `prueb
   - **Finalización automática por GPS** al detectar la llegada a la última parada (`metodo_finalizacion = 'gps'`, 48 m del punto, sin clic manual).
 - **Observación de mejora continua:** se registró un hueco de señal GPS de `11,4 min` (`INC-00056`, `perdida_senal`), lo que reafirma la necesidad de mantener el intervalo de Traccar Client en `≤ 30 s` y sin ahorro de batería en el teléfono durante las pruebas de campo.
 - **Evidencias:** `docs/evidencias/recorrido_vj2026_00083_20261129.txt` y capturas `vj2026_00083_*_20261129.png`. Se conserva `VJ/2026/00080` («Jorge-prueba 1», 27/11, marcado manual) como evidencia previa diferenciada.
+
+### 14.1 Cierre de verificación y actuación PDCA sobre el análisis final de SonarQube (29/11/2026)
+
+En continuidad con la disciplina de verificación estática y mantenibilidad establecida en el segundo ciclo PDCA (§5), el análisis final de SonarQube ejecutado el **29/11/2026** sobre el commit `fcaf32b` aporta evidencia en las etapas **CHECK** y **ACT**:
+
+- **CHECK (verificación):** el panel *Overall Code* confirma cobertura sobre `lib/` de **97,6 %**, duplicación de **0,2 %**, **0** *Security Hotspots* y mantenibilidad **A** (69 hallazgos). En Seguridad (**B**, 2 hallazgos) y Fiabilidad (**C**, 3 hallazgos), todos los avisos corresponden exclusivamente al uso de `pytz` (`python:S6890` en `simulacion.py` y `transporte_consulta_publica.py`) y a `parseInt` en `dashboard.js` (`javascript:S7773`), sin defectos funcionales ni vulnerabilidades explotables en los flujos verificados. El estado del Quality Gate queda pendiente de verificación por falta de token de acceso a la API local.
+- **ACT (actuación):** se estandariza como decisión técnica **mantener temporalmente `pytz`** por compatibilidad con Odoo 16 (sujeto a validación posterior ante una eventual migración a `zoneinfo`), sin clasificar el hallazgo como falso positivo ni alterar código operativo en el cierre, y se registra `Number.parseInt()` en `dashboard.js` como mejora menor pendiente para el próximo mantenimiento.

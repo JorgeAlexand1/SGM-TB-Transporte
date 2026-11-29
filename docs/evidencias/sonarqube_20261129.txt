@@ -1,0 +1,22 @@
+# Evidencia — Análisis Final de SonarQube
+# Fecha: 29/11/2026 | Commit analizado: fcaf32b | Proyecto: sgm-tb-transporte
+
+## 1. Resultados del panel Overall Code
+- Quality Gate: Pendiente de verificación (API local http://localhost:9000/api/qualitygates/project_status?projectKey=sgm-tb-transporte devuelve 401 sin token de autenticación)
+- Cobertura (lib/): 97,6 %
+- Duplicación: 0,2 %
+- Mantenibilidad: A (69 hallazgos)
+- Seguridad: B (2 hallazgos)
+- Fiabilidad: C (3 hallazgos)
+- Security Hotspots: 0
+
+## 2. Detalle de hallazgos de Seguridad y Fiabilidad
+1. addons/transporte_calidad/wizard/simulacion.py (líneas 9, 53, 55, 80)
+   - Regla: python:S6890 (uso de pytz)
+   - Decisión: Mantener temporalmente pytz por compatibilidad con Odoo 16, sujeto a validación posterior. No clasificado como falso positivo ni corregido.
+2. addons/transporte_ui/models/transporte_consulta_publica.py (líneas 12, 33, 40, 53)
+   - Regla: python:S6890 (uso de pytz)
+   - Decisión: Mantener temporalmente pytz por compatibilidad con Odoo 16, sujeto a validación posterior. No clasificado como falso positivo ni corregido.
+3. addons/transporte_calidad/static/src/js/dashboard.js (línea 97)
+   - Regla: javascript:S7773 (preferencia por Number.parseInt())
+   - Decisión: Mejora menor de estilo/robustez estática sin impacto funcional en los IDs numéricos; registrada como pendiente sin modificar código funcional en el cierre.

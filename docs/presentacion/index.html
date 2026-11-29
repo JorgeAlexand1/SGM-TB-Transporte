@@ -292,23 +292,23 @@
 <!-- 11 -->
 <section class="slide">
   <h2>Calidad del código: SonarQube</h2>
-  <p class="sub">Quality Gate aprobado · análisis del 28/11 sobre el código actual (9 130 líneas) · línea base 20/11 conservada</p>
+  <p class="sub">Análisis final del 29/11/2026 sobre fcaf32b (Overall Code) · Quality Gate pendiente de verificación</p>
   <div class="cols c4" style="margin-bottom:20px">
-    <div class="tarjeta"><div class="cifra">0</div><div class="etq">bugs y vulnerabilidades (igual que el 20/11)</div></div>
-    <div class="tarjeta"><div class="cifra">1→0</div><div class="etq">security hotspot (archivo fijo en /tmp, D-13, corregido)</div></div>
-    <div class="tarjeta"><div class="cifra">58</div><div class="etq">code smells, mantenibilidad A (64 el 20/11)</div></div>
-    <div class="tarjeta"><div class="cifra">0,1<small> %</small></div><div class="etq">deuda (243 min) · duplicación 0,2 %</div></div>
+    <div class="tarjeta"><div class="cifra">97,6<small> %</small></div><div class="etq">cobertura de lógica (lib/) · 0,2 % duplicación</div></div>
+    <div class="tarjeta"><div class="cifra">0</div><div class="etq">security hotspots (1→0 tras D-13 el 28/11)</div></div>
+    <div class="tarjeta"><div class="cifra">A · 69</div><div class="etq">mantenibilidad (69 hallazgos)</div></div>
+    <div class="tarjeta"><div class="cifra">B · C</div><div class="etq">seguridad (2: pytz) · fiabilidad (3: pytz + parseInt)</div></div>
   </div>
   <table>
     <tr><th>ISO/IEC 25010</th><th>Evidencia</th></tr>
     <tr><td>Adecuación funcional</td><td>51 casos trazados a requisitos (TRAZABILIDAD.md); dashboard = SQL</td></tr>
     <tr><td>Eficiencia de desempeño</td><td>Dashboard 29 ms con 60 recorridos; 21,1 ms de media en uso</td></tr>
     <tr><td>Usabilidad</td><td>Formulario de bus 61 → 15 campos; registro + programación 12 → 5 datos</td></tr>
-    <tr><td>Fiabilidad</td><td>Exactitud 100 %, 0 duplicados · disponibilidad y recuperabilidad débiles (caso B, D-11)</td></tr>
-    <tr><td>Seguridad · Mantenibilidad</td><td>Perfiles de Odoo, RPC restringido, webhook con Bearer · 4 módulos, cobertura 97 %</td></tr>
+    <tr><td>Fiabilidad</td><td>Exactitud 100 %, 0 duplicados · SonarQube C (pytz en 2 archivos + parseInt en dashboard.js)</td></tr>
+    <tr><td>Seguridad · Mantenibilidad</td><td>Perfiles Odoo, consulta pública lista blanca, Bearer · SonarQube B (pytz), mantenibilidad A</td></tr>
   </table>
-  <p style="margin-top:6px;font-size:13px;color:var(--suave)">SonarQube 26.3 (28/11) vs 26.8 (20/11): reglas algo distintas; los code smells se comparan de forma orientativa.</p>
-  <div class="pie"><span>docs/CALIDAD_SOFTWARE.md</span><span>11</span></div>
+  <p style="margin-top:6px;font-size:13px;color:var(--suave)">Decisión: se mantiene temporalmente <code>pytz</code> (python:S6890) por compatibilidad con Odoo 16, sujeto a validación posterior; <code>Number.parseInt()</code> (javascript:S7773) queda como mejora menor.</p>
+  <div class="pie"><span>docs/CALIDAD_SOFTWARE.md · docs/evidencias/sonarqube_20261129.txt</span><span>11</span></div>
 </section>
 
 <!-- 12 -->
