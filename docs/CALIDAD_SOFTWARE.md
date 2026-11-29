@@ -4,24 +4,26 @@
 
 | Característica | Subcaracterística | Evidencia en SGM-TB | Resultado |
 | :--- | :--- | :--- | :--- |
-| **Adecuación funcional** | Completitud | 22 RF y 14 RNF trazados a pruebas y evidencias (`TRAZABILIDAD.md`) | 36 casos en la matriz; 35 aprobados y 1 fallido (CP-36, D-11) |
+| **Adecuación funcional** | Completitud | 24 RF y 15 RNF trazados a pruebas y evidencias (`TRAZABILIDAD.md`) | Casos CP-01 a CP-51 en la matriz; CP-36 (línea base de D-11) falló y quedó corregido por CP-37/CP-41; los demás aprobados |
 | | Corrección | Fórmulas de KPIs verificadas contra registros (CP-11) y ejemplo del enunciado 08:15→08:23 (CP-05) | Correcto |
 | | Pertinencia | Inicio y dashboard responden las 11 preguntas del enunciado (`GUIA_DEMOSTRACION.md`) | Sí |
+| | Corrección – finalización automática (29/11) | El recorrido se cierra con la **hora GPS** de llegada a la última parada (antes, la hora del clic del administrador): el retraso de llegada y la duración real reflejan la llegada física. Misma evaluación que la finalización manual | CP-42, CP-48 |
 | **Eficiencia de desempeño** | Comportamiento temporal | Dashboard 29 ms con 60 recorridos; reevaluar 60 viajes / 8 664 posiciones 270 ms (CP-16, 28/11/2026); en `transporte_dev` 18,5 ms de media (p95 29 ms) | Cumple RNF-03 (< 3 s) |
 | | Utilización de recursos | Campos almacenados para agregaciones; consultas indexadas por fecha/bus/viaje | — |
 | **Compatibilidad** | Interoperabilidad | Traccar API REST + forward JSON; Traccar Client por OsmAnd sobre HTTPS (túnel) | Verificado de extremo a extremo con Traccar 6.17 real (CP-24) |
-| **Usabilidad** | Reconocibilidad / protección frente a errores | Datos simulados con cinta e insignia; filtros reales/simulados; interfaz en español (es_EC); menús por perfil; llegada calculada y choques de horario | CP-17, CP-22, CP-26, CP-30 |
+| **Usabilidad** | Reconocibilidad / protección frente a errores | Datos simulados con cinta e insignia; filtros reales/simulados; interfaz en español (es_EC); menús por perfil; llegada calculada y choques de horario. Finalización automática con salvaguardas contra cierres accidentales (pasar cerca del destino al salir, llegar demasiado pronto, posiciones antiguas, fuera de orden, duplicadas o provisionales) | CP-17, CP-22, CP-26, CP-30, CP-44, CP-45 |
+| | Operabilidad / accesibilidad (29/11) | El conductor no usa Odoo (solo Traccar Client) y no tiene que finalizar; estudiantes consultan buses y horarios sin cuenta en una página de una columna para el celular, con avisos de información desactualizada | CP-42, CP-49 |
 | | Operabilidad | Formulario de bus 61 → 15 campos; registro + programación 12 → 5 datos (medición de interfaz, sin usuarios reales) | CP-35, `MEJORA_CONTINUA.md` §7 y §10 |
-| **Fiabilidad** | Madurez | 0 fallos en 119 pruebas Odoo + 128 pytest + 7 de interfaz + 2 en vivo (28/11); 0 bugs SonarQube | — |
+| **Fiabilidad** | Madurez | 0 fallos en 165 pruebas Odoo + 175 pytest + 7 de interfaz + 3 en vivo (29/11, BD desechable); 0 bugs SonarQube (28/11) | `PLAN_PRUEBAS.md` §3 |
 | | Disponibilidad | El receptor GPS público (Quick Tunnel) se perdió en las 3 suspensiones del servidor del 27/11 | Caso B, `MEJORA_CONTINUA.md` §9 |
-| | Tolerancia a fallos | Traccar caído → log con error y el cron sigue (4 fallos el 26/11, recuperados solos); cada bus se sincroniza aislado (savepoint) | tests GPS, `METRICAS.md` §5.2 |
-| | Recuperabilidad | Traccar Client guarda las posiciones sin conexión; pero Odoo no importa las que llegan atrasadas (D-11) y la Quick Tunnel exige URL nueva | CP-36, §9.4 |
-| | Integridad de datos | UNIQUE de posiciones (0 duplicados en `transporte_dev`), integridad 100 %, exactitud 100 % (150 posiciones reales). **Completitud 14–100 % según el dispositivo** (D-11) | CP-14, CP-19, CP-36 |
-| **Seguridad** | Confidencialidad | RBAC (Consulta / Administrador); defecto D-02 corregido | CP-18 |
+| | Tolerancia a fallos | Traccar caído → log con error y el cron sigue (4 fallos el 26/11, recuperados solos); cada bus se sincroniza aislado (savepoint). Un error al finalizar automáticamente no impide guardar posiciones; el administrador puede finalizar a mano | tests GPS, CP-47 |
+| | Recuperabilidad | Traccar Client guarda las posiciones sin conexión; desde D-11 la conciliación horaria las importa (completitud 100 % en `transporte_dev`, 29/11); la Quick Tunnel sigue exigiendo URL nueva | CP-41, `MEJORA_CONTINUA.md` §13 |
+| | Integridad de datos | UNIQUE de posiciones (0 duplicados en `transporte_dev`), integridad 100 %, exactitud 100 % (1 356 posiciones reales), completitud 100 % tras D-11. Una posición atrasada o con id provisional no cierra un recorrido | CP-14, CP-19, CP-41, CP-45, CP-47 |
+| **Seguridad** | Confidencialidad | RBAC (Consulta / Administrador; botones del recorrido solo para el administrador); defecto D-02 corregido. Consulta pública: el anónimo no tiene permisos sobre modelos, solo GET, datos en lista blanca (sin coordenadas de buses, ids de dispositivos, conductores, logs ni tokens), backend con login | CP-18, CP-49–CP-51 |
 | | Autenticidad | Webhook con Bearer en tiempo constante; 401 sin token | tests GPS |
-| | Responsabilidad | Chatter con seguimiento en viajes e incidencias; incidencias automáticas no borrables | CP-15 |
+| | Responsabilidad | Chatter con seguimiento en viajes e incidencias; incidencias automáticas no borrables; cada recorrido guarda si lo finalizó el GPS o el administrador (`metodo_finalizacion`) y un mensaje con la posición Traccar de llegada | CP-15, CP-42 |
 | **Mantenibilidad** | Modularidad | 4 módulos con dependencias unidireccionales; lógica pura en `lib/`; una función por regla de detección | — |
-| | Capacidad de prueba | Cobertura `lib/` 97–99 % (ramas); `scripts/ejecutar_pruebas.sh` | — |
+| | Capacidad de prueba | Cobertura `lib/` 97–99 % (ramas; `finalizacion.py` 100 %); reglas de finalización en funciones puras probadas con pytest; `scripts/ejecutar_pruebas.sh` | — |
 | | Analizabilidad / modificabilidad | SonarQube (§2, 28/11): mantenibilidad A, deuda 0,1 %, duplicación 0,2 %; tolerancias parametrizadas sin tocar código | — |
 | **Portabilidad** | Instalabilidad | Docker Compose; perfiles `tunel` y `tunel-fijo` | `GUIA_INSTALACION.md` |
 

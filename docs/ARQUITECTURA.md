@@ -266,12 +266,49 @@ erDiagram
 
 ## 5. Esquema de Seguridad y Roles (RBAC)
 
-El sistema define dos grupos de usuarios en `security/transporte_security.xml`:
+Decisión del 29/11/2026: **Odoo es el sistema de administración y consulta; el conductor solo usa Traccar Client.**
+No hay aplicación móvil propia, portal de conductores ni autenticación propia.
 
-1. **Usuario Operativo (`group_transporte_user`):**
-   - Acceso de lectura a rutas, paradas, buses y conductores.
-   - Acceso de consulta a viajes y capacidad de ejecutar el botón *"Registrar Llegada Manual"* sobre paradas del viaje.
-2. **Administrador de Transporte (`group_transporte_manager`):**
-   - Permisos CRUD completos sobre todo el catálogo de rutas, paradas, configuración de flota, choferes y viajes.
-   - Capacidad de programar, cancelar o restablecer despachos.
+| Perfil | Cómo accede | Qué puede hacer |
+| :-- | :-- | :-- |
+| **Administrador de Operaciones** (`group_transporte_manager`) | Usuario de Odoo | Registrar buses (con su ID de Traccar), rutas, paradas y horarios; programar, **iniciar**, finalizar a mano, cancelar recorridos y marcar llegadas manuales; historial GPS, incidencias, 12 indicadores, mediciones y herramientas de calidad; ajustes. Los botones del recorrido solo se muestran a este grupo. |
+| **Usuario / Consulta** (`group_transporte_user`) | Usuario de Odoo (opcional) | Solo lectura de rutas, horarios, buses e indicadores (permisos `ir.model.access` sin escritura). Se conserva porque lo usan las reglas de acceso y las pruebas; **no es necesario** para consultar buses y horarios. |
+| **Conductor** | **Sin cuenta de Odoo**: Traccar Client en su celular | Transmite la posición del **dispositivo asociado al bus** (`fleet.vehicle.traccar_device_id`). El registro de conductores (`hr.employee`) y su asignación al recorrido siguen siendo opcionales y validados; no hay seguimiento personal del conductor. |
+| **Estudiantes y público** | **Sin cuenta**: página web `/transporte/consulta` | Solo lectura de rutas, paradas, horarios, próximas salidas, buses en recorrido, estado, próxima parada, llegada estimada y antigüedad del GPS. |
 
+### 5.1 Consulta pública (`transporte_ui/controllers/publico.py`)
+- Rutas `GET /transporte/consulta` (HTML, se refresca cada 60 s) y `GET /transporte/consulta/datos` (JSON), con
+  `auth='public'`. No existe ninguna ruta pública que escriba: un POST se rechaza.
+- El usuario anónimo **no recibe permisos** sobre ningún modelo. El controlador llama a
+  `transporte.consulta.publica._datos_publicos()` con `sudo()`; el método es privado (no invocable por RPC) y arma a
+  mano un diccionario con una **lista blanca** de datos operativos. Nunca devuelve coordenadas de los buses, ids de
+  dispositivos o de posiciones, ids internos, conductores, logs, tokens ni credenciales.
+- La llegada estimada solo se publica con GPS reciente; con GPS desactualizado o ausente se muestra el horario y un aviso.
+- No pide ni registra la ubicación de quien consulta. El backend (`/web`, `/web/dataset/call_kw`) sigue exigiendo sesión.
+- **Alcance:** funciona en el servidor y su red local. Publicarla por Internet (dominio, HTTPS, hosting permanente)
+  es una **mejora futura**; el túnel de Cloudflare actual solo expone el puerto GPS de Traccar, no Odoo.
+
+### 5.2 Ciclo de vida del recorrido: el administrador inicia, el GPS finaliza
+
+```mermaid
+stateDiagram-v2
+    [*] --> Borrador
+    Borrador --> Programado: Administrador · Programar (valida bus, horario y conductor si lo hay)
+    Programado --> EnCurso: Administrador · Iniciar (salida real)
+    EnCurso --> Completado: GPS · llegada a la última parada con progreso coherente (hora GPS)
+    EnCurso --> Completado: Administrador · Finalizar recorrido (hora del servidor)
+    Programado --> Cancelado: Administrador
+    EnCurso --> Cancelado: Administrador
+    Cancelado --> Borrador: Administrador
+    Completado --> [*]
+```
+
+Finalización automática (`transporte_gps_traccar`: `transporte.viaje._intentar_finalizacion_automatica`, lógica pura
+en `lib/finalizacion.py`), llamada al procesar posiciones nuevas (cron, conciliación o webhook). Exige: activada en
+*Ajustes Traccar*; recorrido en curso con salida real; bus con dispositivo; posición válida, real, con id definitivo
+de Traccar, más reciente que todas las ya asociadas (no fuera de orden) y con antigüedad ≤ 30 min; paso por la
+geocerca de la última parada (punto o tramo); y progreso coherente: ≥ 50 % del tiempo estimado hasta la última parada
+y haberse alejado del destino ≥ 50 % de la distancia primera → última parada (en rutas circulares, de la parada más
+lejana). No exige las paradas intermedias. La manual y la automática comparten `_completar_recorrido`: paradas
+pendientes → omitidas, bus → disponible y evaluación de calidad; solo cambia `metodo_finalizacion` y la procedencia de
+la hora de llegada.

@@ -78,6 +78,15 @@ class TransporteViaje(models.Model):
         tracking=True,
         help='Fecha y hora exacta en la que se finalizó el recorrido.'
     )
+    metodo_finalizacion = fields.Selection(
+        selection=[('manual', 'Manual (administrador)'), ('gps', 'Automática (GPS en la última parada)')],
+        string='Finalización',
+        readonly=True,
+        copy=False,
+        tracking=True,
+        help='Procedencia de la llegada real: hora del servidor al pulsar «Finalizar recorrido» o hora GPS de '
+             'llegada a la última parada.'
+    )
     state = fields.Selection(
         selection=[
             ('draft', 'Borrador'),
@@ -303,23 +312,34 @@ class TransporteViaje(models.Model):
             record.vehicle_id.write({'estado_operativo': 'en_servicio'})
 
     def action_completar(self):
-        """Finaliza el recorrido, liberando el bus a estado disponible únicamente si estaba en servicio."""
+        """Finalización MANUAL por el administrador: la llegada real es la hora del servidor (como siempre)."""
         for record in self:
             if record.state != 'in_progress':
                 raise UserError("Solo se pueden finalizar recorridos que estén 'En curso'.")
+        self._completar_recorrido(fields.Datetime.now(), 'manual')
 
+    def _completar_recorrido(self, hora_llegada, metodo='manual'):
+        """Cierre común a la finalización manual y a la automática por GPS.
+
+        Solo cambia la procedencia de la hora de llegada (`metodo`): las paradas pendientes pasan a omitidas, el
+        recorrido queda completado y el bus vuelve a disponible si estaba en servicio. Los módulos que evalúan la
+        calidad extienden este método, así ambos caminos producen el mismo resultado.
+        """
+        for record in self:
             # Marcar paradas que quedaron pendientes como omitidas
             pendientes = record.parada_line_ids.filtered(lambda p: p.estado_parada == 'pendiente')
             if pendientes:
                 pendientes.write({'estado_parada': 'omitida'})
 
             record.write({
-                'hora_llegada_real': fields.Datetime.now(),
+                'hora_llegada_real': hora_llegada,
+                'metodo_finalizacion': metodo,
                 'state': 'completed',
             })
             # Preservar el estado del bus si fue colocado en mantenimiento o fuera de servicio durante el viaje
             if record.vehicle_id.estado_operativo == 'en_servicio':
                 record.vehicle_id.write({'estado_operativo': 'disponible'})
+        return True
 
     def action_cancelar(self):
         """Cancela el recorrido y libera el bus si estaba en curso o programado."""
@@ -348,6 +368,7 @@ class TransporteViaje(models.Model):
                 'state': 'draft',
                 'hora_salida_real': False,
                 'hora_llegada_real': False,
+                'metodo_finalizacion': False,
             })
 
     def write(self, vals):

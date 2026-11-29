@@ -122,7 +122,7 @@
     <div class="tarjeta"><div class="icono">C</div><h3>transporte_core</h3><p>Buses (Fleet), conductores, rutas, paradas, horarios y despacho de viajes</p></div>
     <div class="tarjeta"><div class="icono">G</div><h3>transporte_gps_traccar</h3><p>Posiciones sin duplicados, geocercas por tramo, señal, mapa</p></div>
     <div class="tarjeta"><div class="icono i-ambar">Q</div><h3>transporte_calidad</h3><p>9 reglas, incidencias, 12 KPIs, dashboard, mapa de rutas, PDF</p></div>
-    <div class="tarjeta"><div class="icono i-verde">UI</div><h3>transporte_ui</h3><p>Inicio operativo, Buses en vivo, menús por perfil, login y tema propios</p></div>
+    <div class="tarjeta"><div class="icono i-verde">UI</div><h3>transporte_ui</h3><p>Inicio operativo, Buses en vivo, consulta pública sin cuenta, login y tema propios</p></div>
   </div>
   <div class="pie"><span>Dependencias unidireccionales · lógica pura en lib/ probada con pytest</span><span>3</span></div>
 </section>
@@ -220,7 +220,7 @@
   <div class="cols c3">
     <div class="tarjeta"><div class="icono">1</div><h3>Registrar</h3><p>Bus: identificación + ID de Traccar (formulario de 15 campos visibles). Ruta con ≥ 4 paradas, radio y minutos desde el origen</p></div>
     <div class="tarjeta"><div class="icono i-ambar">2</div><h3>Programar</h3><p>Ruta + bus + salida. Fecha y llegada estimada se calculan; conductor opcional; se rechazan choques de horario del bus</p></div>
-    <div class="tarjeta"><div class="icono i-verde">3</div><h3>Seguir</h3><p>Cron cada minuto → posiciones al recorrido en curso → geocerca por tramo marca las paradas «Atendida (GPS)»</p></div>
+    <div class="tarjeta"><div class="icono i-verde">3</div><h3>Seguir y finalizar</h3><p>El administrador inicia; cada minuto las posiciones marcan las paradas «Atendida (GPS)» y la llegada a la última parada finaliza el recorrido con la hora GPS</p></div>
   </div>
   <table style="margin-top:22px">
     <tr><th>Inicio y Buses en vivo muestran cada bus en un estado</th><th>Regla</th></tr>
@@ -229,7 +229,7 @@
     <tr><td>Última ubicación conocida</td><td>Posición antigua, mostrada con su fecha</td></tr>
     <tr><td>Sin información GPS</td><td>Sin posiciones reales (una simulada nunca se presenta como ubicación)</td></tr>
   </table>
-  <div class="pie"><span>Menús por perfil: Consulta (Inicio · Buses en vivo · Rutas y horarios) · Administrador (+ Operaciones · Seguimiento · Calidad)</span><span>7</span></div>
+  <div class="pie"><span>Administrador: opera en Odoo · Conductor: solo Traccar Client, sin cuenta · Público: /transporte/consulta, solo lectura y sin cuenta</span><span>7</span></div>
 </section>
 
 <!-- 8 -->
@@ -428,7 +428,7 @@
   <div class="cols c3">
     <div class="tarjeta"><div class="icono">1</div><h3>Registrar y asignar</h3><p>Bus con dispositivo GPS → ruta con ≥ 4 paradas y horarios → viaje programado e iniciado</p></div>
     <div class="tarjeta"><div class="icono i-ambar">2</div><h3>Recorrer</h3><p>Teléfono en datos móviles por el túnel: el bus en el mapa y las paradas «Atendida (GPS)»</p></div>
-    <div class="tarjeta"><div class="icono i-verde">3</div><h3>Evaluar</h3><p>Finalizar → Cumple / Incumple, incidencias automáticas, informe PDF y KPIs actualizados</p></div>
+    <div class="tarjeta"><div class="icono i-verde">3</div><h3>Evaluar</h3><p>Llegada a la última parada → finaliza solo (o el administrador) → Cumple / Incumple, incidencias, PDF y KPIs</p></div>
   </div>
   <div class="tarjeta" style="margin-top:26px">
     <h3>Plan B sin teléfono ni Internet</h3>

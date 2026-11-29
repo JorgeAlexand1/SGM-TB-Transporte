@@ -25,7 +25,7 @@
 | Sin métricas de calidad del servicio | 8 KPIs de transporte + 4 de calidad del software calculados en vivo |
 | Datos GPS inconsistentes | Rechazo de duplicados (UNIQUE), marcado de posiciones inválidas, señal desactualizada, verificación de exactitud contra Traccar |
 
-**Actores:** Administrador de operaciones (grupo *Administrador de Operaciones*), usuario de consulta (*Usuario / Consulta*), conductor (Traccar Client en su teléfono), Traccar Server (sistema externo).
+**Actores (decisión del 29/11/2026):** Administrador de operaciones (grupo *Administrador de Operaciones*: registra, programa, **inicia** y, si hace falta, finaliza recorridos), conductor (**solo Traccar Client** en su teléfono, sin cuenta de Odoo; el dispositivo GPS se asocia al bus), estudiantes y público (**consulta pública sin cuenta**, solo lectura), usuario de consulta interno (*Usuario / Consulta*, opcional) y Traccar Server (sistema externo). No hay aplicación móvil propia ni autenticación propia.
 
 ---
 
@@ -57,6 +57,8 @@ Prioridad: **A** = imprescindible para la evaluación, **M** = deseable. La colu
 | RF-20 | **Reportes**: informe PDF por recorrido, vistas pivot/gráfico de recorridos e incidencias. | M | Informe con horarios, paradas, desvío e incidencias. | CP-17 |
 | RF-21 | **Recorridos de prueba simulados** identificados como tales. | M | Todo viaje/posición/incidencia simulada lleva `simulado = True`, cinta «SIMULADO» y filtro «Solo reales» en el dashboard; posiciones con id negativo. | CP-13 |
 | RF-22 | **Tolerancias configurables** (retraso, adelanto, corredor, señal, duración). | A | Cambiar la tolerancia y «reevaluar» actualiza resultados e incidencias. | CP-15 |
+| RF-23 | **Finalización automática por GPS**: el recorrido en curso se finaliza cuando el bus llega a la última parada, sin intervención del conductor. Desactivable en *Ajustes Traccar*. | A | (1) Llegada real = hora GPS de llegada (interpolada en modo tramo), no la hora de sincronización. (2) Requiere recorrido en curso con salida real, bus con dispositivo y posición válida, real, con id definitivo, no fuera de orden y no más antigua que 30 min. (3) No finaliza si el bus pasa cerca del destino al inicio o antes de ≥ 50 % del tiempo estimado y del alejamiento esperado. (4) No exige paradas intermedias: las omitidas se conservan y se evalúan. (5) Idempotente; no toca recorridos cancelados o ya finalizados a mano. (6) Misma evaluación que la finalización manual. | CP-42–CP-48 |
+| RF-24 | **Consulta pública de buses y horarios** sin cuenta de Odoo (`/transporte/consulta`). | A | Rutas, paradas, horarios, próximas salidas, buses en recorrido, estado, próxima parada, llegada estimada (solo con GPS reciente) y aviso de información desactualizada. Sin geolocalización de quien consulta. | CP-49 |
 
 ---
 
@@ -64,7 +66,7 @@ Prioridad: **A** = imprescindible para la evaluación, **M** = deseable. La colu
 
 | ID | Característica ISO/IEC 25010 | Requisito | Criterio de aceptación | Verificación |
 | :--- | :--- | :--- | :--- | :--- |
-| RNF-01 | Seguridad – confidencialidad | Control de acceso por roles. | *Usuario / Consulta* solo lee; no puede crear incidencias (AccessError). | CP-18 |
+| RNF-01 | Seguridad – confidencialidad | Control de acceso por roles. | *Usuario / Consulta* solo lee; no puede crear incidencias ni operar recorridos (AccessError); los botones del recorrido solo se muestran al administrador. | CP-18, CP-51 |
 | RNF-02 | Seguridad – autenticidad | Webhook autenticado. | Sin `Authorization: Bearer <secreto>` válido → HTTP 401; comparación en tiempo constante. | tests GPS |
 | RNF-03 | Eficiencia – comportamiento temporal | Tiempo de respuesta. | Consultas de recorridos, mapa y métricas < **3 s** con 60 recorridos / 8 600 posiciones. | CP-16 (rendimiento) |
 | RNF-04 | Fiabilidad – integridad de datos | Sin duplicados GPS. | UNIQUE(`traccar_position_id`); carrera cron/webhook no aborta la transacción (savepoint). | tests GPS |
@@ -78,6 +80,7 @@ Prioridad: **A** = imprescindible para la evaluación, **M** = deseable. La colu
 | RNF-12 | Usabilidad – reconocibilidad | Datos simulados nunca se presentan como reales. | Cinta/insignia «SIMULADO», contador real vs simulado en el dashboard. | CP-17 |
 | RNF-13 | Usabilidad – operabilidad | Registro y programación con el mínimo de datos. | Registrar un bus con GPS y programar su recorrido sin datos que no use ninguna métrica ni regla; formulario de bus ≤ 15 campos visibles; 0 cambios de pestaña. | CP-35 (medición de interfaz; evaluación con usuarios pendiente) |
 | RNF-14 | Fiabilidad – completitud de datos | Toda posición que Traccar almacena llega a Odoo, aunque se reciba con retraso. | Completitud Traccar → Odoo ≥ 99 % por dispositivo (CP-36) y 0 duplicados. | CP-36 (línea base 28/11): no cumplía (D-11). **Corregido**: CP-37 (100 % en copia), CP-38 (Traccar real) |
+| RNF-15 | Seguridad – acceso público | La consulta pública no abre el backend ni permite escribir. | Visitante anónimo: 0 permisos sobre modelos; solo GET; datos en lista blanca (sin coordenadas de buses, ids de dispositivos, conductores, logs, tokens); RPC anónimo rechazado; `/web` redirige al login. | CP-49, CP-50 |
 
 ---
 
@@ -86,3 +89,8 @@ Prioridad: **A** = imprescindible para la evaluación, **M** = deseable. La colu
 - Odoo guarda fechas en UTC; la interfaz las muestra en la zona del usuario (America/Guayaquil).
 - Las reglas GPS (desvío, señal) solo se aplican a viajes con telemetría; un viaje manual se evalúa por horarios y paradas.
 - La pérdida de señal es una incidencia de **calidad de datos**: no convierte por sí sola un recorrido en incumplido.
+- La consulta pública funciona en el servidor y su red local. Publicar Odoo por Internet (dominio, HTTPS, hosting
+  permanente) es una mejora futura: el túnel de Cloudflare solo expone el puerto GPS de Traccar.
+- Si el teléfono envía la llegada tarde (sin conexión > 30 min), el recorrido no se finaliza solo: lo cierra el
+  administrador. En rutas circulares, la geocerca puede marcar la última parada al salir (la parada queda «atendida»
+  con esa hora); la finalización automática igualmente espera la llegada real con progreso coherente.

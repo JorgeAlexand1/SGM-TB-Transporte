@@ -1,7 +1,12 @@
 # -*- coding: utf-8 -*-
+import logging
+from datetime import timedelta
+
 from odoo import _, api, fields, models
 
-from ..lib import geo_utils
+from ..lib import finalizacion, geo_utils
+
+_logger = logging.getLogger(__name__)
 
 
 class TransporteViaje(models.Model):
@@ -79,6 +84,81 @@ class TransporteViaje(models.Model):
                     'observaciones': obs % (dist, parada.radio_deteccion),
                 })
             previa = pos
+
+    # ------------------------------------------------------------------ finalización automática por GPS
+    @api.model
+    def _parametros_finalizacion(self):
+        """(activa, progreso mínimo %, antigüedad máxima en min). Activa por defecto; se desactiva en Ajustes."""
+        param = self.env['ir.config_parameter'].sudo()
+        activa = (param.get_param('transporte_gps.finalizacion_automatica', 'True') or '').lower() in ('true', '1')
+        try:
+            pct = min(max(float(param.get_param('transporte_gps.finalizacion_progreso_pct', 50)), 0.0), 100.0)
+        except (TypeError, ValueError):
+            pct = 50.0
+        try:
+            antiguedad = max(int(param.get_param('transporte_gps.finalizacion_antiguedad_min', 30)), 1)
+        except (TypeError, ValueError):
+            antiguedad = 30
+        return activa, pct, antiguedad
+
+    def _intentar_finalizacion_automatica(self, nuevas, fecha_previa=None):
+        """Finaliza el recorrido si una posición NUEVA confirma la llegada a la última parada.
+
+        Condiciones (todas): finalización activa; recorrido en curso con salida real; bus con dispositivo Traccar;
+        posición válida, real (no simulada), con id definitivo de Traccar, posterior a la salida, más reciente que
+        todas las ya asociadas (no fuera de orden) y no más antigua que el límite configurado; paso por la
+        geocerca de la última parada (punto o tramo, como las demás paradas) y progreso coherente
+        (`lib/finalizacion.progreso_suficiente`). La llegada real es la hora GPS. Idempotente: un recorrido que
+        ya no está en curso no se toca. Devuelve True si finalizó.
+        """
+        self.ensure_one()
+        activa, pct, antiguedad = self._parametros_finalizacion()
+        if (not activa or self.state != 'in_progress' or not self.hora_salida_real
+                or not self.vehicle_id.traccar_device_id or not self.parada_line_ids):
+            return False
+        limite = fields.Datetime.now() - timedelta(minutes=antiguedad)
+        candidatas = nuevas.filtered(
+            lambda p: p.viaje_id == self and p.valida and not p.simulado and p.traccar_position_id > 0
+            and p.fecha_gps >= self.hora_salida_real and p.fecha_gps >= limite
+            and (not fecha_previa or p.fecha_gps > fecha_previa)
+        ).sorted(lambda p: (p.fecha_gps, p.id))
+        if not candidatas:
+            return False
+
+        final = self.parada_line_ids.sorted('secuencia')[-1]
+        destino = (final.parada_id.latitude, final.parada_id.longitude)
+        radio = final.parada_id.radio_deteccion
+        modo, max_s = self._parametros_geocerca()
+        minutos = final.tiempo_desde_origen_min or self.ruta_id.tiempo_estimado_min
+        referencia = finalizacion.referencia_alejamiento_m(
+            [(l.parada_id.latitude, l.parada_id.longitude) for l in self.parada_line_ids.sorted('secuencia')], radio)
+        recorrido = self.env['transporte.gps.posicion'].sudo().search(
+            [('viaje_id', '=', self.id), ('valida', '=', True), ('simulado', '=', False),
+             ('fecha_gps', '<=', candidatas[-1].fecha_gps)]).sorted(lambda p: (p.fecha_gps, p.id))
+        for pos in candidatas:
+            hasta = recorrido.filtered(lambda p, c=pos: (p.fecha_gps, p.id) <= (c.fecha_gps, c.id))
+            previa = hasta[-2] if len(hasta) > 1 else None
+            llegada = finalizacion.llegada_en(
+                destino, radio, (pos.fecha_gps, pos.latitud, pos.longitud),
+                (previa.fecha_gps, previa.latitud, previa.longitud) if previa else None, modo, max_s)
+            if not llegada:
+                continue
+            hora = max(llegada[0].replace(microsecond=0), self.hora_salida_real)
+            ok, motivos = finalizacion.progreso_suficiente(
+                self.hora_salida_real, hora, minutos, [(p.latitud, p.longitud) for p in hasta[:-1]],
+                referencia, destino, radio, pct)
+            if not ok:
+                _logger.info("Recorrido %s: llegada a %s descartada para finalizar (%s)",
+                             self.name, final.parada_id.name, '; '.join(motivos))
+                continue
+            self._completar_recorrido(hora, 'gps')
+            self.message_post(body=_(
+                "Recorrido finalizado automáticamente: el GPS del bus llegó a la última parada (%(parada)s) a las "
+                "%(hora)s (hora GPS, posición Traccar %(pid)s, %(dist).0f m del punto).") % {
+                    'parada': final.parada_id.name, 'hora': fields.Datetime.to_string(hora),
+                    'pid': pos.traccar_position_id, 'dist': llegada[1]})
+            return True
+        return False
 
     def action_ver_mapa_gps(self):
         self.ensure_one()

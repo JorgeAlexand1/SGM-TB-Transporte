@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Consulta pública (sin cuenta): /transporte/consulta. Solo lectura; se refresca cada 60 s sin JavaScript. -->
+    <template id="consulta_publica" name="SGM-TB: consulta pública de buses y horarios">
+        <t t-call="web.frontend_layout">
+            <t t-set="title">SGM-TB · Buses y horarios</t>
+            <t t-set="head"><meta http-equiv="refresh" content="60"/><meta name="robots" content="noindex, nofollow"/></t>
+            <t t-set="body_classname" t-value="'o_sgm_publico_body'"/>
+            <t t-set="no_header" t-value="True"/>
+            <t t-set="no_footer" t-value="True"/>
+            <t t-set="estado_bus" t-value="{'a_tiempo': 'A tiempo', 'con_retraso': 'Con retraso', 'fuera_de_ruta': 'Fuera de la ruta', 'sin_informacion': 'Sin información GPS'}"/>
+            <t t-set="estado_flota" t-value="{'en_recorrido': 'En recorrido', 'sin_recorrido': 'Sin recorrido en curso', 'fuera_de_servicio': 'Fuera de servicio'}"/>
+            <t t-set="gps_txt" t-value="{'reciente': 'GPS al día', 'ultima': 'GPS desactualizado', 'sin_gps': 'Sin GPS'}"/>
+            <main class="o_sgm_publico" role="main">
+                <header class="o_sgm_publico_cab">
+                    <div class="o_sgm_publico_marca">
+                        <img src="/transporte_ui/static/description/icon.svg" alt="" width="36" height="36"/>
+                        <div>
+                            <h1>Buses y horarios</h1>
+                            <p>Transporte universitario · consulta pública de solo lectura</p>
+                        </div>
+                    </div>
+                    <p class="o_sgm_publico_hora">Actualizado: <b t-esc="datos['actualizado']"/> · se actualiza cada minuto</p>
+                </header>
+
+                <section aria-labelledby="t_lineas">
+                    <h2 id="t_lineas">Rutas</h2>
+                    <p t-if="not datos['lineas']" class="o_sgm_publico_vacio">No hay rutas publicadas.</p>
+                    <article t-foreach="datos['lineas']" t-as="linea" class="o_sgm_publico_linea"
+                             t-attf-style="--color-linea: #{linea['color']}">
+                        <h3><span class="o_sgm_publico_codigo" t-esc="linea['codigo']"/> <t t-esc="linea['nombre']"/></h3>
+                        <p class="o_sgm_publico_sub">
+                            <t t-esc="linea['origen']"/> → <t t-esc="linea['destino']"/>
+                            <t t-if="linea['duracion_min']"> · unos <t t-esc="linea['duracion_min']"/> min</t>
+                        </p>
+
+                        <h4>Buses en recorrido</h4>
+                        <p t-if="not linea['buses']" class="o_sgm_publico_vacio">Ningún bus en recorrido ahora.</p>
+                        <ul t-if="linea['buses']" class="o_sgm_publico_buses">
+                            <li t-foreach="linea['buses']" t-as="b" t-attf-class="o_sgm_estado_#{b['estado']}">
+                                <div class="o_sgm_publico_fila">
+                                    <b t-esc="b['bus']"/>
+                                    <span class="o_sgm_publico_chip" t-esc="estado_bus[b['estado']]"/>
+                                    <span t-if="b['demostracion']" class="o_sgm_publico_chip o_sgm_publico_demo">Demostración</span>
+                                </div>
+                                <div t-if="b['proxima_parada']">
+                                    Próxima parada: <b t-esc="b['proxima_parada']"/>
+                                    <t t-if="b['llegada_estimada']"> · llegada estimada <b t-esc="b['llegada_estimada']"/></t>
+                                    <t t-elif="b['hora_programada']"> · horario <b t-esc="b['hora_programada']"/></t>
+                                </div>
+                                <div t-else="">Llegando al final del recorrido.</div>
+                                <div class="o_sgm_publico_gps">
+                                    <t t-esc="gps_txt[b['informacion_gps']]"/>
+                                    <t t-if="b['ultima_actualizacion']"> · última actualización <t t-esc="b['ultima_actualizacion']"/></t>
+                                </div>
+                                <p t-if="b['aviso']" class="o_sgm_publico_aviso" role="status" t-esc="b['aviso']"/>
+                            </li>
+                        </ul>
+
+                        <h4>Próximas salidas</h4>
+                        <p t-if="not linea['proximas_salidas']" class="o_sgm_publico_vacio">Sin salidas programadas en las próximas horas.</p>
+                        <ul t-if="linea['proximas_salidas']" class="o_sgm_publico_salidas">
+                            <li t-foreach="linea['proximas_salidas']" t-as="s"><b t-esc="s['hora']"/> · bus <t t-esc="s['bus']"/></li>
+                        </ul>
+
+                        <details>
+                            <summary>Paradas y horario desde la salida (<t t-esc="len(linea['paradas'])"/>)</summary>
+                            <ol class="o_sgm_publico_paradas">
+                                <li t-foreach="linea['paradas']" t-as="p"><t t-esc="p['nombre']"/> <span>+<t t-esc="p['minutos']"/> min</span></li>
+                            </ol>
+                        </details>
+                    </article>
+                </section>
+
+                <section aria-labelledby="t_flota">
+                    <h2 id="t_flota">Estado de los buses</h2>
+                    <table class="o_sgm_publico_tabla">
+                        <thead><tr><th scope="col">Bus</th><th scope="col">Estado</th><th scope="col">Información GPS</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="datos['flota']" t-as="f">
+                                <td t-esc="f['bus']"/>
+                                <td><t t-esc="estado_flota[f['estado']]"/><t t-if="f['ruta']"> · <t t-esc="f['ruta']"/></t></td>
+                                <td>
+                                    <t t-esc="gps_txt[f['informacion_gps']]"/>
+                                    <t t-if="f['ultima_actualizacion']"> (<t t-esc="f['ultima_actualizacion']"/>)</t>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <p class="o_sgm_publico_nota">La información GPS se considera desactualizada tras
+                        <t t-esc="datos['minutos_sin_senal']"/> min sin posiciones. Esta página no solicita ni registra tu ubicación.</p>
+                </section>
+                <footer class="o_sgm_publico_pie"><a href="/web/login">Acceso del personal</a></footer>
+            </main>
+        </t>
+    </template>
+</odoo>

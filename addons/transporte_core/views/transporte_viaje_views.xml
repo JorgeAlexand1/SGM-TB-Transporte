@@ -32,12 +32,12 @@
         <field name="arch" type="xml">
             <form string="Recorrido">
                 <header>
-                    <button name="action_programar" string="Programar recorrido" type="object" class="oe_highlight" states="draft"/>
-                    <button name="action_iniciar" string="Iniciar recorrido" type="object" class="btn-success" states="scheduled"/>
-                    <button name="action_completar" string="Finalizar recorrido" type="object" class="btn-primary" states="in_progress"/>
-                    <button name="action_cancelar" string="Cancelar" type="object" states="draft,scheduled,in_progress"
+                    <button name="action_programar" groups="transporte_core.group_transporte_manager" string="Programar recorrido" type="object" class="oe_highlight" states="draft"/>
+                    <button name="action_iniciar" groups="transporte_core.group_transporte_manager" string="Iniciar recorrido" type="object" class="btn-success" states="scheduled"/>
+                    <button name="action_completar" groups="transporte_core.group_transporte_manager" string="Finalizar recorrido" type="object" class="btn-primary" states="in_progress"/>
+                    <button name="action_cancelar" groups="transporte_core.group_transporte_manager" string="Cancelar" type="object" states="draft,scheduled,in_progress"
                             confirm="¿Cancelar este recorrido?"/>
-                    <button name="action_borrador" string="Volver a borrador" type="object" states="cancelled"/>
+                    <button name="action_borrador" groups="transporte_core.group_transporte_manager" string="Volver a borrador" type="object" states="cancelled"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,scheduled,in_progress,completed"/>
                 </header>
                 <sheet>
@@ -60,6 +60,7 @@
                         <group string="Ejecución" name="ejecucion" attrs="{'invisible': [('state', 'in', ('draft', 'scheduled'))]}">
                             <field name="hora_salida_real"/>
                             <field name="hora_llegada_real" attrs="{'invisible': [('state', '!=', 'completed')]}"/>
+                            <field name="metodo_finalizacion" attrs="{'invisible': [('state', '!=', 'completed')]}"/>
                             <field name="total_paradas_viaje" invisible="1"/>
                             <field name="paradas_atendidas" invisible="1"/>
                         </group>
@@ -82,7 +83,7 @@
                                            decoration-muted="estado_parada == 'pendiente'"/>
                                     <field name="metodo_registro" optional="hide"/>
                                     <field name="observaciones" optional="hide"/>
-                                    <button name="action_registrar_llegada_manual" string="Marcar llegada"
+                                    <button name="action_registrar_llegada_manual" groups="transporte_core.group_transporte_manager" string="Marcar llegada"
                                             type="object" icon="fa-check-circle"
                                             class="btn-sm btn-outline-success"
                                             attrs="{'invisible': ['|', ('estado_parada', '=', 'atendida'), ('parent.state', '!=', 'in_progress')]}"/>

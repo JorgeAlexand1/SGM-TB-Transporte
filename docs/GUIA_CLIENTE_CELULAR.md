@@ -70,7 +70,7 @@ de 10 recorridos está en esa guía (§6–§8); este es el resumen para quien l
 | 2 | Teléfono | Estando en la **parada 1**: Traccar Client ▸ **Iniciar servicio** |
 | 3 | PC | En el viaje ▸ **Iniciar recorrido** (solo cuentan las posiciones posteriores a este clic) |
 | 4 | Calle | Seguir la ruta; en cada parada detenerse unos segundos. Las paradas pasan a *Atendida (GPS)* |
-| 5 | PC | Al llegar al final ▸ **Finalizar viaje**: aparece **Cumple / Incumple** con sus incidencias |
+| 5 | — | Al llegar a la **última parada** el recorrido se **finaliza solo** con la hora GPS de llegada y aparece **Cumple / Incumple** con sus incidencias. El conductor no necesita cuenta de Odoo ni tocar nada. Si no se cierra (p. ej. se llegó demasiado pronto o el teléfono estuvo sin conexión > 30 min), el administrador pulsa **Finalizar recorrido** |
 | 6 | Teléfono | **Detener servicio** |
 
 ### Qué probar: un caso de cumplimiento y varios de incumplimiento
@@ -84,7 +84,8 @@ puede provocar a propósito:
 | Lento | Esperar ~3 min en cada parada | Retrasos crecientes + diferencia de tiempo |
 | Parada omitida | Pasar por una calle paralela a > 100 m de una parada | *Parada omitida* |
 | Desvío | Salir > 200 m de la ruta durante ≥ 2 min | *Desviación de la ruta* |
-| Incompleto | Llegar solo a la parada 3 y finalizar | *Recorrido incompleto* + paradas omitidas |
+| Incompleto | Llegar solo a la parada 3 y que el administrador finalice | *Recorrido incompleto* + paradas omitidas |
+| Parada intermedia omitida y llegada | Saltarse una parada intermedia y llegar al final | Se finaliza solo; la parada queda *omitida* (incumple) |
 | Pérdida de señal | A mitad de tramo, **Detener servicio** 5 min y reiniciarlo | *Pérdida de señal GPS* |
 
 ⚠️ El **modo avión no sirve** para simular pérdida de señal: Traccar Client guarda posiciones sin conexión y las

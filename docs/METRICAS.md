@@ -227,3 +227,23 @@ la última ubicación de ningún bus. La medición oficial del sistema (*Calidad
 registró 100 % (1 356/1 356). Alcance: las 1 356 posiciones reales de Traccar son un subconjunto de las 2 800 de Odoo;
 las otras 1 444 son posiciones simuladas (ids negativos) que no provienen de Traccar y no entran en esta medición.
 Criterio de aceptación de PB-03 (≥ 99 %): **cumplido** en la base principal.
+
+### 5.5 Efecto de la finalización automática por GPS en los indicadores (29/11/2026)
+
+**No cambia ninguna fórmula ni ninguna fuente de los 12 indicadores.** Cambia la procedencia de un dato de entrada en
+los recorridos **nuevos** que se cierren solos: la llegada real (`hora_llegada_real`) pasa a ser la hora GPS de llegada
+a la última parada, en vez de la hora en que el administrador pulsa *Finalizar recorrido*.
+
+| Indicador | Efecto esperado |
+| :-- | :-- |
+| Puntualidad de recorridos, retraso promedio, tiempo promedio (duración) | Más fieles a la operación: ya no incluyen la demora entre la llegada física y el clic del administrador |
+| Cumplimiento de rutas, paradas cumplidas, puntualidad por parada, desviación, incidencias | Sin cambio de cálculo: las paradas intermedias omitidas se conservan y se evalúan igual (CP-43) |
+| Integridad, exactitud, detección correcta | Sin cambio |
+
+- La evaluación es la misma que con la finalización manual (CP-48: mismo resultado, retrasos, duración, paradas e
+  incidencias con la misma hora de llegada).
+- Los recorridos históricos de `transporte_dev` **no se modifican ni se reevalúan**: su campo
+  `metodo_finalizacion` queda vacío. Al desplegar, los 12 valores de §5.1 y §5.2 deben seguir siendo idénticos
+  (verificación del procedimiento de `GUIA_LEVANTAR_APLICACION.md` §7).
+- `metodo_finalizacion` (Manual / Automática GPS) permite, más adelante, comparar ambos grupos. Aún no hay recorridos
+  reales finalizados por GPS: no se reporta ningún valor medido de este efecto.

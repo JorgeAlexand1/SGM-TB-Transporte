@@ -33,6 +33,7 @@ Abreviaturas de módulos: `core` = `transporte_core`, `gps` = `transporte_gps_tr
 | 4 | ≥ 3 rutas con origen, destino, **distancia estimada** y horarios | RF-03 | Distancia estimada ≥ 0 | `core/models/transporte_ruta.py` | CP-02 | 3 rutas DEMO con origen/destino y tiempo; **distancia estimada 0** en las tres | 🟡 |
 | 4 | ≥ 4 puntos de control por ruta con coordenadas y horario | RF-04, RF-05 | Coordenadas válidas, radio > 0 | `core/models/transporte_parada.py`, `transporte_ruta_parada` | CP-03 | 7, 6 y 5 paradas en las rutas DEMO | ✅ |
 | 4 | Asignar ruta a vehículo en fecha y horario; un bus en varias rutas | RF-06 | Sin solapamientos del mismo bus | `core/models/transporte_viaje.py` | CP-04, CP-29–31 | Cada bus simulado hizo las 3 rutas | ✅ |
+| 4 | Iniciar y finalizar recorridos: el administrador inicia; el GPS finaliza al llegar a la última parada (decisión del 29/11) | RF-06, RF-23 | Llegada real = hora GPS; sin cierres accidentales ni por posiciones antiguas, fuera de orden, duplicadas o provisionales; misma evaluación que la manual | `gps/models/transporte_viaje.py` (`_intentar_finalizacion_automatica`), `gps/lib/finalizacion.py`, `core/models/transporte_viaje.py` (`_completar_recorrido`) | CP-42–CP-48 | Solo pruebas automatizadas (29/11, 0 fallos); aún sin un recorrido físico finalizado por GPS. `transporte_dev` sin actualizar | ✅ código · 🟡 campo |
 | 5 | Conservar vehículo, ruta, fecha, coordenadas, velocidad, horas programadas y reales, distancias, paradas e incidencias | RF-09–RF-16 | Campos en el recorrido | `core` + `cal/models/transporte_viaje.py` | CP-13 | Formulario de recorrido, pestaña «Evaluación de calidad» | ✅ |
 | 5 | ≥ 10 recorridos documentados, normales e incumplimientos | RF-21 | Simulados identificados como tales | `cal/wizard/simulacion.py`, `cal/lib/simulador.py` | CP-13 | 10 simulados (8 escenarios), marcados SIMULADO | ✅ |
 | 5 | Pruebas de seguimiento **con teléfonos** | — | Recorridos reales evaluados | — | — | Solo 2 recorridos no simulados y ambos son pruebas funcionales (`METRICAS.md` §5.1). Las 497 posiciones reales no están asociadas a recorridos salvo 8 | 🟡 |
@@ -44,16 +45,17 @@ Abreviaturas de módulos: `core` = `transporte_core`, `gps` = `transporte_gps_tr
 | 7 | Sin valores estáticos | RF-17 | Cambian al agregar recorridos | Cálculo en vivo | `test_dashboard_se_actualiza_con_nuevos_recorridos` | — | ✅ |
 | 8 | Dashboard en Odoo con ubicación, rutas, historial, cumplimiento, puntualidad, retrasos, distancias, incidencias y comparaciones | RF-18 | Sin errores JS; filtros | `cal/static/src/js/dashboard.js` (5 pestañas) | CP-17, CP-25 | Captura `03_dashboard_escritorio.png` (simulados) | ✅ |
 | 8 | Indicadores se actualizan con nuevos recorridos | RF-17 | — | — | `test_dashboard_se_actualiza_con_nuevos_recorridos` | — | ✅ |
+| 8 | Consulta de buses y horarios para estudiantes, sin cuenta (decisión del 29/11) | RF-24, RNF-15 | Solo lectura; sin permisos para el anónimo; datos en lista blanca; aviso de GPS desactualizado | `ui/controllers/publico.py`, `ui/models/transporte_consulta_publica.py`, `ui/views/consulta_publica_templates.xml` | CP-49–CP-51 | Pruebas HTTP anónimas (29/11). Disponible solo en la red local del servidor | ✅ |
 
 ## 2. Actividades 9 y 10 (calidad)
 
 | Act. | Exigencia | Implementación / documento | Pruebas / ejecución | Evidencia | Estado |
 | :-: | :-- | :-- | :-- | :-- | :-: |
-| 9 | Caja negra (válidas, inválidas, límite) | `addons/*/tests/test_*.py` | CP-01–04, 06–08, 15, 20, 22, 28–32 | Ejecución 28/11: 119/119 | ✅ |
-| 9 | Caja blanca (métricas, retrasos, incumplimientos) | `addons/*/tests/pytest/` | 128 pytest; cobertura de `lib/` 97–99 % | `backups/coverage-*.xml` | ✅ |
+| 9 | Caja negra (válidas, inválidas, límite) | `addons/*/tests/test_*.py` | CP-01–04, 06–08, 15, 20, 22, 28–32, 42–51 | Ejecución 29/11: 165/165 | ✅ |
+| 9 | Caja blanca (métricas, retrasos, incumplimientos) | `addons/*/tests/pytest/` | 175 pytest (29/11); cobertura de `lib/` 97–99 % (`finalizacion.py` 100 %) | `backups/coverage-*.xml` | ✅ |
 | 9 | Integración Traccar–Odoo | `test_traccar_vivo.py`, `scripts/prueba_integracion_traccar.sh` | CP-24 y CP-38: 3/3 contra Traccar 6.17.0; CP-36/37/41 con datos reales | CP-36 falló (D-11); CP-37 (copia) y CP-41 (`transporte_dev`, 29/11) 100 % tras corregir | ✅ |
 | 9 | Rendimiento con distintas cantidades de registros | `test_rendimiento.py`, `scripts/prueba_rendimiento.py` | 10/30/60 recorridos; máx. 270 ms | `PLAN_PRUEBAS.md` §4, `evidencias/rendimiento_jsonrpc.csv` | ✅ |
-| 9 | Pruebas automatizadas (pytest u otra) | `scripts/ejecutar_pruebas.sh` | 5 pasos; falla si una prueba de interfaz se salta | `backups/pruebas_2026-11-28.log` | ✅ |
+| 9 | Pruebas automatizadas (pytest u otra) | `scripts/ejecutar_pruebas.sh` | 5 pasos; falla si una prueba de interfaz se salta | `backups/pruebas_roles_2026-11-29.log` (último; anteriores `pruebas_2026-11-28.log`, `pruebas_d11_aplicacion_2026-11-29.log`) | ✅ |
 | 9 | SonarQube del código propio | `sonar-project.properties` | Análisis del 28/11 (2 pasadas) | `evidencias/sonarqube_20261128.json` + línea base 20/11 | ✅ |
 | 9 | ISO/IEC 25010 | `CALIDAD_SOFTWARE.md` §1 | — | — | ✅ |
 | 9 | ≥ 10 casos con entradas, esperado, obtenido y evidencia | `PLAN_PRUEBAS.md` §2 | 36 casos | — | ✅ |
@@ -80,13 +82,17 @@ Abreviaturas de módulos: `core` = `transporte_core`, `gps` = `transporte_gps_tr
 | ✅ Medición de completitud Traccar → Odoo (implementada el 28/11 como medición complementaria) | D-11 | `METRICAS.md` §5.4 |
 | 💡 Dividir las 3 funciones con complejidad cognitiva 17–21 | SonarQube `python:S3776` | `CALIDAD_SOFTWARE.md` §2 |
 | 💡 Evaluación de usabilidad con usuarios reales (tiempo, errores, SUS) | La medición actual es de la interfaz | `MEJORA_CONTINUA.md` §10 |
+| ✅ Finalización automática por GPS y consulta pública sin cuenta (29/11) | Simplificación de perfiles: el conductor solo usa Traccar Client | `ARQUITECTURA.md` §5 |
 | 💡 Hosting permanente, túnel con nombre, acceso remoto seguro a Odoo | Caso B | `MEJORA_CONTINUA.md` §12 |
+| 💡 Publicar la consulta pública por Internet (dominio, HTTPS, hosting permanente) | Hoy solo en la red local del servidor | `ARQUITECTURA.md` §5.1 |
 | 💡 Registrar la distancia vial de las rutas DEMO | Métrica 6 sin valor en simulados | `METRICAS.md` §5.3 |
 
 ## 5. Pendientes priorizados
 
 1. ~~**D-11**~~: corregido, verificado en una copia y **aplicado en `transporte_dev` el 29/11/2026** (`MEJORA_CONTINUA.md`
    §13.5.1, CP-41). Falta solo la PB-03 física con el teléfono (punto 5).
+1b. Desplegar roles, consulta pública y finalización automática en `transporte_dev` (procedimiento en
+   `GUIA_LEVANTAR_APLICACION.md` §7; requiere respaldo y aprobación) y probar la finalización con un recorrido físico.
 2. Recorridos reales completos con el teléfono: al menos uno que cumpla y uno que incumpla, programados e **iniciados en
    Odoo antes de salir**, con la configuración del §8.5 y el servidor sin suspensión (§9.6).
 3. Captura A2-05 (datos móviles) y A3.

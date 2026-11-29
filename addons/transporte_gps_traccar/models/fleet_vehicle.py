@@ -293,6 +293,13 @@ class FleetVehicle(models.Model):
                     viaje._procesar_geocercas(todas.sorted(lambda p: (p.fecha_gps, p.id)))
                 else:
                     viaje._procesar_geocercas(del_viaje.filtered('valida').sorted('fecha_gps'))
+                # Llegada a la última parada → finalización automática (solo con posiciones más recientes que las
+                # ya asociadas). Un fallo aquí no debe impedir guardar las posiciones ni el log de sincronización.
+                try:
+                    with self.env.cr.savepoint():
+                        viaje._intentar_finalizacion_automatica(del_viaje, previa.fecha_gps if previa else None)
+                except Exception:  # noqa: BLE001 - se registra; el administrador puede finalizar manualmente
+                    _logger.exception("Finalización automática del recorrido %s abortada", viaje.name)
         # la ubicación "actual" del bus nunca debe salir de una posición simulada
         validas = self.env['transporte.gps.posicion'].sudo().search(
             [('vehicle_id', '=', self.id), ('valida', '=', True), ('simulado', '=', False)],

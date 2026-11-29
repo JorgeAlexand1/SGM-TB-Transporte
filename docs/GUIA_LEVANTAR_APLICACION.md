@@ -90,11 +90,13 @@ docker compose logs cloudflared-gps | grep -o 'https://[a-z0-9-]*\.trycloudflare
 | 5 | Cadena GPS sin teléfono (A2/A3) | `curl "http://localhost:5055/?id=sgmtb-bus01&lat=-1.2690&lon=-78.6250&speed=0&timestamp=$(date -u +%s)"` | HTTP `200`; en ≤ 1 min aparece en *Seguimiento ▸ Historial de posiciones GPS* |
 | 6 | Sin duplicados (A3) | En el bus pulsar *Sincronizar ahora* dos veces; mirar *Log de sincronización* | 1.ª vez: 1 nueva; 2.ª: **0 nuevas** y duplicados descartados ≥ 1 |
 | 7 | Túnel desde Internet (A2) | Desde otra red (hotspot de otro teléfono): `curl -i "https://<url>/?id=sgmtb-bus01&lat=-1.2690&lon=-78.6250&speed=0&timestamp=$(date -u +%s)"` | HTTP `200` |
-| 8 | Viaje completo (A4–A6) | *Operaciones ▸ Recorridos ▸ Nuevo* → *Programar* → *Iniciar* → enviar posiciones sobre las paradas → *Finalizar* | Paradas *Atendida (GPS)*, resultado *Cumple/Incumple* e incidencias automáticas |
+| 8 | Viaje completo (A4–A6) | *Operaciones ▸ Recorridos ▸ Nuevo* → *Programar* → *Iniciar* → enviar posiciones sobre las paradas (se finaliza solo en la última; o *Finalizar*) | Paradas *Atendida (GPS)*, resultado *Cumple/Incumple* e incidencias automáticas |
 | 9 | Mapas (A3/A8) | *Buses en vivo*; *Calidad ▸ Cumplimiento por ruta (mapa)*; mapa dentro de un viaje | Posición/trazado visibles (sin Internet el fondo es gris pero los puntos se dibujan) |
 | 10 | Dashboard (A7/A8) | *Calidad ▸ Dashboard de calidad* (5 pestañas) | 8 KPIs de transporte + 4 de calidad del software; botón **Fórmulas**; cambian al registrar un viaje nuevo |
 | 11 | Datos simulados identificados | Dashboard ▸ filtro «Solo simulados» / «Solo reales» | Los 10 recorridos simulados llevan etiqueta SIMULADO; nada simulado se muestra como real |
 | 12 | Informe PDF | En un viaje finalizado: botón *Informe PDF* | PDF con paradas, retrasos e incidencias |
+| 13 | Consulta pública sin cuenta | Ventana privada: http://localhost:8070/transporte/consulta (desde otro equipo de la red: `http://<IP-del-servidor>:8070/transporte/consulta`) | Rutas, próximas salidas y estado de buses sin iniciar sesión; `/web` sigue pidiendo login |
+| 14 | Finalización automática | *Ajustes Traccar ▸ Finalización de recorridos* activada; recorrido iniciado; posiciones hasta la última parada | El recorrido pasa a *Completado* con *Finalización: Automática (GPS…)* y la hora GPS de llegada |
 
 > 🧹 Las pruebas 5–7 dejan posiciones «reales» de prueba. Antes de la defensa, bórrelas en *Posiciones GPS*
 > (filtro «Solo reales») para que el filtro «Solo reales» muestre únicamente datos del teléfono.
@@ -121,3 +123,50 @@ Las pruebas de interfaz necesitan Chromium dentro del contenedor. Si el contened
 | El teléfono no conecta | La URL del túnel cambió: obtenga la nueva (§3) y actualícela en el teléfono |
 | Un bus «no está Disponible» al programar | Tiene otro viaje *En curso* sin terminar: finalícelo o cancélelo |
 | Pruebas de interfaz «omitidas» | Falta Chromium o `python3-websocket` en el contenedor |
+
+## 7. Desplegar código nuevo en `transporte_dev` (procedimiento seguro)
+
+> Aplica a la actualización del 29/11/2026 (roles, consulta pública y finalización automática; módulos
+> `transporte_core`, `transporte_gps_traccar`, `transporte_calidad` y `transporte_ui`). **Solo con aprobación
+> del equipo** y después de que la suite completa pase en una BD desechable. No usar `docker compose up` para `web`.
+
+⚠️ `odoo16_web` monta el código del repositorio. Si se **reinicia** antes del `-u`, cargará modelos con campos nuevos
+(p. ej. `transporte_viaje.metodo_finalizacion`) sin su columna y fallarán las vistas de recorridos y los crons. Hasta
+desplegar: no reiniciar el contenedor, o hacer el `-u` enseguida.
+
+```bash
+export MSYS_NO_PATHCONV=1; cd ~/Desktop/SGM-TB-Transporte
+# 0. Validación previa (BD desechable nueva, ~5 min): debe terminar en «RESULTADO: OK»
+bash scripts/ejecutar_pruebas.sh sgmtb_predeploy
+# 1. Recorridos en curso: si hay alguno, finalizarlo o esperar (la finalización automática actuaría al instante)
+docker exec odoo16_db psql -U odoo -d transporte_dev -c "select name, state from transporte_viaje where state='in_progress'"
+# 2. Línea base: conteos y 12 KPI (01–30/11, todos/reales/simulados) con odoo shell y rollback (ver MEJORA_CONTINUA §13.5.1)
+# 3. Respaldo nuevo y verificación del catálogo
+docker exec odoo16_db pg_dump -U odoo -Fc transporte_dev > backups/pre_roles_AAAA-MM-DD.dump
+docker exec -i odoo16_db pg_restore -l < backups/pre_roles_AAAA-MM-DD.dump | head -8     # dbname: transporte_dev
+# 4. Actualizar los cuatro módulos (transporte_core cambia el modelo de recorrido)
+docker exec odoo16_web bash -c 'odoo --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
+  --db_host=$HOST --db_user=$USER --db_password=$PASSWORD -d transporte_dev \
+  -u transporte_core,transporte_gps_traccar,transporte_calidad,transporte_ui --stop-after-init --no-http' \
+  > backups/actualizar_roles.log 2>&1; grep -E "ERROR|WARNING" backups/actualizar_roles.log
+# 5. Reiniciar SIN recrear y comprobar dependencias manuales
+docker restart odoo16_web; docker exec odoo16_web which chromium
+```
+
+**Ensayo ya realizado (29/11/2026)** sobre una copia de `transporte_dev` (`sgmtb_ensayo_roles`): `-u` sin errores,
+conteos, huellas de recorridos y paradas, última ubicación y los 12 KPI idénticos; consulta pública 200 sin sesión,
+`/web` → login, POST → 405 (`docs/evidencias/roles_finalizacion_20261129.txt`).
+
+**Verificación después** (no declarar éxito solo porque Odoo arranca):
+1. Conteos de posiciones, recorridos (por estado), incidencias y última ubicación iguales a la línea base.
+2. Los 12 KPI iguales: el cambio solo añade la columna `metodo_finalizacion` (vacía en los recorridos históricos, que
+   no se reevalúan ni se modifican).
+3. `ir_config_parameter`: `transporte_gps.finalizacion_automatica` no existe todavía → **activa** por defecto. Para
+   desplegar con la función apagada, desmarcarla en *Ajustes Traccar ▸ Finalización de recorridos* (guarda `False`).
+4. http://localhost:8070/transporte/consulta en una ventana privada: 200 sin login; `/web` pide login.
+5. Inicio, Buses en vivo, Rutas y horarios, Recorridos (botones visibles para el administrador), Historial GPS,
+   Dashboard; cron de sincronización y conciliación sin errores en `docker logs odoo16_web`.
+6. Primer recorrido real: comprobar que se finaliza solo al llegar a la última parada (o finalizarlo a mano).
+
+**Vuelta atrás:** detener `odoo16_web`, `dropdb transporte_dev`, `createdb` y `pg_restore` del respaldo del paso 3, y
+volver el código a la versión anterior (`git checkout <commit> -- addons`) antes de arrancar de nuevo.

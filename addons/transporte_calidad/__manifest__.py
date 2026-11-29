@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Transporte en Buses - Calidad del Servicio, Incidencias y KPIs',
-    'version': '16.0.1.1.0',
+    'version': '16.0.1.2.0',
     'category': 'Operations/Transportation',
     'summary': 'Detección automática de incumplimientos, métricas de transporte y de calidad del software, dashboard',
     'description': """

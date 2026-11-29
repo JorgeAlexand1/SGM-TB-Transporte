@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Gestión de Transporte en Buses - Núcleo Operativo',
-    'version': '16.0.1.1.0',
+    'version': '16.0.1.2.0',
     'category': 'Operations/Transportation',
     'summary': 'Gestión central de flota de buses, conductores, rutas, paradas, horarios y viajes',
     'description': """

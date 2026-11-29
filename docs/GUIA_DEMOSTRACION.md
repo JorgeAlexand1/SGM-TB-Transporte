@@ -23,9 +23,16 @@
    Log de sincronización (nuevas / duplicados = 0).
 5. En el viaje: paradas pasando a *Atendida (GPS)* con su hora real y retraso; pestaña *Evaluación de calidad*
    con el retraso acumulado en vivo.
-6. *Finalizar viaje* → resultado **Cumple / Incumple** e incidencias generadas automáticamente; botón *Informe PDF*.
+6. **Finalización:** al llegar el teléfono a la **última parada**, el recorrido se finaliza solo (campo
+   *Finalización* = «Automática (GPS…)», llegada real = hora GPS; mensaje en el historial del viaje). El conductor no
+   toca Odoo. Si hace falta, el administrador pulsa *Finalizar recorrido* (hora del servidor). En ambos casos →
+   **Cumple / Incumple** e incidencias automáticas; botón *Informe PDF*.
 6b. **En vivo** (menú *En vivo* o botón en Inicio): elegir una línea → recorrido tipo metro con el bus en su tramo,
-   próxima parada con cuenta regresiva y punto de confianza (verde = GPS en vivo). Es la pantalla para el público.
+   próxima parada con cuenta regresiva y punto de confianza (verde = GPS en vivo). Pantalla interna de Odoo.
+6c. **Consulta pública sin cuenta:** abrir `http://<servidor>:8070/transporte/consulta` en una ventana privada (sin
+   iniciar sesión): rutas, próximas salidas, buses en recorrido, próxima parada, llegada estimada y aviso si el GPS
+   está desactualizado. Mostrar que `/web` sigue pidiendo login. Solo en la red local del servidor (publicarla por
+   Internet es una mejora futura).
 7. **Dashboard** (Calidad ▸ Dashboard de calidad), organizado en pestañas:
    *Resumen* (8 KPIs con semáforo, Pareto y comparación por ruta; botón **Fórmulas** para mostrar cómo se calcula
    cada uno), *Flota en vivo* (tabla de buses + mapa), *Rutas y períodos*, *Historial* y *Calidad del software*.
@@ -44,7 +51,7 @@
 ## 3. Respuestas a las preguntas del enunciado
 | Pregunta | Dónde se responde |
 | :--- | :--- |
-| ¿Dónde se encuentra actualmente el vehículo? | Inicio ▸ panel «Buses»; **Buses en vivo** (mapa: GPS reciente, última ubicación conocida o sin GPS); Dashboard ▸ pestaña *Flota en vivo* |
+| ¿Dónde se encuentra actualmente el vehículo? | Público: `/transporte/consulta` (estado, próxima parada, última actualización). Personal: Inicio ▸ panel «Buses»; **Buses en vivo** (mapa: GPS reciente, última ubicación conocida o sin GPS); Dashboard ▸ pestaña *Flota en vivo* |
 | ¿Qué ruta está realizando? | Inicio ▸ «En ruta ahora»; Dashboard ▸ *Flota en vivo*, columna «Recorrido en curso» |
 | ¿Qué paradas ha visitado? | Inicio ▸ barra de avance (n/m); Dashboard ▸ *Flota en vivo*, columna «Paradas» (barra n de m; nombres al pasar el ratón); viaje ▸ Control de paradas |
 | ¿Está cumpliendo los horarios? | Dashboard ▸ *Flota en vivo*, columna «Estado» (A tiempo / Con retraso / Desviado); viaje ▸ puntualidad por parada |
