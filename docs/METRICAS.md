@@ -50,7 +50,7 @@ puntuales ∧ llegada dentro de tolerancia. La pérdida de señal se registra pe
 | Diferencia de duración | 20 % y 5 min | Evita alertar en recorridos cortos por diferencias de 1–2 min. |
 | Intervalo de Traccar Client | ≤ 30 s | Resultado de la mejora PDCA: con 30 s la detección de paradas es 100 % a 20 km/h. |
 
-Todas se modifican en **Calidad del Servicio ▸ Ajustes de calidad** y se reaplican con «Guardar y reevaluar».
+Todas se modifican en **Calidad ▸ Herramientas técnicas ▸ Ajustes de calidad** y se reaplican con «Guardar y reevaluar».
 
 ## 3. Indicadores (A7)
 

@@ -55,7 +55,7 @@ No suba contraseñas al repositorio.
 2. **`db_name` en `config/odoo.conf`** (archivo local, no se sube a git): `db_name = transporte_dev`. Sin esto,
    tras reiniciar el contenedor los procesos automáticos (sincronizar Traccar cada minuto) no corren hasta que
    alguien abre la web.
-3. **Traccar ↔ Odoo:** *Telemetría GPS ▸ Ajustes Traccar*: URL `http://traccar:8082` (nombre interno del
+3. **Traccar ↔ Odoo:** *Calidad ▸ Herramientas técnicas ▸ Ajustes Traccar*: URL `http://traccar:8082` (nombre interno del
    contenedor; **no** `localhost` ni el túnel) y el usuario/contraseña del administrador de Traccar.
 
 ### Dispositivos GPS (ya creados en esta PC)
@@ -65,7 +65,7 @@ No suba contraseñas al repositorio.
 | TB-DEMO-01 | Bus TB-DEMO-01 | `sgmtb-bus01` | 1 |
 | TB-DEMO-02 | Bus TB-DEMO-02 | `sgmtb-bus02` | 2 |
 
-El vínculo se ve en Odoo: *Flota y Personal ▸ Buses de Pasajeros ▸ bus ▸ pestaña GPS / Traccar ▸ ID de
+El vínculo se ve en Odoo: *Operaciones ▸ Buses ▸ bus ▸ sección Seguimiento GPS ▸ ID del
 dispositivo Traccar*.
 
 ## 3. Túnel de Cloudflare (para que el teléfono envíe por datos móviles)
@@ -85,14 +85,14 @@ docker compose logs cloudflared-gps | grep -o 'https://[a-z0-9-]*\.trycloudflare
 | :-: | :--- | :--- | :--- |
 | 1 | Servicios arriba | `docker compose ps` | odoo16_web, odoo16_db y traccar_server en *Up* |
 | 2 | Login y pantalla de Inicio | http://localhost:8070 | Inicio con 4 KPIs, buses en ruta e incidencias frecuentes |
-| 3 | Catálogo (A4) | *Rutas y Paradas ▸ Líneas y Rutas* | 3 rutas, cada una con ≥ 4 paradas, origen, destino, distancia y tiempo |
-| 4 | Buses con GPS (A4) | *Flota y Personal ▸ Buses de Pasajeros* | TB-DEMO-01 y TB-DEMO-02 con su ID de dispositivo Traccar |
-| 5 | Cadena GPS sin teléfono (A2/A3) | `curl "http://localhost:5055/?id=sgmtb-bus01&lat=-1.2690&lon=-78.6250&speed=0&timestamp=$(date -u +%s)"` | HTTP `200`; en ≤ 1 min aparece en *Telemetría GPS ▸ Posiciones GPS* |
+| 3 | Catálogo (A4) | *Rutas y horarios ▸ Rutas* | 3 rutas, cada una con ≥ 4 paradas, origen, destino, distancia y tiempo |
+| 4 | Buses con GPS (A4) | *Operaciones ▸ Buses* | TB-DEMO-01 y TB-DEMO-02 con su ID de dispositivo Traccar |
+| 5 | Cadena GPS sin teléfono (A2/A3) | `curl "http://localhost:5055/?id=sgmtb-bus01&lat=-1.2690&lon=-78.6250&speed=0&timestamp=$(date -u +%s)"` | HTTP `200`; en ≤ 1 min aparece en *Seguimiento ▸ Historial de posiciones GPS* |
 | 6 | Sin duplicados (A3) | En el bus pulsar *Sincronizar ahora* dos veces; mirar *Log de sincronización* | 1.ª vez: 1 nueva; 2.ª: **0 nuevas** y duplicados descartados ≥ 1 |
 | 7 | Túnel desde Internet (A2) | Desde otra red (hotspot de otro teléfono): `curl -i "https://<url>/?id=sgmtb-bus01&lat=-1.2690&lon=-78.6250&speed=0&timestamp=$(date -u +%s)"` | HTTP `200` |
-| 8 | Viaje completo (A4–A6) | *Operación de Viajes ▸ Viajes ▸ Nuevo* → *Programar* → *Iniciar* → enviar posiciones sobre las paradas → *Finalizar* | Paradas *Atendida (GPS)*, resultado *Cumple/Incumple* e incidencias automáticas |
-| 9 | Mapas (A3/A8) | *Telemetría GPS ▸ Mapa de Buses*; *Calidad del Servicio ▸ Mapa de rutas*; mapa dentro de un viaje | Posición/trazado visibles (sin Internet el fondo es gris pero los puntos se dibujan) |
-| 10 | Dashboard (A7/A8) | *Calidad del Servicio ▸ Dashboard* (5 pestañas) | 8 KPIs de transporte + 4 de calidad del software; botón **Fórmulas**; cambian al registrar un viaje nuevo |
+| 8 | Viaje completo (A4–A6) | *Operaciones ▸ Recorridos ▸ Nuevo* → *Programar* → *Iniciar* → enviar posiciones sobre las paradas → *Finalizar* | Paradas *Atendida (GPS)*, resultado *Cumple/Incumple* e incidencias automáticas |
+| 9 | Mapas (A3/A8) | *Buses en vivo*; *Calidad ▸ Cumplimiento por ruta (mapa)*; mapa dentro de un viaje | Posición/trazado visibles (sin Internet el fondo es gris pero los puntos se dibujan) |
+| 10 | Dashboard (A7/A8) | *Calidad ▸ Dashboard de calidad* (5 pestañas) | 8 KPIs de transporte + 4 de calidad del software; botón **Fórmulas**; cambian al registrar un viaje nuevo |
 | 11 | Datos simulados identificados | Dashboard ▸ filtro «Solo simulados» / «Solo reales» | Los 10 recorridos simulados llevan etiqueta SIMULADO; nada simulado se muestra como real |
 | 12 | Informe PDF | En un viaje finalizado: botón *Informe PDF* | PDF con paradas, retrasos e incidencias |
 

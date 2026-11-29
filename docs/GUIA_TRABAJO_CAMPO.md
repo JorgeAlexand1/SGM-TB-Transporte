@@ -56,12 +56,12 @@ que rehacer el servidor.
 Odoo quedó con URL `http://traccar:8082` y el usuario/contraseña del administrador de Traccar. Solo falta revisar
 la zona horaria (paso 4) y tomar las capturas.
 
-1. En Odoo: **Transporte en Buses ▸ Telemetría GPS ▸ Ajustes Traccar**.
+1. En Odoo: **Transporte en Buses ▸ Calidad ▸ Herramientas técnicas ▸ Ajustes Traccar**.
    - *URL de Traccar*: `http://traccar:8082`. Es el nombre interno del contenedor, así que **no** se usa el túnel ni `localhost`.
    - *Token de API*: el del paso 1.4.
    - *Minutos para marcar sin señal*: 5. *Detección de paradas*: **Tramo entre muestras**.
    - Guardar.
-2. **Flota y Personal ▸ Buses de Pasajeros ▸ TB-DEMO-01** ▸ pestaña *GPS / Traccar* ▸ *ID de dispositivo
+2. **Operaciones ▸ Buses ▸ TB-DEMO-01** ▸ sección *Seguimiento GPS* ▸ *ID del dispositivo
    Traccar* = ID interno del paso 1.3. Repetir con `TB-DEMO-02`.
 3. Botón **Sincronizar ahora** en el bus. Debe decir «Posiciones sincronizadas correctamente». Si falla, el
    mensaje indica si el problema es la URL o el token.
@@ -106,7 +106,7 @@ URL=https://<la-url>.trycloudflare.com
 curl -i "$URL/?id=sgmtb-bus01&lat=-1.2690&lon=-78.6250&speed=0&timestamp=$(date -u +%s)"
 ```
 - Respuesta esperada: `200`. En Traccar el dispositivo pasa a *Online*.
-- En Odoo, en 1 minuto (o con *Sincronizar ahora*): **Telemetría GPS ▸ Posiciones GPS** muestra la posición, y
+- En Odoo, en 1 minuto (o con *Sincronizar ahora*): **Seguimiento ▸ Historial de posiciones GPS** muestra la posición, y
   **Log de sincronización** muestra 1 posición nueva.
 - Pulsen **Sincronizar ahora** otra vez en el bus. Cada sincronización vuelve a pedir el último minuto a Traccar,
   así que el log debe mostrar **0 nuevas** y **duplicados descartados ≥ 1**. Es la evidencia de «sin duplicados».
@@ -133,7 +133,7 @@ desde el origen hasta cada parada. Esos son los `tiempo_desde_origen_min`. Si in
 
 **En Odoo** (*Rutas y Paradas*):
 1. *Paradas ▸ Nuevo*: código `UTA-P01…`, nombre real, latitud, longitud, radio.
-2. *Líneas y Rutas ▸ Nuevo*: código `UTA-R1…`, nombre, tipo, tiempo estimado total, secuencia de paradas con los
+2. *Rutas y horarios ▸ Rutas ▸ Nuevo*: código `UTA-R1…`, nombre, tipo, tiempo estimado total, secuencia de paradas con los
    minutos desde el origen. Luego pulsen *Sugerir por paradas* y ajusten la **distancia estimada** a la distancia
    real por calles (Google Maps ▸ «Cómo llegar» da los km).
 3. Después del primer recorrido bueno de cada ruta: abrir el viaje ▸ **Usar como trazado de referencia**. Desde
@@ -182,19 +182,19 @@ tales: ya existen 10 en el sistema (filtro «Solo simulados»).
 **Antes**
 - [ ] PC del servidor encendida, `docker compose ps` todo *Up*, URL del túnel vigente en el teléfono.
 - [ ] Teléfono con **Wi-Fi apagado**, datos móviles activos y batería > 40 %.
-- [ ] En Odoo: *Viajes y Despachos ▸ Nuevo*. Ruta, bus, conductor, fecha, **hora de salida = la hora real a la
-      que van a salir**. En *Observaciones* anotar «Recorrido real #N – escenario: …». ▸ **Programar Despacho**.
+- [ ] En Odoo: *Operaciones ▸ Recorridos ▸ Nuevo*. Ruta, bus (conductor opcional), **hora de salida = la hora real a la
+      que van a salir**. En *Observaciones* anotar «Recorrido real #N – escenario: …». ▸ **Programar recorrido**.
 
 **Al salir (estando en la parada 1)**
 - [ ] Traccar Client ▸ **Iniciar servicio**.
-- [ ] En Odoo, en el viaje ▸ **Iniciar Recorrido**. Solo se asocian al viaje las posiciones posteriores a este clic.
+- [ ] En Odoo, en el viaje ▸ **Iniciar recorrido**. Solo se asocian al viaje las posiciones posteriores a este clic.
 
 **Durante**
 - [ ] Seguir la ruta y provocar el escenario si corresponde.
-- [ ] Alguien en la PC puede mostrar el *Mapa de Buses* y el viaje (paradas pasando a *Atendida – GPS*).
+- [ ] Alguien en la PC puede mostrar el *Buses en vivo* y el viaje (paradas pasando a *Atendida – GPS*).
 
 **Al terminar (en la última parada o donde corte el escenario)**
-- [ ] En Odoo ▸ **Finalizar Viaje**. Se evalúa solo y aparece *Cumple / Incumple* con sus incidencias.
+- [ ] En Odoo ▸ **Finalizar recorrido**. Se evalúa solo y aparece *Cumple / Incumple* con sus incidencias.
 - [ ] Traccar Client ▸ Detener servicio.
 - [ ] Tomar las capturas de §8.3 de este recorrido.
 
@@ -244,7 +244,7 @@ el repositorio, salvo las que vayan al informe).
 | A7-01 | *Análisis de recorridos* (pivot) y consultas SQL de `docs/METRICAS.md §4` coincidiendo con el dashboard |
 
 ## 9. Después de los recorridos
-1. **Calidad del Servicio ▸ Verificar exactitud Traccar:** calcula la exactitud real Traccar ↔ Odoo.
+1. **Calidad ▸ Verificar exactitud Traccar:** calcula la exactitud real Traccar ↔ Odoo.
 2. Actualizar `docs/METRICAS.md §3` con los valores del dashboard filtrado **Solo reales**, sin mezclarlos
    con los simulados.
 3. Llenar la tabla de SonarQube en `docs/CALIDAD_SOFTWARE.md`.
@@ -256,7 +256,7 @@ el repositorio, salvo las que vayan al informe).
 | :-- | :-- |
 | Traccar no recibe nada del teléfono | URL vieja del túnel (cambia al reiniciar); ¿Wi-Fi desactivado y datos activos?; servicio de la app iniciado |
 | Traccar recibe, pero Odoo no | Bus sin *ID de dispositivo* o con el identificador en lugar del ID interno; URL de Odoo debe ser `http://traccar:8082`; token vencido. Revisar *Log de sincronización* |
-| Las posiciones llegan, pero no al viaje | Se pulsó *Iniciar Recorrido* después de moverse, o el viaje no está *En Ruta* |
+| Las posiciones llegan, pero no al viaje | Se pulsó *Iniciar recorrido* después de moverse, o el recorrido no está *En curso* |
 | Todas las paradas «omitidas» | Intervalo de la app en 300 s; coordenadas mal copiadas (lat/lon invertidas); radio muy pequeño |
 | Todo sale «atrasado» por ~5 h | Zona horaria del usuario de Odoo distinta de `America/Guayaquil` |
 | Todo sale «atrasado» por unos minutos | Los minutos desde el origen de la ruta no se midieron con el recorrido de reconocimiento |

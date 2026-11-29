@@ -39,8 +39,8 @@ ejecutar `docker compose --profile tunel-fijo up -d`.
 | Distancia / Ángulo | 0 |
 | Ahorro de batería | desactivado para la app |
 
-En Odoo: **Transporte ▸ Flota y Personal ▸ Buses** → pestaña GPS → *ID de dispositivo Traccar* = id numérico
-interno del dispositivo (Traccar ▸ Dispositivos). **Telemetría GPS ▸ Ajustes Traccar**: URL `http://traccar:8082`
+En Odoo: **Transporte ▸ Operaciones ▸ Buses** → sección *Seguimiento GPS* → *ID del dispositivo en Traccar* = id numérico
+interno del dispositivo (Traccar ▸ Dispositivos). **Calidad ▸ Herramientas técnicas ▸ Ajustes Traccar**: URL `http://traccar:8082`
 y token o usuario/contraseña de Traccar.
 
 ## 4. Evidencias a capturar
@@ -48,6 +48,6 @@ y token o usuario/contraseña de Traccar.
 2. Log de cloudflared con la URL del túnel.
 3. Teléfono con **Wi-Fi apagado** (indicador 4G/5G visible) y Traccar Client en *Servicio iniciado*.
 4. Traccar web: el dispositivo *Online* y sus posiciones.
-5. Odoo: **Telemetría GPS ▸ Log de sincronización** (nuevas posiciones, 0 duplicados), **Mapa de Buses** con el
+5. Odoo: **Calidad ▸ Herramientas técnicas ▸ Log de sincronización** (nuevas posiciones, 0 duplicados), **Buses en vivo** con el
    bus en verde, y el viaje con paradas *atendidas* por *GPS*.
-6. **Calidad del Servicio ▸ Verificar exactitud Traccar** con el resultado (%).
+6. **Calidad ▸ Verificar exactitud Traccar** con el resultado (%).

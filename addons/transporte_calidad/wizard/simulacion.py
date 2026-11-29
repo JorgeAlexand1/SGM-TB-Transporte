@@ -30,8 +30,9 @@ class TransporteCalidadSimulacion(models.TransientModel):
     vehicle_ids = fields.Many2many('fleet.vehicle', string='Buses (2)', required=True,
                                    domain=[('es_bus_pasajeros', '=', True)],
                                    default=lambda self: self.env['fleet.vehicle'].search(
-                                       [('es_bus_pasajeros', '=', True), ('capacidad_total', '>', 0)], limit=2))
-    driver_id = fields.Many2one('hr.employee', string='Conductor', required=True,
+                                       [('es_bus_pasajeros', '=', True)],
+                                       order='traccar_device_id desc nulls last, id', limit=2))
+    driver_id = fields.Many2one('hr.employee', string='Conductor (opcional)', required=False,
                                 domain=[('es_conductor', '=', True)],
                                 default=lambda self: self.env['hr.employee'].search(
                                     [('es_conductor', '=', True), ('licencia_habilitada', '=', True)], limit=1))
@@ -75,7 +76,7 @@ class TransporteCalidadSimulacion(models.TransientModel):
                                                            lineas_ruta[-1].tiempo_desde_origen_min))
         descripcion, esperadas = simulador.ESCENARIOS[escenario]
         viaje = Viaje.create({
-            'ruta_id': ruta.id, 'vehicle_id': bus.id, 'driver_id': self.driver_id.id,
+            'ruta_id': ruta.id, 'vehicle_id': bus.id, 'driver_id': self.driver_id.id or False,
             'fecha_viaje': pytz.utc.localize(salida_plan).astimezone(pytz.timezone(ZONA_DEFECTO)).date(),
             'hora_salida_planificada': salida_plan, 'hora_llegada_planificada': llegada_plan,
             'notas': _('DATOS SIMULADOS - escenario "%s": %s') % (escenario, descripcion),

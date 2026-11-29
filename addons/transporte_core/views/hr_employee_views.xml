@@ -41,14 +41,14 @@
 
     <!-- Acción de Ventana para Conductores de Bus -->
     <record id="action_transporte_conductor" model="ir.actions.act_window">
-        <field name="name">Conductores de Buses</field>
+        <field name="name">Conductores (opcional)</field>
         <field name="res_model">hr.employee</field>
         <field name="view_mode">tree,kanban,form</field>
         <field name="domain">[('es_conductor', '=', True)]</field>
         <field name="context">{'default_es_conductor': True}</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">
-                Registra un conductor para la operación de buses.
+                Registrar conductores es opcional: los recorridos y el seguimiento GPS no los necesitan.
             </p>
             <p>
                 Asigna datos de contacto, número de licencia profesional, categoría y fecha de vigencia.

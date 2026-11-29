@@ -165,3 +165,128 @@ llega** tenía que abrir el dashboard (12 indicadores) o el mapa GPS (sin horari
 | Pantallas con llegada estimada por parada | 0 | **1** |
 | Pantallas que indican qué tan confiable es el dato | 0 | **1** (verde/ámbar/gris) |
 | Datos actualizados sin recargar | Inicio cada 60 s | Inicio 60 s; **En vivo 15 s + cuenta regresiva por segundo** |
+
+## 7. Cuarto ciclo PDCA — simplificación funcional y usabilidad (27/11/2026)
+
+**Problema.** Registrar un bus y programar un recorrido exigía datos que el enunciado no pide y que ninguna métrica
+usa. El formulario de bus era el de Odoo Flota completo, el recorrido no se podía programar sin un conductor con
+licencia vigente, y había menús duplicados. Además, Inicio mostraba 8 indicadores académicos en lugar de responder
+«¿dónde están los buses y cuándo salen?».
+
+### 7.1 Causas concretas encontradas en el código
+
+| # | Causa | Ubicación (antes) | Efecto |
+| :-: | :-- | :-- | :-- |
+| C1 | `driver_id` con `required=True` y validación de licencia al programar y al iniciar | `transporte_core/models/transporte_viaje.py` | Sin un empleado conductor con licencia (número, categoría y vencimiento) no había recorrido |
+| C2 | Restricción «capacidad total > 0» en el bus, al programar y en `_check_bus_elegible` | `transporte_core/models/fleet_vehicle.py`, `transporte_viaje.py` | Un bus sin aforo no se podía guardar ni asignar |
+| C3 | La capacidad se usaba como filtro sustituto de «es bus» (`capacidad_total > 0`) | `transporte_calidad_dashboard.py`, `wizard/simulacion.py` | Un bus válido, con GPS y sin aforo, desaparecía del monitoreo |
+| C4 | El bus se editaba en el formulario completo de Fleet (61 campos visibles); el GPS y la capacidad estaban en pestañas separadas | `fleet.fleet_vehicle_view_form` + herencias | Había que cambiar de pestaña 2 veces; `model_id` (marca/modelo) era obligatorio |
+| C5 | Programar exigía `estado_operativo = disponible` | `action_programar` | No se podía programar la vuelta de la tarde de un bus que estaba en servicio en la mañana, aunque los horarios no se cruzaran |
+| C6 | Código de parada obligatorio; la fecha del recorrido se escribía aparte de la hora de salida | `transporte_parada.py`, formulario de viaje | Datos redundantes |
+| C7 | Menús duplicados: *Mapa de Buses* y *En vivo*; *Calidad del Servicio* (8 entradas) visible para el usuario de consulta | `menus.xml` de cada módulo | La navegación no distinguía perfiles |
+| C8 | Inicio con 8 KPI, incidencias y 6 accesos | `transporte_ui` | El dato operativo (ubicación y horarios) quedaba en segundo plano |
+
+### 7.2 Decisiones (PLAN → DO)
+
+- **Conductor opcional** (C1). El campo se conserva. Si se asigna un conductor, se sigue validando su licencia, pero
+  ya no es condición para programar ni para iniciar. El choque de horario del conductor solo se evalúa cuando el
+  recorrido tiene conductor; buscar `driver_id = False` habría marcado como choque cualquier par de recorridos sin
+  conductor. **Se mantiene** la protección contra asignar el mismo bus a recorridos superpuestos.
+- **Capacidad opcional** (C2, C3). Solo se prohíben valores negativos. El monitoreo, el dashboard y el simulador
+  filtran por `es_bus_pasajeros`.
+- **Formulario corto de bus** (C4). Es una vista propia, sin modificar Fleet: identificación (placa o número),
+  *Seguimiento GPS* (ID de Traccar, estado de señal, sincronizar) y *Última ubicación conocida*. Marca/modelo, tipo
+  y capacidad pasan a la pestaña «Datos adicionales (opcional)». Fleet exige un modelo, así que desde el menú de
+  buses se propone uno genérico, declarado como «Sin marca / Bus» (no inventa datos). Desde la app Flota todo sigue
+  igual.
+- **Bus en servicio programable** (C5). Solo bloquean los estados *mantenimiento* y *fuera de servicio*. Los choques
+  los controla `_check_conflictos_horarios`.
+- **Recorrido en un paso** (C6). Basta con ruta, bus y salida. La fecha sale de la salida en hora local y la llegada
+  estimada se calcula con el tiempo de la ruta, tanto en el formulario como al crear por código. Los botones dicen
+  *Programar / Iniciar / Finalizar recorrido*. El código de parada es opcional y el radio de detección queda en la
+  pestaña «Detección GPS (avanzado)». El corredor de referencia y los indicadores de la ruta pasan a pestañas.
+- **Navegación por perfil** (C7), con los grupos y la autenticación estándar de Odoo:
+
+  | Perfil | Menú |
+  | :-- | :-- |
+  | Consulta (`group_transporte_user`) | **Inicio** · **Buses en vivo** · **Rutas y horarios** (Rutas, Horarios) |
+  | Administrador (`group_transporte_manager`) | Lo anterior + **Operaciones** (Recorridos, Buses, Conductores opcional) · **Seguimiento** (Historial de recorridos, Historial de posiciones GPS, Incidencias) · **Calidad** (Dashboard, Cumplimiento por ruta, Análisis, Mediciones del software, Verificar exactitud Traccar, Simulación, *Herramientas técnicas*: Mapa GPS de diagnóstico, Log de sincronización, Ajustes Traccar, Ajustes de calidad) |
+
+- **Inicio operativo** (C8). Muestra el estado de los buses en 4 situaciones que no se mezclan:
+  1. En recorrido.
+  2. GPS reciente: la posición tiene menos de «minutos sin señal».
+  3. Última ubicación conocida: la posición es antigua y se muestra con su fecha.
+  4. Sin información GPS.
+
+  También muestra las próximas salidas (marcadas «programado»), *Consultar* y, solo para administradores,
+  *Administración*. El estado GPS se calcula al consultar y no depende del cron. Una posición simulada nunca se
+  presenta como ubicación del bus. Si no hay recorridos activos, se explica que se muestra la última información GPS
+  y los próximos recorridos. **Buses en vivo** ahora muestra todos los buses. Los que no tienen recorrido activo
+  aparecen en gris, con la hora de su última posición, y sin animación «en vivo».
+
+### 7.3 CHECK — medición antes / después
+
+Para medir se usó `scripts/medir_formularios.py`, en solo lectura. El *antes* es el código del commit `37fa458`,
+instalado en la BD desechable `sgmtb_antes`; el *después* es el código actual, en `sgmtb_simpl`. El script cuenta
+los campos de la vista combinada que no son siempre invisibles y los obligatorios que no tienen valor por defecto.
+
+| Formulario | Campos visibles (antes → después) | En la cara principal | Obligatorios sin valor por defecto |
+| :-- | :-: | :-: | :-- |
+| Bus | 61 → **15** | 28 → **10** | `model_id` → `license_plate` (identificación). **Además, antes**, una restricción oculta exigía capacidad > 0 |
+| Recorrido | 55 → 54 | 14 → **12** | 5 → **4**: sale `driver_id`. La llegada estimada se completa sola si la ruta tiene tiempo estimado |
+| Ruta | 18 → 18 | 12 → **7** | 2 → 2 (`name`, `codigo`) |
+| Parada | 6 → 5 | 6 → **4** | 4 → **3**: sale `codigo` |
+| Conductor | 61 → 61 | 16 → 16 | 1 → 1. **Antes** era un requisito previo de todo recorrido; **ahora** es opcional |
+
+En el recorrido casi no baja el total de campos visibles porque la pestaña académica «Evaluación de calidad» (unos
+40 campos) se mantiene. Solo aparece después de evaluar el recorrido.
+
+**Entradas mínimas para registrar un bus con GPS y programar su primer recorrido.** Se contaron sobre los
+formularios; no es una medición cronometrada con usuarios.
+
+| Paso | Antes | Después |
+| :-- | :-- | :-- |
+| Registrar el bus | Placa, marca/modelo, pestaña *Operación* → capacidad, pestaña *GPS* → ID Traccar: **4 datos y 2 cambios de pestaña** | Identificación e ID Traccar: **2 datos y 0 cambios de pestaña** |
+| Requisito previo: conductor | Nombre, pestaña *Conducción* → «es conductor», n.º de licencia, vencimiento (categoría por defecto): **4 datos y 1 cambio de pestaña** | **No es necesario** |
+| Programar el recorrido | Ruta, bus, conductor, salida (fecha y llegada con valor por defecto o calculadas) + *Programar despacho*: **4 datos** | Ruta, bus, salida + *Programar recorrido*: **3 datos** |
+| **Total** | **12 datos, 3 formularios, 3 cambios de pestaña** | **5 datos, 2 formularios, 0 cambios de pestaña** |
+
+**Pruebas ejecutadas el 27/11/2026 en BD desechables** (`transporte_dev` no se usó para probar):
+
+| Suite | Resultado |
+| :-- | :-- |
+| pytest (lógica pura, `gps_traccar` + `calidad`) | 128/128 |
+| Odoo `core` + `gps_traccar` + `calidad` + `ui`, BD nueva `sgmtb_simpl` | **0 fallos de 118** (incluye 12 pruebas nuevas en `test_simplificacion.py` y 6 reescritas en `test_interfaz.py`) |
+| Rendimiento (`rendimiento`) | 0 fallos; máximo 223 ms (reevaluar 8 664 posiciones); dashboard 17–23 ms |
+| Interfaz en navegador (`ui`, Chromium headless) | **7/7, 0 saltadas** (Inicio nuevo y Buses en vivo incluidos) |
+| Integración en vivo con Traccar 6.17 efímero | 2/2 |
+
+La primera ejecución detectó un defecto: `_visible_menu_ids()` de Odoo considera visible un menú con acción aunque
+su carpeta esté restringida por grupo. Por eso Inicio ofrecía accesos de administración al perfil de consulta. Se
+corrigió exigiendo que toda la cadena de menús padres sea visible (`transporte.inicio._menu_visible`) y la prueba
+`test_accesos_segun_rol` lo cubre.
+
+**Actualización de `transporte_dev`.** Se respaldó en `backups/pre_simplificacion_2026-11-27.dump` y se actualizaron
+los 4 módulos con `-u`, sin errores ni advertencias. Los conteos no cambiaron: 13 viajes, 1 469 posiciones,
+31 incidencias, 9 vehículos, 5 rutas y 16 paradas.
+
+### 7.4 ACT (estandarización)
+
+- Regla para campos nuevos: un campo es obligatorio solo si lo usa una métrica, una regla de detección o la
+  integridad (por ejemplo, choques de horario). Lo demás va en una pestaña «opcional» o «avanzado».
+- Una pantalla de consulta no muestra datos antiguos como actuales. Toda posición lleva su antigüedad («hace X min»
+  o la fecha), y las horas programadas se rotulan como «programado» o «estimada».
+- Los menús se organizan por perfil con los grupos de Odoo. Las herramientas técnicas van en un solo submenú.
+- `test_simplificacion.py` (core) y `test_interfaz.py` (UI) fijan estas reglas como pruebas de regresión.
+
+### 7.5 Relación con ISO/IEC 25010
+
+| Característica / subcaracterística | Evidencia |
+| :-- | :-- |
+| Usabilidad · *operabilidad* | Bus: 61 → 15 campos visibles; registro y programación: 12 → 5 datos; 0 cambios de pestaña |
+| Usabilidad · *reconocibilidad de la adecuación* | Menús por perfil; nombres «Recorridos», «Programar recorrido», «Buses en vivo», «Rutas y horarios» |
+| Usabilidad · *protección frente a errores de usuario* | Se mantienen los choques de horario del bus y el bloqueo de buses en mantenimiento; la llegada se calcula y no se escribe a mano |
+| Usabilidad · *estética de la interfaz* | Inicio con 2 paneles y accesos; estados GPS diferenciados por color y texto |
+| Adecuación funcional · *corrección* | Una posición antigua ya no aparece como «en vivo» (el estado se calcula al consultar); un bus sin aforo ya no desaparece del dashboard |
+| Seguridad · *confidencialidad* | El perfil de consulta solo ve Inicio, Buses en vivo y Rutas y horarios; sin portal anónimo ni cuentas nuevas |
+| Mantenibilidad · *modificabilidad* y *capacidad de prueba* | Un solo cálculo del estado de la flota (`transporte.en.vivo.get_flota`) para Inicio y En vivo; reglas cubiertas por pruebas |

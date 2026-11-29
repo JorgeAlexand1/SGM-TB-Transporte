@@ -1,48 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Vista Árbol (Lista) de Rutas -->
+    <!-- Lista de rutas -->
     <record id="view_transporte_ruta_tree" model="ir.ui.view">
         <field name="name">transporte.ruta.tree</field>
         <field name="model">transporte.ruta</field>
         <field name="arch" type="xml">
-            <tree string="Líneas y Rutas de Buses">
+            <tree string="Rutas">
                 <field name="codigo"/>
                 <field name="name"/>
-                <field name="tipo_ruta" widget="badge" decoration-info="tipo_ruta == 'urbana'" decoration-primary="tipo_ruta == 'troncal'" decoration-success="tipo_ruta == 'alimentadora'" decoration-warning="tipo_ruta == 'interurbana'"/>
+                <field name="tipo_ruta" optional="hide"/>
                 <field name="origen_parada_id"/>
                 <field name="destino_parada_id"/>
-                <field name="total_paradas"/>
-                <field name="distancia_estimada_km"/>
-                <field name="tiempo_estimado_min"/>
-                <field name="active" widget="boolean_toggle"/>
+                <field name="total_paradas" string="Paradas"/>
+                <field name="tiempo_estimado_min" string="Tiempo (min)"/>
+                <field name="distancia_estimada_km" optional="hide"/>
             </tree>
         </field>
     </record>
 
-    <!-- Vista Formulario de Ruta -->
+    <!-- Formulario de ruta: identificación, origen → destino, paradas en orden y horarios -->
     <record id="view_transporte_ruta_form" model="ir.ui.view">
         <field name="name">transporte.ruta.form</field>
         <field name="model">transporte.ruta</field>
         <field name="arch" type="xml">
-            <form string="Ruta de Buses">
+            <form string="Ruta">
                 <sheet>
                     <widget name="web_ribbon" title="Archivado" bg_color="bg-danger" attrs="{'invisible': [('active', '=', True)]}"/>
+                    <field name="active" invisible="1"/>
                     <div class="oe_title">
-                        <label for="name" string="Nombre de la Ruta"/>
+                        <label for="name" string="Nombre de la ruta"/>
                         <h1>
-                            <field name="name" placeholder="Ej. Línea 01 - Troncal Norte-Sur"/>
+                            <field name="name" placeholder="Ej. Línea 01 - Campus Huachi - Centro"/>
                         </h1>
                     </div>
                     <group>
-                        <group string="Identificación y Clasificación">
+                        <group string="Recorrido">
                             <field name="codigo" placeholder="Ej. L-01"/>
-                            <field name="tipo_ruta"/>
-                            <field name="active"/>
-                        </group>
-                        <group string="Tiempos y Métricas">
                             <field name="origen_parada_id"/>
                             <field name="destino_parada_id"/>
-                            <field name="tiempo_estimado_min"/>
+                            <field name="total_paradas" readonly="1" string="Paradas"/>
+                        </group>
+                        <group string="Estimaciones">
+                            <field name="tiempo_estimado_min" string="Tiempo estimado (min)"/>
                             <label for="distancia_estimada_km"/>
                             <div class="o_row">
                                 <field name="distancia_estimada_km"/>
@@ -50,25 +49,40 @@
                                         class="btn-link" icon="fa-calculator"
                                         help="Suma de tramos rectos entre paradas consecutivas (ajústela a la distancia real por calles)."/>
                             </div>
-                            <field name="total_paradas" readonly="1"/>
                         </group>
                     </group>
                     <notebook>
-                        <page string="Secuencia de Paradas" name="paradas">
+                        <page string="Paradas en orden" name="paradas">
                             <field name="parada_ids">
-                                <tree editable="bottom" string="Paradas de la Ruta">
+                                <tree editable="bottom" string="Paradas de la ruta">
                                     <field name="secuencia" widget="handle"/>
                                     <field name="secuencia" string="Orden"/>
-                                    <field name="parada_id" options="{'no_create_edit': False}"/>
-                                    <field name="parada_codigo" optional="show"/>
+                                    <field name="parada_id"/>
+                                    <field name="parada_codigo" optional="hide"/>
                                     <field name="parada_latitude" optional="hide"/>
                                     <field name="parada_longitude" optional="hide"/>
-                                    <field name="tiempo_desde_origen_min" string="Tiempo desde Origen (min)"/>
+                                    <field name="tiempo_desde_origen_min" string="Minutos desde el origen"/>
                                 </tree>
                             </field>
                         </page>
-                        <page string="Descripción y Observaciones" name="descripcion">
-                            <field name="descripcion" placeholder="Notas sobre el trazado vial, calles principales o advertencias operativas..."/>
+                        <page string="Horarios programados" name="horarios">
+                            <field name="horario_ids">
+                                <tree string="Horarios" create="0" delete="0" edit="0"
+                                      default_order="hora_salida_planificada asc"
+                                      decoration-success="state == 'in_progress'">
+                                    <field name="hora_salida_planificada" string="Salida"/>
+                                    <field name="hora_llegada_planificada" string="Llegada estimada"/>
+                                    <field name="vehicle_id"/>
+                                    <field name="state" widget="badge" decoration-primary="state == 'scheduled'"
+                                           decoration-success="state == 'in_progress'"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Más información" name="descripcion">
+                            <group>
+                                <field name="tipo_ruta"/>
+                            </group>
+                            <field name="descripcion" placeholder="Calles principales, puntos de referencia o advertencias..."/>
                         </page>
                     </notebook>
                 </sheet>
@@ -76,7 +90,7 @@
         </field>
     </record>
 
-    <!-- Vista Búsqueda y Filtros de Rutas -->
+    <!-- Búsqueda de rutas -->
     <record id="view_transporte_ruta_search" model="ir.ui.view">
         <field name="name">transporte.ruta.search</field>
         <field name="model">transporte.ruta</field>
@@ -98,18 +112,17 @@
         </field>
     </record>
 
-    <!-- Acción de Ventana para Rutas -->
     <record id="action_transporte_ruta" model="ir.actions.act_window">
-        <field name="name">Líneas y Rutas</field>
+        <field name="name">Rutas</field>
         <field name="res_model">transporte.ruta</field>
         <field name="view_mode">tree,form</field>
         <field name="search_view_id" ref="view_transporte_ruta_search"/>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">
-                Crea una nueva ruta de buses.
+                Crea una ruta.
             </p>
             <p>
-                Define el código, nombre, tipo de ruta y asigna la secuencia ordenada de paradas con sus tiempos estimados.
+                Indica nombre, código, tiempo estimado y las paradas en orden con los minutos desde el origen.
             </p>
         </field>
     </record>

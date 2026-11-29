@@ -8,7 +8,7 @@
                     <span class="o_ev_punto_vivo"/>
                     <b>En vivo</b>
                     <span class="o_ev_sep">·</span>
-                    <span><t t-esc="state.datos.total_buses"/> <t t-esc="state.datos.total_buses === 1 ? 'bus en ruta' : 'buses en ruta'"/></span>
+                    <span><t t-esc="state.datos.total_buses"/> <t t-esc="state.datos.total_buses === 1 ? 'bus en recorrido' : 'buses en recorrido'"/></span>
                     <span class="o_ev_sep d-none d-md-inline">·</span>
                     <span class="o_ev_tenue d-none d-md-inline">actualizado <t t-esc="haceActualizado"/></span>
                 </div>
@@ -23,6 +23,29 @@
 
                 <!-- ====================================================== lista de líneas -->
                 <div t-if="!linea" class="o_ev_vista o_ev_entrar_izq" t-key="'lista'">
+                    <!-- ====================================================== buses -->
+                    <div class="o_ev_cabecera o_ev_cabecera_buses">
+                        <h2>Buses</h2>
+                    </div>
+                    <div class="o_ev_flota">
+                        <p t-if="!state.datos.total_buses" class="o_ev_aviso">
+                            <i class="fa fa-info-circle"/> No hay recorridos activos en este momento. En el mapa se ve la
+                            última ubicación conocida de cada bus; abajo, los próximos recorridos de cada línea.
+                        </p>
+                        <p t-if="!state.datos.flota.length" class="o_ev_tenue">Todavía no hay buses registrados.</p>
+                        <button t-foreach="state.datos.flota" t-as="b" t-key="b.id" type="button" class="o_ev_flota_bus"
+                                t-on-click="() => this.verBus(b)">
+                            <span t-attf-class="o_ev_gps o_ev_gps_{{ b.gps }}" t-att-title="estadoGps(b.gps).texto"/>
+                            <span class="o_ev_linea_txt">
+                                <b><t t-esc="b.bus"/>
+                                    <span t-attf-class="o_ev_pill {{ estadoGps(b.gps).clase }}" t-esc="estadoGps(b.gps).texto"/>
+                                    <span t-if="b.recorrido and b.recorrido.simulado" class="o_ev_pill o_ev_sim">SIMULADO</span>
+                                </b>
+                                <small t-esc="detalleBus(b)"/>
+                            </span>
+                        </button>
+                    </div>
+
                     <div class="o_ev_cabecera">
                         <h2>Líneas</h2>
                         <label class="o_ev_buscar">
@@ -64,6 +87,7 @@
                         <span><i class="o_ev_conf o_ev_conf_alta"/> GPS en vivo</span>
                         <span><i class="o_ev_conf o_ev_conf_media"/> Señal desactualizada</span>
                         <span><i class="o_ev_conf o_ev_conf_baja"/> Según horario</span>
+                        <span><i class="o_ev_conf o_ev_conf_gris"/> Bus sin recorrido activo</span>
                     </p>
                 </div>
 

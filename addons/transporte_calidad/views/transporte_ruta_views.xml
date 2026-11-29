@@ -5,21 +5,21 @@
         <field name="model">transporte.ruta</field>
         <field name="inherit_id" ref="transporte_core.view_transporte_ruta_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//notebook" position="before">
-                <group string="Indicadores de calidad (histórico)" name="indicadores_calidad">
-                    <group>
-                        <field name="viajes_evaluados"/>
-                    </group>
-                    <group>
-                        <field name="cumplimiento_pct" widget="progressbar"
-                               attrs="{'invisible': [('viajes_evaluados', '=', 0)]}"/>
-                        <field name="puntualidad_pct" widget="progressbar"
-                               attrs="{'invisible': [('viajes_evaluados', '=', 0)]}"/>
-                    </group>
-                </group>
-            </xpath>
             <xpath expr="//notebook" position="inside">
-                <page string="Corredor de referencia" name="corredor">
+                <page string="Indicadores de calidad" name="indicadores_calidad">
+                    <group>
+                        <group>
+                            <field name="viajes_evaluados"/>
+                        </group>
+                        <group>
+                            <field name="cumplimiento_pct" widget="progressbar"
+                                   attrs="{'invisible': [('viajes_evaluados', '=', 0)]}"/>
+                            <field name="puntualidad_pct" widget="progressbar"
+                                   attrs="{'invisible': [('viajes_evaluados', '=', 0)]}"/>
+                        </group>
+                    </group>
+                </page>
+                <page string="Detección GPS (avanzado)" name="corredor" groups="transporte_core.group_transporte_manager">
                     <group>
                         <group>
                             <field name="ancho_corredor_m"/>
@@ -51,11 +51,11 @@
         <field name="inherit_id" ref="transporte_core.view_transporte_ruta_tree"/>
         <field name="arch" type="xml">
             <field name="tiempo_estimado_min" position="after">
-                <field name="viajes_evaluados" optional="show"/>
+                <field name="viajes_evaluados" optional="hide"/>
                 <field name="cumplimiento_pct" optional="show"
                        decoration-success="viajes_evaluados and cumplimiento_pct &gt;= 90"
                        decoration-danger="viajes_evaluados and cumplimiento_pct &lt; 70"/>
-                <field name="puntualidad_pct" optional="show"
+                <field name="puntualidad_pct" optional="hide"
                        decoration-success="viajes_evaluados and puntualidad_pct &gt;= 90"
                        decoration-danger="viajes_evaluados and puntualidad_pct &lt; 70"/>
             </field>

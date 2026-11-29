@@ -42,7 +42,7 @@ identificador = un bus).
    mensajes sin error.
 2. Pida a la persona del servidor que abra http://localhost:8082 ▸ *Dispositivos*: su bus debe pasar a **Online**
    con su posición en el mapa.
-3. En Odoo (*Telemetría GPS ▸ Mapa de Buses*, se refresca cada 15 s): el bus aparece con hora, velocidad y señal.
+3. En Odoo (*Buses en vivo*, se refresca cada 15 s): el bus aparece con hora, velocidad y señal.
    *Posiciones GPS* debe mostrar registros nuevos con su hora local.
 4. Revisar el **Log de sincronización**: posiciones nuevas > 0 y, al repetir la sincronización, 0 nuevas
    (**sin duplicados**).
@@ -115,6 +115,6 @@ envía después. Hay que *detener el servicio* en la app.
 | :-: | :--- |
 | A2-04 | Configuración de Traccar Client (identificador, URL, 30 s) |
 | A2-05 | Traccar Online con el teléfono en **datos móviles** (Wi-Fi apagado visible) |
-| A3 | Posiciones del teléfono en Odoo (*Posiciones GPS* y *Mapa de Buses*) |
+| A3 | Posiciones del teléfono en Odoo (*Posiciones GPS* y *Buses en vivo*) |
 | A5 | Viaje finalizado con paradas *Atendida (GPS)*, trazado en el mapa e incidencias |
 | A6/A8 | Un caso **Cumple** y uno **Incumple**, y el dashboard actualizado después de ellos |

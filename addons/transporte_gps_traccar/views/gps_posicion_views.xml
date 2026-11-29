@@ -67,7 +67,8 @@
         <field name="view_mode">tree,form</field>
     </record>
 
-    <menuitem id="menu_gps_root" name="Telemetría GPS" parent="transporte_core.menu_transporte_root" sequence="30"/>
-    <menuitem id="menu_gps_posicion" name="Posiciones GPS" parent="menu_gps_root"
+    <menuitem id="menu_gps_root" name="Seguimiento" parent="transporte_core.menu_transporte_root" sequence="30"
+              groups="transporte_core.group_transporte_manager"/>
+    <menuitem id="menu_gps_posicion" name="Historial de posiciones GPS" parent="menu_gps_root"
               action="action_gps_posicion" sequence="20"/>
 </odoo>

@@ -153,7 +153,7 @@ class TransporteCalidadDashboard(models.AbstractModel):
 
     @api.model
     def _vehiculos(self, viajes_periodo):
-        buses = self.env['fleet.vehicle'].search([('es_bus_pasajeros', '=', True), ('capacidad_total', '>', 0)])
+        buses = self.env['fleet.vehicle'].search([('es_bus_pasajeros', '=', True)])
         Viaje = self.env['transporte.viaje']
         filas = []
         for b in buses:
@@ -235,7 +235,7 @@ class TransporteCalidadDashboard(models.AbstractModel):
             'opciones': {
                 'rutas': [{'id': r.id, 'nombre': '%s - %s' % (r.codigo, r.name)} for r in self.env['transporte.ruta'].search([])],
                 'buses': [{'id': b.id, 'nombre': b.display_name}
-                          for b in self.env['fleet.vehicle'].search([('es_bus_pasajeros', '=', True), ('capacidad_total', '>', 0)])],
+                          for b in self.env['fleet.vehicle'].search([('es_bus_pasajeros', '=', True)])],
             },
             'resumen': {
                 'viajes': len(viajes), 'evaluados': len(evaluados),

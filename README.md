@@ -4,10 +4,10 @@ Odoo 16 Community + Traccar + Cloudflare Tunnel · Proyecto final de Gestión de
 
 | Módulo | Función |
 | :--- | :--- |
-| `addons/transporte_core` | Buses, conductores, rutas (origen, destino, distancia), paradas, horarios y despacho de viajes |
+| `addons/transporte_core` | Buses (formulario corto), rutas (origen, destino, distancia), paradas, horarios y recorridos; conductores opcionales |
 | `addons/transporte_gps_traccar` | Integración Traccar: posiciones sin duplicados, webhook, geocercas por tramo, señal, mapa |
 | `addons/transporte_calidad` | Detección automática de incumplimientos, incidencias, KPIs, dashboard, mapa de rutas, informe PDF, simulación |
-| `addons/transporte_ui` | Interfaz SGM-TB: pantalla de Inicio con indicadores en vivo, login propio, paleta y navegación |
+| `addons/transporte_ui` | Interfaz SGM-TB: Inicio (estado de buses y próximas salidas), Buses en vivo, menús por perfil, login propio |
 
 El repositorio solo versiona estos cuatro módulos. Otros addons que existan en la carpeta local `addons/`
 (talleres de otras asignaturas) están excluidos en `.gitignore`.

@@ -41,9 +41,10 @@ class CalidadCommon(TransactionCase):
         modelo = env['fleet.vehicle.model'].create({'name': 'TCAL Bus', 'brand_id': marca.id})
         cls.bus1 = env['fleet.vehicle'].create({
             'model_id': modelo.id, 'license_plate': 'TCAL-001', 'capacidad_sentados': 30, 'capacidad_pie': 10,
-            'traccar_device_id': 9901})
+            'traccar_device_id': 9901, 'es_bus_pasajeros': True})
         cls.bus2 = env['fleet.vehicle'].create({
-            'model_id': modelo.id, 'license_plate': 'TCAL-002', 'capacidad_sentados': 30, 'capacidad_pie': 10})
+            'model_id': modelo.id, 'license_plate': 'TCAL-002', 'capacidad_sentados': 30, 'capacidad_pie': 10,
+            'es_bus_pasajeros': True})
         cls.conductor = env['hr.employee'].create({
             'name': 'TCAL Conductor', 'es_conductor': True, 'licencia_nro': 'TCAL-LIC',
             'licencia_fecha_vencimiento': fields.Date.today() + timedelta(days=365)})

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Gestión de Transporte en Buses - Núcleo Operativo',
-    'version': '16.0.1.0.0',
+    'version': '16.0.1.1.0',
     'category': 'Operations/Transportation',
     'summary': 'Gestión central de flota de buses, conductores, rutas, paradas, horarios y viajes',
     'description': """
@@ -29,6 +29,7 @@ Diseñado con arquitectura desacoplada, sin dependencias hacia telemetría GPS n
         'security/transporte_security.xml',
         'security/ir.model.access.csv',
         'data/transporte_sequence.xml',
+        'data/transporte_fleet_data.xml',
         'views/transporte_parada_views.xml',
         'views/transporte_ruta_views.xml',
         'views/fleet_vehicle_views.xml',

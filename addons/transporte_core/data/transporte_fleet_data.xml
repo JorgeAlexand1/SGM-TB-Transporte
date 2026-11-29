@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Fleet exige marca y modelo en cada vehículo. Este modelo genérico permite registrar un bus solo con su
+         identificación y su dispositivo GPS; queda declarado como «Sin marca» para no inventar información. -->
+    <data noupdate="1">
+        <record id="marca_bus_no_especificada" model="fleet.vehicle.model.brand">
+            <field name="name">Sin marca</field>
+        </record>
+        <record id="modelo_bus_no_especificado" model="fleet.vehicle.model">
+            <field name="name">Bus</field>
+            <field name="brand_id" ref="marca_bus_no_especificada"/>
+        </record>
+    </data>
+</odoo>

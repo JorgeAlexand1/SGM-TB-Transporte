@@ -12,21 +12,21 @@
 0. **Login y pantalla de Inicio** (SGM-TB Transporte ▸ Inicio): indicadores en vivo de los últimos 7 días, buses en
    ruta con su avance, incidencias más frecuentes y accesos directos según el rol. Si los datos incluyen recorridos
    simulados aparece el aviso «incluye N SIMULADOS» (nada simulado se presenta como real).
-1. **Registro del vehículo:** SGM-TB Transporte ▸ Flota y Personal ▸ Buses ▸ bus con dispositivo GPS asociado.
-2. **Rutas y paradas:** Rutas y Paradas ▸ Líneas y Rutas: origen, destino, distancia y tiempo estimados,
-   secuencia de ≥ 4 paradas con minutos desde el origen; pestaña *Corredor de referencia*. Calidad del Servicio ▸
+1. **Registro del vehículo:** SGM-TB Transporte ▸ Operaciones ▸ Buses ▸ bus con dispositivo GPS asociado.
+2. **Rutas y paradas:** Rutas y horarios ▸ Rutas: origen, destino, distancia y tiempo estimados,
+   secuencia de ≥ 4 paradas con minutos desde el origen; pestaña *Corredor de referencia*. Calidad ▸
    **Mapa de rutas**: el trazado contra el que se detectan desvíos, el radio de cada parada y el % de cumplimiento y
    puntualidad histórico de cada ruta.
-3. **Asignación:** Operación de Viajes ▸ Viajes ▸ nuevo (ruta + bus + conductor + hora) ▸ *Programar* (se congelan
+3. **Asignación:** Operaciones ▸ Recorridos ▸ nuevo (ruta + bus + hora de salida; la llegada se estima sola y el conductor es opcional) ▸ *Programar* (se congelan
    las horas de cada parada) ▸ *Iniciar recorrido*. Mostrar que el mismo bus tiene otros viajes en otras rutas.
-4. **Recorrido con el teléfono** (datos móviles): Telemetría GPS ▸ Mapa de Buses (refresca cada 15 s) y
+4. **Recorrido con el teléfono** (datos móviles): Buses en vivo (refresca cada 15 s) y
    Log de sincronización (nuevas / duplicados = 0).
 5. En el viaje: paradas pasando a *Atendida (GPS)* con su hora real y retraso; pestaña *Evaluación de calidad*
    con el retraso acumulado en vivo.
 6. *Finalizar viaje* → resultado **Cumple / Incumple** e incidencias generadas automáticamente; botón *Informe PDF*.
 6b. **En vivo** (menú *En vivo* o botón en Inicio): elegir una línea → recorrido tipo metro con el bus en su tramo,
    próxima parada con cuenta regresiva y punto de confianza (verde = GPS en vivo). Es la pantalla para el público.
-7. **Dashboard** (Calidad del Servicio ▸ Dashboard), organizado en pestañas:
+7. **Dashboard** (Calidad ▸ Dashboard de calidad), organizado en pestañas:
    *Resumen* (8 KPIs con semáforo, Pareto y comparación por ruta; botón **Fórmulas** para mostrar cómo se calcula
    cada uno), *Flota en vivo* (tabla de buses + mapa), *Rutas y períodos*, *Historial* y *Calidad del software*.
    Registrar un viaje nuevo y mostrar que los indicadores cambian.
@@ -44,7 +44,7 @@
 ## 3. Respuestas a las preguntas del enunciado
 | Pregunta | Dónde se responde |
 | :--- | :--- |
-| ¿Dónde se encuentra actualmente el vehículo? | Inicio ▸ «En ruta ahora»; Dashboard ▸ pestaña *Flota en vivo* (tabla + mapa); Mapa de Buses (posición, hora, velocidad, señal) |
+| ¿Dónde se encuentra actualmente el vehículo? | Inicio ▸ panel «Buses»; **Buses en vivo** (mapa: GPS reciente, última ubicación conocida o sin GPS); Dashboard ▸ pestaña *Flota en vivo* |
 | ¿Qué ruta está realizando? | Inicio ▸ «En ruta ahora»; Dashboard ▸ *Flota en vivo*, columna «Recorrido en curso» |
 | ¿Qué paradas ha visitado? | Inicio ▸ barra de avance (n/m); Dashboard ▸ *Flota en vivo*, columna «Paradas» (barra n de m; nombres al pasar el ratón); viaje ▸ Control de paradas |
 | ¿Está cumpliendo los horarios? | Dashboard ▸ *Flota en vivo*, columna «Estado» (A tiempo / Con retraso / Desviado); viaje ▸ puntualidad por parada |
