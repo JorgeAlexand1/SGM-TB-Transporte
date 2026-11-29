@@ -1,0 +1,158 @@
+{
+ "fecha": "2026-11-28",
+ "servidor": "SonarQube Community 26.3.0.120487 (imagen local sonarqube:community; la línea base del 20/11 usó 26.8)",
+ "proyecto": "sgm-tb-transporte",
+ "codigo": "commit 85f3201 + correcciones D-12 y D-13 (scripts)",
+ "quality_gate": {
+  "status": "OK",
+  "conditions": [
+   {
+    "status": "OK",
+    "metricKey": "new_duplicated_lines_density",
+    "comparator": "GT",
+    "errorThreshold": "3",
+    "actualValue": "0.0"
+   },
+   {
+    "status": "OK",
+    "metricKey": "new_violations",
+    "comparator": "GT",
+    "errorThreshold": "0",
+    "actualValue": "0"
+   }
+  ],
+  "ignoredConditions": false,
+  "period": {
+   "mode": "PREVIOUS_VERSION",
+   "date": "2026-11-29T03:21:13+0000",
+   "parameter": "1.1-cierre-2026-11-28"
+  },
+  "caycStatus": "compliant"
+ },
+ "medidas": {
+  "coverage": "97.2",
+  "complexity": "1113",
+  "reliability_rating": "1.0",
+  "code_smells": "58",
+  "duplicated_lines_density": "0.2",
+  "duplicated_lines": "25",
+  "security_rating": "1.0",
+  "software_quality_security_issues": "1",
+  "sqale_debt_ratio": "0.1",
+  "security_hotspots": "0",
+  "security_review_rating": "1.0",
+  "sqale_index": "243",
+  "sqale_rating": "1.0",
+  "bugs": "0",
+  "software_quality_reliability_issues": "2",
+  "cognitive_complexity": "929",
+  "ncloc": "9130",
+  "software_quality_maintainability_issues": "58",
+  "files": "96",
+  "vulnerabilities": "0",
+  "lines": "10548"
+ },
+ "issues_total": 58,
+ "issues_por_regla": [
+  {
+   "regla": "python:S117",
+   "severidad": "MINOR",
+   "tipo": "CODE_SMELL",
+   "n": 20
+  },
+  {
+   "regla": "python:S1192",
+   "severidad": "CRITICAL",
+   "tipo": "CODE_SMELL",
+   "n": 13
+  },
+  {
+   "regla": "css:S4666",
+   "severidad": "MAJOR",
+   "tipo": "CODE_SMELL",
+   "n": 7
+  },
+  {
+   "regla": "javascript:S6582",
+   "severidad": "MAJOR",
+   "tipo": "CODE_SMELL",
+   "n": 5
+  },
+  {
+   "regla": "python:S3776",
+   "severidad": "CRITICAL",
+   "tipo": "CODE_SMELL",
+   "n": 4
+  },
+  {
+   "regla": "css:S7924",
+   "severidad": "MAJOR",
+   "tipo": "CODE_SMELL",
+   "n": 2
+  },
+  {
+   "regla": "javascript:S6661",
+   "severidad": "MAJOR",
+   "tipo": "CODE_SMELL",
+   "n": 2
+  },
+  {
+   "regla": "javascript:S7735",
+   "severidad": "MINOR",
+   "tipo": "CODE_SMELL",
+   "n": 1
+  },
+  {
+   "regla": "javascript:S7744",
+   "severidad": "MINOR",
+   "tipo": "CODE_SMELL",
+   "n": 1
+  },
+  {
+   "regla": "javascript:S1128",
+   "severidad": "MINOR",
+   "tipo": "CODE_SMELL",
+   "n": 1
+  },
+  {
+   "regla": "javascript:S7773",
+   "severidad": "MINOR",
+   "tipo": "CODE_SMELL",
+   "n": 1
+  },
+  {
+   "regla": "python:S6890",
+   "severidad": "CRITICAL",
+   "tipo": "CODE_SMELL",
+   "n": 1
+  }
+ ],
+ "hotspots": [],
+ "complejidad_cognitiva_mayor_15": [
+  {
+   "archivo": "addons/transporte_ui/models/transporte_en_vivo.py",
+   "linea": 48,
+   "mensaje": "Refactor this function to reduce its Cognitive Complexity from 17 to the 15 allowed."
+  },
+  {
+   "archivo": "addons/transporte_calidad/lib/reglas.py",
+   "linea": 152,
+   "mensaje": "Refactor this function to reduce its Cognitive Complexity from 17 to the 15 allowed."
+  },
+  {
+   "archivo": "addons/transporte_calidad/models/transporte_calidad_dashboard.py",
+   "linea": 265,
+   "mensaje": "Refactor this function to reduce its Cognitive Complexity from 21 to the 15 allowed."
+  },
+  {
+   "archivo": "scripts/cargar_datos_demo.py",
+   "linea": 20,
+   "mensaje": "Refactor this function to reduce its Cognitive Complexity from 29 to the 15 allowed."
+  }
+ ],
+ "primera_pasada_mismo_dia": {
+  "hotspots": 1,
+  "detalle": "python:S5443 scripts/medir_formularios.py:85 (/tmp/vacio.conf fijo) -> corregido con tempfile.mkstemp (D-13)",
+  "issues": 58
+ }
+}

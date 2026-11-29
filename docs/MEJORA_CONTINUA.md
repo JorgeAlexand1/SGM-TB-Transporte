@@ -290,3 +290,257 @@ los 4 módulos con `-u`, sin errores ni advertencias. Los conteos no cambiaron: 
 | Adecuación funcional · *corrección* | Una posición antigua ya no aparece como «en vivo» (el estado se calcula al consultar); un bus sin aforo ya no desaparece del dashboard |
 | Seguridad · *confidencialidad* | El perfil de consulta solo ve Inicio, Buses en vivo y Rutas y horarios; sin portal anónimo ni cuentas nuevas |
 | Mantenibilidad · *modificabilidad* y *capacidad de prueba* | Un solo cálculo del estado de la flota (`transporte.en.vivo.get_flota`) para Inicio y En vivo; reglas cubiertas por pruebas |
+
+## 8. Caso A — Sin posiciones nuevas con el teléfono inmóvil (configuración de Traccar Client, 27/11/2026)
+
+> **Alcance.** Es un comportamiento **configurable de Traccar Client**, un componente externo. No es un defecto del
+> software de SGM-TB. Se analiza porque afecta la calidad de los datos que recibe el sistema.
+
+### 8.1 Incidencia
+En una prueba estática del 27/11 (teléfono quieto, servidor encendido y túnel activo), el equipo observó en el teléfono
+que Traccar Client seguía comunicándose con el servidor, pero no llegaban ubicaciones nuevas con la frecuencia
+configurada. Con «Detección de paradas» (*Stop detection*) activada, el envío era esporádico. Al desactivarla, las
+posiciones empezaron a llegar con regularidad.
+
+### 8.2 Evidencia en los registros (dispositivo 1, `sgmtb-bus01`)
+Fuente: `GET /api/positions` de Traccar. Solo se tomaron posiciones recibidas en menos de 2 min (en vivo). Sin
+coordenadas: `docs/evidencias/caso_a_intervalos_dispositivo1_20261127.csv`.
+
+| Tramo (hora local) | Estado del teléfono | Posiciones | Intervalo entre posiciones |
+| :-- | :-- | :-: | :-- |
+| 16:29:11 → 17:02:43 | Quieto (velocidad 0) | 6 en 33,5 min | 105–432 s, irregular (mediana 282 s) |
+| 17:03:40 → 17:16:41 | Quieto (velocidad 0) | 26 en 13 min | 30–36 s (mediana 32 s) salvo uno de 53 s |
+
+El cambio de régimen se produjo entre las 17:02 y las 17:04 sin que el teléfono se moviera. Los registros del servidor
+**no** guardan la configuración del cliente, así que la hora exacta del cambio de opción no se puede verificar desde
+el servidor. La relación entre ambos se apoya en la observación del equipo y en la documentación oficial.
+
+### 8.3 Ishikawa — «No llegan posiciones nuevas con el teléfono inmóvil»
+
+![Ishikawa caso A](presentacion/img/ishikawa_caso_a.svg)
+
+| Categoría | Causa | Estado |
+| :-- | :-- | :-- |
+| **Configuración** | «Detección de paradas» activa: en estado estacionario el cliente usa el *heartbeat* y no el intervalo | **Verificada** (cambio de régimen en 8.2 + documentación oficial) |
+| Configuración | El intervalo de 30 s solo se aplica con distancia 0 o precisión alta | Verificada en la documentación; no fue la causa (tras el cambio llegaron cada 32 s) |
+| **Método** | Procedimiento de campo sin lista de verificación de la configuración del cliente | Verificada: la guía no mencionaba la opción |
+| Método | Prueba estática, justo la condición en la que la opción ahorra batería | Verificada (condición de la prueba) |
+| **Medición** | Sin indicador de antigüedad de la última posición por dispositivo durante la prueba | Verificada: se detectó a simple vista |
+| **Dispositivo** | Ahorro de batería u optimización de Android que difiere ubicaciones | Hipótesis (no se registró la configuración del sistema) |
+| Dispositivo | Detección de movimiento del teléfono imprecisa | Hipótesis |
+| **Personas** | Opción desconocida para el equipo; valores por defecto aceptados sin revisar | Verificada (relato del equipo) |
+| **Entorno** | Señal GPS débil en interiores (precisión 13–27 m, un valor de 100 m) | Observada; no explica el cambio de régimen |
+| Entorno | Pérdida de datos móviles | Descartada: el servidor recibió posiciones durante toda la prueba |
+
+**Causa confirmada:** la opción «Stop detection». Según la documentación oficial de Traccar Client
+(<https://www.traccar.org/client-configuration/>), el estado en movimiento/quieto se detecta automáticamente: en
+movimiento se usa la distancia o el intervalo y, quieto, el intervalo de *heartbeat*. Si se desactiva la opción, la
+aplicación queda siempre «en movimiento» y usa la distancia o el intervalo.
+
+### 8.4 PDCA
+
+| Fase | Contenido |
+| :-- | :-- |
+| **PLAN** | Meta: con el teléfono quieto, recibir una posición cada ≤ 60 s (el sistema marca «sin señal» a los 5 min y la geocerca necesita ≤ 30 s, §4). Línea base: mediana 282 s, máximo 432 s. |
+| **DO** | «Detección de paradas» desactivada en el teléfono del dispositivo 1. |
+| **CHECK** | Mediana 32 s, máximo 53 s, 26 posiciones en 13 min (antes: 6 en 33,5 min). Meta cumplida en la prueba estática. Falta repetir en un recorrido y en los demás teléfonos. |
+| **ACT** | Configuración estándar en `GUIA_CLIENTE_CELULAR.md`: intervalo 30 s, distancia 0, precisión alta, *Stop detection* **desactivada**, *offline buffering* activado y sin optimización de batería para la aplicación. Verificar antes de cada salida (8.5). |
+
+| Configuración de Traccar Client | Antes | Después |
+| :-- | :-- | :-- |
+| Detección de paradas | Activada | **Desactivada** |
+| Intervalo / distancia / precisión | 30 s / 0 / alta | Sin cambio |
+| Posiciones con el teléfono quieto | Mediana 282 s | **Mediana 32 s** |
+
+### 8.5 Procedimiento de configuración y verificación
+1. En Traccar Client: identificador del dispositivo igual al *ID de dispositivo* de Traccar asociado al bus; URL del
+   túnel vigente; intervalo 30; distancia 0; precisión alta; *Stop detection* desactivada; *Offline buffering* activado.
+2. Android: excluir Traccar Client de la optimización de batería y permitir la ubicación «todo el tiempo».
+3. Verificación estática (5 min, teléfono quieto): en Odoo, *Seguimiento ▸ Historial de posiciones GPS*, filtrar por
+   el bus. Se esperan ≥ 8 posiciones en 5 min y el bus en «GPS reciente».
+4. Si llegan menos, revisar el punto 1 antes de salir.
+
+### 8.6 Relación con ISO/IEC 25010
+| Característica | Relación |
+| :-- | :-- |
+| Fiabilidad · *disponibilidad* | Con el vehículo detenido, la ubicación solo se actualizaba cada ~5 min |
+| Adecuación funcional · *corrección* | Con muestras escasas, la geocerca puede omitir paradas (§4) y una parada larga podría parecer pérdida de señal |
+| Eficiencia · *utilización de recursos* | La opción existe para ahorrar batería: se desactiva conscientemente durante los recorridos |
+| Usabilidad · *protección frente a errores* | El procedimiento 8.5 evita repetir la configuración errónea |
+
+## 9. Caso B — Interrupciones de la conexión externa con Cloudflare Quick Tunnel (27/11/2026)
+
+### 9.1 Incidencia
+Durante el trabajo de campo, los teléfonos dejaron de entregar posiciones al servidor. Para recuperar el servicio hubo
+que crear una Quick Tunnel nueva y escribir la nueva URL en cada teléfono. El log de `cloudflared` muestra:
+
+```
+00:21:49Z ERR Serve tunnel error error="datagram manager error: timeout: no recent network activity" … protocol=quic
+00:21:50Z ERR Register tunnel error from server side error="Unauthorized: Tunnel not found"   (18 veces hasta 00:25:27Z)
+00:25:38Z ERR no more connections active and exiting
+```
+
+El texto registrado es `timeout: no recent network activity` sobre una conexión QUIC (`protocol=quic`).
+
+### 9.2 Cronología verificada
+Fuentes cruzadas: eventos de energía de Windows (Kernel-Power 506 = entra en modo de espera moderno, 507 = sale),
+log de Traccar (cabecera `Host` de cada petición), log de Odoo (ejecuciones de cron) y log de `cloudflared`.
+Detalle: `docs/evidencias/caso_b_cronologia_20261127.csv`. Horas locales (UTC−5):
+
+| URL del túnel | Último dato recibido | Suspensión del servidor | Después |
+| :-- | :-- | :-- | :-- |
+| n.º 1 | 12:29 | 12:32 → 13:42 y 14:10 → 16:09 | Los teléfonos vuelven a enviar a las 16:27 por la **URL n.º 2** |
+| n.º 2 | 17:22 | 17:20:51 → 17:40:49 | Odoo sin crons de 17:22 a 17:40. A las 17:44 se recrea `cloudflared` (**URL n.º 3**) |
+| n.º 3 | 18:29 | 18:28:09 → 19:21:44 | 19:21:49: todos los crons de Odoo se ejecutan juntos; `cloudflared` registra `no recent network activity` y luego `Tunnel not found` |
+
+**Hechos verificados:**
+1. Las tres pérdidas de URL coinciden con periodos en que el **equipo servidor entró en modo de espera moderno**
+   (Windows 11). Mientras tanto, los contenedores no ejecutaron trabajo: Odoo no corrió sus crons de cada minuto.
+2. En el último corte, al reanudar, Cloudflare respondió `Tunnel not found` a cada intento de reconexión de la misma
+   Quick Tunnel y `cloudflared` terminó. Una Quick Tunnel no tiene credenciales persistentes: no se puede volver a
+   registrar, hay que pedir otra, con otra URL.
+3. Tras cada reconexión, los teléfonos enviaron en ráfaga posiciones guardadas (*offline buffering*): 1 027 peticiones
+   en la primera conexión de la URL n.º 2.
+
+**No demostrado:** que Cloudflare elimine una Quick Tunnel por inactividad o tras un tiempo determinado. Solo consta
+que, después de 53 min de suspensión del servidor, la Quick Tunnel ya no existía para Cloudflare. De los cortes n.º 1 y
+n.º 2 no se conserva el log de `cloudflared`, porque el contenedor se recreó a las 17:44.
+
+### 9.3 Ishikawa — «Los teléfonos no pueden entregar posiciones al servidor»
+
+![Ishikawa caso B](presentacion/img/ishikawa_caso_b.svg)
+
+| Categoría | Causa | Estado |
+| :-- | :-- | :-- |
+| **Entorno** | El servidor es un portátil que entra en modo de espera moderno | **Verificada** (eventos 506/507 coinciden con los 3 cortes) |
+| Entorno | Pérdida de datos móviles del teléfono | Posible; no observada en estos cortes |
+| **Configuración** | Quick Tunnel: URL aleatoria, sin cuenta ni credenciales; no se puede re-registrar | **Verificada** (`Tunnel not found` repetido) |
+| Configuración | Plan de energía del servidor con suspensión automática | Verificada indirectamente (suspensiones sin acción registrada del equipo) |
+| **Método** | Cambiar de URL obliga a reconfigurar cada teléfono a mano | Verificada |
+| Método | Sin procedimiento para mantener el servidor despierto durante el trabajo de campo | Verificada |
+| **Medición** | Nadie vigilaba el túnel; el corte se notó por la falta de posiciones | Verificada |
+| Medición | Odoo marca «sin señal» por bus a los 5 min, pero no distingue «túnel caído» de «teléfono sin datos» | Verificada (diseño) |
+| **Dispositivo** | Cierre o reinicio de Traccar Client en el teléfono | Hipótesis; los teléfonos volvieron a enviar sin reinstalar |
+| **Personas** | Tapa del portátil cerrada o equipo inactivo durante las pruebas | Hipótesis compatible con los eventos de Windows |
+| Servicio externo (Cloudflare) | Cierre del túnel por inactividad | **No demostrada**: no se afirma |
+
+### 9.4 Defecto propio descubierto: posiciones atrasadas que nunca llegan a Odoo (D-11)
+
+Al cruzar Traccar con Odoo para medir este caso apareció un defecto **de SGM-TB** (METRICAS.md §5.4):
+
+| Paso | Qué pasó |
+| :-- | :-- |
+| 1 | Los teléfonos guardaron posiciones del 24 al 26/11 que no pudieron enviar (*offline buffering*) |
+| 2 | Con la URL n.º 2 las enviaron: Traccar recibió 859 posiciones atrasadas el 27/11 entre 21:27 y 21:33 UTC |
+| 3 | El cron de Odoo consulta `/api/positions` por **hora GPS** desde la última posición guardada − 1 min (o desde hace 24 h) |
+| 4 | Esas posiciones tenían hora GPS anterior a la ventana: Odoo no las importó (dispositivo 1: 14,0 % completo; dispositivo 3: 38,6 %) |
+
+Ningún indicador lo mostraba: la integridad mide la validez de lo guardado y la exactitud compara lo guardado con
+Traccar, no al revés. **Estado: analizado, no corregido.** Opciones para el próximo ciclo (PLAN):
+
+| Opción | Ventaja | Inconveniente |
+| :-- | :-- | :-- |
+| a) Reenvío de eventos de Traccar al webhook de Odoo (ya existe en `controllers/main.py`) | Cada posición llega al recibirse, sin importar su hora GPS | Configurar `traccar.xml` y probar el webhook; el cron queda de respaldo |
+| b) Conciliación periódica (p. ej. cada hora) con una ventana amplia (7 días) | No depende de Traccar; los duplicados ya se descartan por UNIQUE | Más carga por consulta; solo cubre 7 días |
+| c) Ampliar la ventana del cron de cada minuto | Cambio mínimo | Consultas grandes cada minuto |
+
+Criterio de aceptación propuesto: en la prueba PB-03 (§9.5), completitud ≥ 99 % y 0 duplicados. Recuperar las 859
+posiciones en `transporte_dev` (sincronización con una ventana amplia) **agrega** registros que existen en Traccar sin
+modificar los existentes, pero cambia los conteos de los indicadores: queda para decisión del equipo.
+
+### 9.5 Pruebas controladas diseñadas (no ejecutadas)
+Se ejecutan en una **ventana de prueba acordada**, con un dispositivo de prueba y sin sesiones de seguimiento reales
+activas. Sus resultados se registran aparte de los incidentes observados.
+
+| ID | Objetivo | Procedimiento | Resultado esperado / medida |
+| :-- | :-- | :-- | :-- |
+| PB-01 | Pérdida y recuperación de conectividad | Teléfono quieto enviando cada 30 s. Detener `cloudflared-gps` 10 min y volver a iniciarlo (o cortar los datos del teléfono) | Tiempo hasta recibir de nuevo; si hace falta URL nueva |
+| PB-02 | Tiempo hasta detectar datos desactualizados | Durante PB-01, consultar Inicio y el estado del bus cada minuto | El bus deja de figurar con «GPS reciente» en ≤ 5 min + 1 min de cron |
+| PB-03 | Conservación de posiciones pendientes y recepción posterior | *Offline buffering* activo: 10 min sin conectividad y restablecer. Comparar `GET /api/positions` con Odoo por id | Traccar recibe las ~20 posiciones del corte. **Con el código actual se espera que Odoo NO las importe (D-11)** |
+| PB-04 | Ausencia de duplicados | Tras PB-03, sincronizar a mano tres veces | 0 duplicados por `traccar_position_id`; los logs registran duplicados descartados |
+| PB-05 | Odoo durante la caída del túnel | Durante PB-01, abrir Inicio, Buses en vivo y el dashboard en `localhost` y medir el tiempo | Odoo responde (el túnel solo publica el receptor GPS); la sincronización sigue OK porque Odoo llega a Traccar por la red interna |
+| PB-06 | Suspensión del servidor | Suspender el portátil 5 min y reanudar | Registrar si `cloudflared` reconecta o responde `Tunnel not found` (hoy no está demostrado) |
+
+### 9.6 PDCA (disponibilidad de la conexión externa)
+
+| Fase | Contenido |
+| :-- | :-- |
+| **PLAN** | Meta: ningún corte por suspensión durante el trabajo de campo y recuperación ≤ 5 min. Línea base del 27/11: 3 URL en un día; cortes de 20 y 53 min coincidentes con suspensiones. |
+| **DO** | (1) Plan de energía del servidor sin suspensión con corriente durante las pruebas y «cerrar la tapa: no hacer nada». (2) Lista de verificación antes de salir (túnel vivo, prueba estática 8.5). (3) Procedimiento de reconfiguración rápida en `GUIA_CLOUDFLARE.md`. |
+| **CHECK** | Pendiente: ejecutar PB-01, PB-02 y PB-06 y repetir un día de campo contando cortes y URL usadas. |
+| **ACT** | Si se confirma, estandarizar el plan de energía. La solución definitiva es un túnel con nombre (perfil `tunel-fijo`) o un servidor permanente (§12). |
+
+### 9.7 Relación con ISO/IEC 25010
+| Subcaracterística (Fiabilidad) | Hallazgo |
+| :-- | :-- |
+| *Disponibilidad* | El receptor GPS público dejó de estar disponible en cada suspensión del servidor |
+| *Tolerancia a fallos* | Traccar Client conservó las posiciones (*buffering*) y Odoo siguió funcionando en local; pero D-11 hizo que Odoo no importara las posiciones atrasadas |
+| *Recuperabilidad* | La Quick Tunnel no se recupera: exige URL nueva y reconfigurar cada teléfono |
+| *Madurez* | Infraestructura de demostración (portátil + Quick Tunnel), no de producción |
+
+## 10. Verificación del cuarto ciclo (caso C) — 28/11/2026
+
+Se repitió la medición de §7.3 con `scripts/medir_formularios.py` sobre el código actual (BD desechable `sgmtb_cierre`)
+y sobre el anterior (`37fa458`, BD `sgmtb_test`). Los resultados son idénticos a los del 27/11
+(`docs/evidencias/medicion_formularios_20261128.txt`):
+
+| Formulario | Campos visibles | Obligatorios sin valor por defecto |
+| :-- | :-: | :-: |
+| Bus | 61 → **15** | 1 → 1 (`model_id` → `license_plate`) |
+| Recorrido | 55 → 54 | 5 → **4** |
+| Parada | 6 → 5 | 4 → **3** |
+
+El script reproduce los conteos de campos. Las entradas mínimas (12 → 5 datos, 3 → 2 formularios, 3 → 0 cambios de
+pestaña) salen del recorrido de los formularios descrito en §7.3, no del script. **Son mediciones de la interfaz: no se
+ha hecho ninguna evaluación con usuarios reales** (tiempo por tarea, errores, satisfacción). Esa evaluación es el
+siguiente paso del ciclo: 3–5 personas ajenas al desarrollo, tarea «registrar un bus con GPS y programar su
+recorrido», midiendo tiempo, errores y cuestionario SUS.
+
+Regresión del 28/11 en `sgmtb_cierre`: Odoo 119/119 (incluida `test_vehiculo_de_flota_no_es_bus`), interfaz 7/7,
+pytest 128/128. En `transporte_dev`, los 5 autos de demostración de Flota (ids 1–5) ya no son buses, siguen activos y no
+tienen viajes, posiciones ni incidencias. Los 12 indicadores de los recorridos simulados no cambiaron.
+
+**ISO/IEC 25010:** *usabilidad · operabilidad* (61 → 15 campos) y *protección frente a errores* (llegada calculada,
+choques de horario); *mantenibilidad · modificabilidad* (un solo cálculo del estado de la flota) y *capacidad de
+prueba* (13 pruebas de regresión nuevas).
+
+## 11. Pareto — estado actual
+
+**Incidencias detectadas por el sistema** (`transporte_dev`, 01–30/11/2026, 38 incidencias):
+
+| Tipo | N | % | % acumulado |
+| :-- | :-: | :-: | :-: |
+| Retraso en parada | 17 | 44,7 | 44,7 |
+| Parada omitida | 9 | 23,7 | 68,4 |
+| Retraso en la salida | 3 | 7,9 | 76,3 |
+| Diferencia tiempo estimado/real | 2 | 5,3 | 81,6 |
+| Recorrido incompleto | 2 | 5,3 | 86,8 |
+| Retraso en la llegada | 2 | 5,3 | 92,1 |
+| Adelanto en parada | 1 | 2,6 | 94,7 |
+| Desviación de la ruta | 1 | 2,6 | 97,4 |
+| Pérdida de señal GPS | 1 | 2,6 | 100 |
+
+22 son simuladas y 16 provienen de los dos recorridos de prueba de METRICAS.md §5.1: este Pareto mezcla escenarios de
+prueba con pruebas funcionales, no servicio real.
+
+**Incidentes de operación recientes (casos A y B, D-11): no se hace Pareto.** Hay una sola observación del caso A, un
+día con 3 cortes del caso B y una ocurrencia de D-11: son muy pocas para priorizar por frecuencia y sus impactos se
+miden en unidades distintas (minutos sin servicio, posiciones no importadas). Se priorizan por criterio —D-11 primero,
+porque pierde datos sin aviso— hasta reunir observaciones de los próximos días de campo.
+
+## 12. Mejoras futuras y alcance (no implementadas)
+
+Odoo ya tiene usuarios, grupos y sesiones. La extensión consiste en **dar acceso remoto seguro y continuo** a lo que
+existe, no en crear otro sistema de usuarios ni un portal público.
+
+> El túnel actual (`cloudflared-gps`) publica **solo el receptor GPS de Traccar** (`traccar:5055`, protocolo OsmAnd).
+> La interfaz web de Odoo **no** está publicada: se usa en `localhost:8070` del servidor.
+
+| Mejora | Motivo | Estado |
+| :-- | :-- | :-- |
+| Hosting permanente de Odoo y Traccar (VPS o equipo dedicado) | Caso B: el portátil se suspende | Futuro |
+| Disponibilidad continua (sin suspensión, reinicio automático, monitoreo del túnel con alerta) | Caso B | Futuro |
+| Dominio propio y túnel con nombre (perfil `tunel-fijo`, ya previsto en `docker-compose.yml`) | URL estable; no reconfigurar teléfonos | Futuro |
+| HTTPS y control de acceso para usuarios externos de Odoo (Cloudflare Access u otro proxy autenticado delante del login de Odoo; 2FA) | Consulta remota segura | Futuro |
+| Protección de las ubicaciones (solo usuarios autenticados, retención limitada del historial, sin datos personales del conductor) | Privacidad | Futuro |
+| Resiliencia ante cortes: reenvío de eventos de Traccar al webhook + conciliación (D-11) | Casos B y D-11 | Futuro (plan en §9.4) |

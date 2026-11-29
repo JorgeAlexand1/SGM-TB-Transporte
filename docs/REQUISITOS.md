@@ -1,8 +1,13 @@
 # Documento de Análisis y Requisitos (Actividad 1)
 ## Sistema de Monitoreo y Evaluación de Rutas de Transporte Universitario — SGM-TB
 
-**Plataforma:** Odoo 16 Community + Traccar + Cloudflare Tunnel · **BD:** `transporte_universitario_gc`
-**Módulos:** `transporte_core` (núcleo), `transporte_gps_traccar` (telemetría), `transporte_calidad` (incidencias, KPIs, dashboard)
+**Plataforma:** Odoo 16 Community + Traccar + Cloudflare Tunnel · **BD de trabajo:** `transporte_dev`
+**Módulos:** `transporte_core` (núcleo), `transporte_gps_traccar` (telemetría), `transporte_calidad` (incidencias, KPIs, dashboard),
+`transporte_ui` (Inicio, Buses en vivo)
+
+> **Revisión del 28/11/2026.** RF-01 y RF-06 se actualizaron según la simplificación funcional del 27/11
+> (`MEJORA_CONTINUA.md` §7): capacidad y conductor pasaron a ser opcionales porque ninguna métrica ni regla los usa.
+> Se agregaron RNF-13 y RNF-14. Trazabilidad completa en `TRAZABILIDAD.md`.
 
 ---
 
@@ -30,12 +35,12 @@ Prioridad: **A** = imprescindible para la evaluación, **M** = deseable. La colu
 
 | ID | Requisito | Prioridad | Criterios de aceptación | Verificación |
 | :--- | :--- | :---: | :--- | :--- |
-| RF-01 | **Gestión de vehículos**: registrar buses (placa, capacidad, tipo, estado operativo) sobre `fleet.vehicle`. | A | (1) No se acepta capacidad total ≤ 0 en un bus de pasajeros. (2) Solo buses *Disponibles* se pueden programar. (3) Mínimo 2 buses registrados. | CP-01, tests core |
+| RF-01 | **Gestión de vehículos**: registrar buses (identificación obligatoria; capacidad, tipo y modelo opcionales; estado operativo) sobre `fleet.vehicle`. | A | (1) Capacidades negativas rechazadas; capacidad 0 permitida. (2) Un bus en *mantenimiento* o *fuera de servicio* no se puede programar; uno *en servicio* sí, en otro horario. (3) Un vehículo creado desde Flota no es bus; desde *Operaciones ▸ Buses* sí. (4) Mínimo 2 buses registrados. | CP-01, CP-28, CP-31 |
 | RF-02 | **Asociación bus ↔ dispositivo GPS** (`traccar_device_id`). | A | (1) Un dispositivo no puede estar en dos buses (restricción de exclusión). (2) Id negativo rechazado. | tests GPS |
 | RF-03 | **Administración de múltiples rutas** con código, origen, destino, distancia estimada y tiempo estimado. | A | (1) Código único. (2) Origen/destino se derivan de la primera/última parada. (3) Distancia estimada ≥ 0 (botón «Sugerir por paradas»). (4) Mínimo 3 rutas. | CP-02 |
 | RF-04 | **Registro de paradas (puntos de control)** con coordenadas WGS84 y radio de detección. | A | (1) Latitud ∈ [-90, 90], longitud ∈ [-180, 180]. (2) Radio > 0 m. (3) Mínimo 4 paradas por ruta. | CP-03, tests core |
 | RF-05 | **Horarios programados**: minutos desde el origen por parada; la hora programada de cada parada se congela al programar el viaje. | A | Hora programada parada = salida programada + minutos desde origen; modificar la ruta no altera viajes ya programados. | tests core |
-| RF-06 | **Asignación de recorridos**: ruta + bus + conductor + fecha/hora. Un mismo bus puede hacer distintas rutas en distintos horarios. | A | (1) Se rechaza solapamiento horario del bus o del conductor. (2) Licencia vencida rechazada. (3) Ruta sin paradas rechazada. | CP-04, tests core |
+| RF-06 | **Asignación de recorridos**: ruta + bus + salida programada (conductor opcional). La fecha y la llegada estimada se calculan. Un mismo bus puede hacer distintas rutas en distintos horarios. | A | (1) Se rechaza el solapamiento horario del bus, y el del conductor cuando se indica. (2) Si se indica conductor, su licencia vencida o incompleta se rechaza. (3) Ruta sin paradas rechazada. (4) Sin conductor no se generan choques falsos. | CP-04, CP-29, CP-30, CP-32 |
 | RF-07 | **Seguimiento GPS**: sincronizar posiciones desde Traccar (API REST y webhook) sin duplicados. | A | (1) 3 sincronizaciones seguidas → 0 duplicados. (2) Webhook sin token → 401. (3) Posición (0,0) o fuera de rango → guardada como inválida, no mueve el bus. | CP-14, tests GPS |
 | RF-08 | **Última posición y fecha de actualización** de cada bus; detección de datos desactualizados. | A | Bus sin posiciones en > N min (defecto 5) → *Sin señal*. | tests GPS |
 | RF-09 | **Historial de posiciones y recorridos** consultable por bus y por viaje. | A | Cada posición queda asociada al viaje en curso del bus si su fecha GPS ≥ salida real. | tests GPS |
@@ -71,6 +76,8 @@ Prioridad: **A** = imprescindible para la evaluación, **M** = deseable. La colu
 | RNF-10 | Portabilidad – instalabilidad | Despliegue reproducible. | `docker compose up -d` + `-i transporte_ui` (instala los 4 módulos); túnel con `--profile tunel`. | `docs/GUIA_INSTALACION.md` |
 | RNF-11 | Compatibilidad – interoperabilidad | Protocolo de Traccar Client. | Traccar Client publica por OsmAnd (HTTP) a través de HTTPS del túnel desde datos móviles. | `docs/GUIA_CLOUDFLARE.md` |
 | RNF-12 | Usabilidad – reconocibilidad | Datos simulados nunca se presentan como reales. | Cinta/insignia «SIMULADO», contador real vs simulado en el dashboard. | CP-17 |
+| RNF-13 | Usabilidad – operabilidad | Registro y programación con el mínimo de datos. | Registrar un bus con GPS y programar su recorrido sin datos que no use ninguna métrica ni regla; formulario de bus ≤ 15 campos visibles; 0 cambios de pestaña. | CP-35 (medición de interfaz; evaluación con usuarios pendiente) |
+| RNF-14 | Fiabilidad – completitud de datos | Toda posición que Traccar almacena llega a Odoo, aunque se reciba con retraso. | Completitud Traccar → Odoo ≥ 99 % por dispositivo (CP-36) y 0 duplicados. | CP-36: **no cumple** (D-11) |
 
 ---
 

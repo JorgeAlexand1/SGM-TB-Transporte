@@ -28,6 +28,8 @@ identificador = un bus).
 | Precisión de ubicación | Alta |
 | Frecuencia | **30 segundos** (nunca 300 s: con intervalos largos se pierden paradas) |
 | Distancia / ángulo | 0 |
+| **Detección de paradas** (*Stop detection*, ajustes avanzados) | **Desactivada**. Activada, con el teléfono quieto la app usa el intervalo de *heartbeat* en lugar de 30 s y las posiciones llegan cada ~5 min (caso A, `MEJORA_CONTINUA.md` §8) |
+| *Offline buffering* | Activado (guarda las posiciones sin conexión y las envía después) |
 
 4. **Android:** *Ajustes ▸ Aplicaciones ▸ Traccar Client ▸ Batería ▸ Sin restricciones*, para que el sistema no
    duerma la app. **iPhone:** deje la app en primer plano o con actualización en segundo plano activa.
@@ -64,7 +66,7 @@ de 10 recorridos está en esa guía (§6–§8); este es el resumen para quien l
 
 | Paso | Dónde | Qué hacer |
 | :-: | :--- | :--- |
-| 1 | PC (otra persona) | Crear el viaje: ruta, bus, conductor y **hora de salida real** ▸ *Programar* |
+| 1 | PC (otra persona) | Crear el recorrido: ruta, bus y **hora de salida real** (conductor opcional) ▸ *Programar recorrido* |
 | 2 | Teléfono | Estando en la **parada 1**: Traccar Client ▸ **Iniciar servicio** |
 | 3 | PC | En el viaje ▸ **Iniciar recorrido** (solo cuentan las posiciones posteriores a este clic) |
 | 4 | Calle | Seguir la ruta; en cada parada detenerse unos segundos. Las paradas pasan a *Atendida (GPS)* |
@@ -103,7 +105,9 @@ envía después. Hay que *detener el servicio* en la app.
 | Síntoma | Solución |
 | :--- | :--- |
 | «Error de red» / no envía | Revise la URL (sin puerto ni `/` final), que haya datos móviles y que el túnel siga activo |
-| Dejó de funcionar a media jornada | El túnel se reinició y la URL cambió: pida la nueva y actualícela |
+| Dejó de funcionar a media jornada | El túnel se reinició y la URL cambió: pida la nueva y actualícela. Causa observada el 27/11: el portátil servidor entró en suspensión (`MEJORA_CONTINUA.md` §9); mantenerlo enchufado y sin suspensión durante el trabajo de campo |
+| Con el teléfono quieto llegan posiciones cada varios minutos | *Detección de paradas* activada: desactívela (§2) |
+| Tras recuperar la conexión, Traccar muestra posiciones antiguas que no aparecen en Odoo | Defecto conocido D-11: Odoo no importa posiciones que llegan con hora GPS anterior a la última guardada. Avise al administrador; no repita el envío |
 | Posiciones con hora desplazada ~5 h | Zona horaria del usuario de Odoo ≠ `America/Guayaquil` (se corrige en el servidor) |
 | Faltan paradas aunque pasó | Frecuencia > 30 s, GPS impreciso (use precisión *Alta* y cielo abierto) o radio muy pequeño |
 | Todo sale «atrasado» | Hora de salida programada distinta de la real, o zona horaria mal puesta |

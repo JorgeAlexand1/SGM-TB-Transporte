@@ -1,0 +1,22 @@
+hora_utc,hora_local_ec,fuente,evento
+2026-11-27 17:10:47,12:10:47,Traccar tracker-server.log (Host),Primer POST del teléfono por la URL de Quick Tunnel n.º 1 del día
+2026-11-27 17:29:05,12:29:05,Traccar tracker-server.log (Host),Último POST por la URL n.º 1
+2026-11-27 17:32:14,12:32:14,Windows System (Kernel-Power 506),El equipo servidor entra en modo de espera moderno
+2026-11-27 18:42:16,13:42:16,Windows System (Kernel-Power 507),El equipo servidor sale del modo de espera
+2026-11-27 19:10:09,14:10:09,Windows System (Kernel-Power 506),El equipo servidor entra en modo de espera moderno
+2026-11-27 21:09:37,16:09:37,Windows System (Kernel-Power 507),El equipo servidor sale del modo de espera
+2026-11-27 21:27:04,16:27:04,Traccar tracker-server.log (Host),Primer POST por la URL n.º 2 (nueva); ráfaga de 1027 POST con posiciones guardadas en el teléfono
+2026-11-27 22:20:51,17:20:51,Windows System (Kernel-Power 506),El equipo servidor entra en modo de espera moderno
+2026-11-27 22:22:30,17:22:30,Traccar tracker-server.log (Host),Último POST por la URL n.º 2
+2026-11-27 22:22 a 22:40,17:22 a 17:40,Odoo (docker logs odoo16_web),Sin ejecuciones de cron (normalmente ~5 líneas por minuto)
+2026-11-27 22:40:49,17:40:49,Windows System (Kernel-Power 507),El equipo servidor sale del modo de espera
+2026-11-27 22:44:47,17:44:47,cloudflared (docker logs / inspect),Se recrea el contenedor cloudflared_gps y se solicita una Quick Tunnel nueva (URL n.º 3)
+2026-11-27 22:45:25,17:45:25,Traccar tracker-server.log (Host),Primer POST por la URL n.º 3
+2026-11-27 23:28:09,18:28:09,Windows System (Kernel-Power 506),El equipo servidor entra en modo de espera moderno
+2026-11-27 23:29:42,18:29:42,Traccar tracker-server.log (Host),Último POST recibido por la URL n.º 3
+2026-11-27 23:29 a 2026-11-28 00:21,18:29 a 19:21,Odoo (docker logs odoo16_web),Sin ejecuciones de cron salvo 2 líneas a las 23:59 UTC
+2026-11-28 00:21:44,19:21:44,Windows System (Kernel-Power 507),El equipo servidor sale del modo de espera
+2026-11-28 00:21:49,19:21:49,Odoo (docker logs odoo16_web),Todos los crons pendientes se ejecutan en el mismo segundo
+2026-11-28 00:21:49,19:21:49,cloudflared (docker logs),"ERR Serve tunnel error: datagram manager error: timeout: no recent network activity (protocol=quic)"
+2026-11-28 00:21:50 a 00:25:27,19:21:50 a 19:25:27,cloudflared (docker logs),"18 intentos de registro rechazados: Unauthorized: Tunnel not found"
+2026-11-28 00:25:38,19:25:38,cloudflared (docker logs),"Connection terminated; no more connections active and exiting (el contenedor termina con código 0)"

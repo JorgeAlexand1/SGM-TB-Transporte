@@ -1,0 +1,4 @@
+dispositivo_traccar,posiciones_en_traccar,posiciones_en_odoo,faltan_en_odoo,completitud_pct,fixTime_faltantes_utc,serverTime_faltantes_utc
+1,506,71,435,14.0,2026-11-24T17:18:09 a 2026-11-25T19:00:54,2026-11-27T21:27:58 a 2026-11-27T21:30:54
+2,159,159,0,100.0,,
+3,691,267,424,38.6,2026-11-25T19:00:54 a 2026-11-26T21:32:10,2026-11-27T21:30:54 a 2026-11-27T21:33:45

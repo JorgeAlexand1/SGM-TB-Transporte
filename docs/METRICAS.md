@@ -4,9 +4,9 @@ Todo se calcula **en vivo** desde la base de datos (`transporte.calidad.dashboar
 la lógica pura de `addons/transporte_calidad/lib/reglas.py`. No hay valores estáticos: al registrar nuevos
 recorridos el dashboard cambia (prueba automática `test_dashboard_se_actualiza_con_nuevos_recorridos`).
 
-> **Resultados de la §3:** BD `transporte_universitario_gc`, 10 recorridos de prueba **SIMULADOS** del 19/11/2026
-> (plan de escenarios de `lib/simulador.py`). Se presentan para demostrar la lógica; los recorridos reales
-> con Traccar Client se agregan a la misma tabla y el dashboard permite filtrar «Solo reales».
+> **Resultados de la §3:** 10 recorridos de prueba **SIMULADOS** (plan de escenarios de `lib/simulador.py`), medidos
+> el 28/11/2026 en la BD `transporte_dev` con el filtro «Solo simulados». Demuestran la lógica de cálculo. Los
+> resultados con datos reales del teléfono se presentan **por separado** en la §5, con fecha, base y filtros.
 
 ---
 
@@ -63,7 +63,7 @@ Todas se modifican en **Calidad ▸ Herramientas técnicas ▸ Ajustes de calida
 | 3 | Retraso promedio | Σ retraso promedio por viaje / nº viajes; retraso por viaje = promedio de max(0, real − programada) en sus paradas | `transporte.viaje.retraso_promedio_min` | min | **2,24** | Por debajo de la tolerancia, aunque concentrado en 2 viajes. |
 | 4 | Paradas cumplidas | paradas visitadas / paradas programadas × 100 | `transporte.viaje.paradas_atendidas`, `total_paradas_viaje` | % | **93,44** (57/61) | 4 paradas no visitadas (1 omitida + 3 del recorrido incompleto). |
 | 5 | Desviación de la ruta | promedio del % de posiciones fuera del corredor por viaje; además viajes desviados y alejamiento máximo | `transporte.viaje.porcentaje_fuera_corredor`, `max_desviacion_m` | % / m | **1,38 %**, 1 viaje, máx. 448 m | Un solo viaje se salió del corredor (desvío de ~450 m). |
-| 6 | Diferencia distancia estimada vs recorrida | promedio de (recorrida − estimada) / estimada × 100 | `transporte.ruta.distancia_estimada_km`, `transporte.viaje.distancia_recorrida_km` | % / km | **−24,7 %** (−2,06 km) | Los recorridos simulados siguen la recta entre paradas, mientras la estimada incluye 25 % de tortuosidad: ajustar la estimada con el primer recorrido real. |
+| 6 | Diferencia distancia estimada vs recorrida | promedio de (recorrida − estimada) / estimada × 100, solo en viajes con distancia estimada **y** recorrida > 0 | `transporte.ruta.distancia_estimada_km`, `transporte.viaje.distancia_recorrida_km` | % / km | **Sin valor** (0 de 10 viajes medibles) | Las 3 rutas DEMO de `transporte_dev` tienen distancia estimada 0 (no registrada). La regla devuelve «sin dato» en lugar de un porcentaje engañoso (`reglas._diferencia_distancia`). No se completó con valores inventados: ver §5.3. *Referencia histórica:* en la BD `transporte_universitario_gc` (19/11), con distancia estimada registrada, dio −24,7 % (−2,06 km). |
 | 7 | Tiempo promedio de recorrido | Σ (llegada a destino − salida real) / viajes completos | `transporte.viaje.duracion_real_min` (y `duracion_estimada_min`) | min | **42,9** (estimado 41,1) | +4,4 % sobre lo planificado, empujado por el escenario de congestión. |
 | 8 | Número y frecuencia de incidencias | conteo en el periodo; por cada 100 viajes y por día; Pareto por tipo | `transporte.incidencia` (no descartadas) | nº, nº/100 viajes, nº/día | **22**; 220/100 viajes | Pareto: *Retraso en parada* concentra el 50 %, y junto con *Parada omitida* el 68 %. |
 
@@ -71,9 +71,9 @@ Todas se modifican en **Calidad ▸ Herramientas técnicas ▸ Ajustes de calida
 
 | # | Indicador | Fórmula | Fuente | Unidad | Resultado | Interpretación |
 | :-: | :--- | :--- | :--- | :---: | :---: | :--- |
-| 1 | Integridad de los registros GPS | posiciones válidas / posiciones almacenadas × 100 (+ duplicados descartados en logs) | `transporte.gps.posicion.valida`, `transporte.gps.sync.log` | % | **100** (1 444/1 444, simuladas) | Con datos reales refleja fixes inválidos y (0,0) del teléfono. |
-| 2 | Exactitud Traccar ↔ Odoo | posiciones idénticas (lat/lon a 1e-6, fecha, velocidad) / verificadas × 100 | `verificar_exactitud_sync()` → `transporte.calidad.medicion` (tipo exactitud) | % | *pendiente de ejecutar con datos reales del teléfono* | Probado con Traccar simulado: 2 de 4 idénticas, 1 distinta y 1 faltante → 50 %. |
-| 3 | Tiempo de respuesta | promedio y p95 de las mediciones de dashboard, consultas, mapa y rendimiento (30 días); duración media de sincronización | `transporte.calidad.medicion.duracion_ms`, `transporte.gps.sync.log.duracion_ms` | ms | dashboard 11–48 ms; JSON-RPC máx. 49 ms | Muy por debajo del umbral de 3 s (RNF-03). Ver `docs/PLAN_PRUEBAS.md §4`. |
+| 1 | Integridad de los registros GPS | posiciones válidas / posiciones almacenadas × 100 (+ duplicados descartados en logs) | `transporte.gps.posicion.valida`, `transporte.gps.sync.log` | % | **100** (1 941/1 941: 1 444 simuladas + 497 reales) | Mide la **validez** de lo almacenado, no la **completitud** respecto de Traccar. El 28/11 se detectó que faltan 859 posiciones reales que Traccar sí guardó (defecto D-11, §5.4): este indicador no lo refleja. |
+| 2 | Exactitud Traccar ↔ Odoo | posiciones idénticas (lat/lon a 1e-6, fecha, velocidad) / verificadas × 100 | `verificar_exactitud_sync()` → `transporte.calidad.medicion` (tipo exactitud) | % | **100** (muestra de 150 posiciones reales, 27/11/2026 22:51 UTC) | Toda posición que Odoo guardó coincide con Traccar. Compara en sentido Odoo → Traccar: no detecta posiciones que existen en Traccar y nunca llegaron a Odoo (D-11). Prueba con Traccar simulado: 2 de 4 idénticas → 50 % (CP-19). |
+| 3 | Tiempo de respuesta | promedio y p95 de las mediciones de dashboard, consultas, mapa y rendimiento (30 días); duración media de sincronización | `transporte.calidad.medicion.duracion_ms`, `transporte.gps.sync.log.duracion_ms` | ms | **18,5 ms** promedio, p95 29 ms (13 mediciones); sincronización 69 ms | Muy por debajo del umbral de 3 s (RNF-03). Ver `docs/PLAN_PRUEBAS.md §4`. |
 | 4 | Detección correcta de incidencias | recorridos cuyo conjunto de incidencias detectadas = esperado / recorridos con escenario × 100 | `transporte.viaje.deteccion_correcta` (`incidencias_esperadas`) | % | **100** (10/10; 60/60 en 6 días con semillas distintas) | Antes de la mejora PDCA el escenario de muestreo disperso fallaba (falsa parada omitida). |
 
 ## 4. Consultas de verificación (PostgreSQL)
@@ -117,3 +117,83 @@ WHERE deteccion_correcta IN ('correcta','incorrecta') GROUP BY 1;
 ```
 
 Ejecutar con: `docker exec -it odoo16_db psql -U odoo -d transporte_universitario_gc`.
+
+## 5. Resultados verificados (28/11/2026)
+
+**Medición:** BD `transporte_dev`, periodo 01/11/2026–30/11/2026, sin filtro de ruta ni de bus. Se llamó a
+`transporte.calidad.dashboard.get_dashboard_data` desde `odoo shell` con *rollback* (no escribe) y se repitió cada
+cálculo con SQL directo sobre las tablas (consultas de la §4 con `fecha_viaje BETWEEN '2026-11-01' AND '2026-11-30'`).
+Los 8 indicadores de transporte coinciden entre dashboard y SQL. Salida completa: `backups/kpis_2026-11-28.txt` (no versionado).
+
+### 5.1 Indicadores de transporte por origen de los datos
+
+| # | Indicador | Simulados (10 viajes) | Reales (2 viajes) | Todos (12) |
+| :-: | :-- | :-: | :-: | :-: |
+| 1 | Cumplimiento de rutas | 70,0 % | 50,0 % | 66,67 % |
+| 2 | Puntualidad (paradas / viajes) | 80,7 % / 70,0 % | 12,5 % / 0 % | 72,31 % / 58,33 % |
+| 3 | Retraso promedio | 2,24 min | 411,6 min | 70,47 min |
+| 4 | Paradas cumplidas | 93,44 % | 61,54 % | 87,84 % |
+| 5 | Desviación de la ruta | 1,38 % (máx. 448 m) | 0 % | 1,15 % |
+| 6 | Diferencia de distancia | sin valor | −93,8 % (1 viaje) | −93,8 % (1 viaje) |
+| 7 | Tiempo promedio de recorrido | 42,94 min | 2,1 min | 38,86 min |
+| 8 | Incidencias | 22 | 16 | 38 (3,17 por viaje; 1,27 por día) |
+
+**Los valores «reales» no representan el servicio.** Los dos recorridos no simulados son pruebas funcionales:
+
+| Recorrido | Qué es | Por qué no es un recorrido de servicio |
+| :-- | :-- | :-- |
+| VJ/2026/00001 (14/11) | Primera prueba de integración | Sus 5 posiciones se enviaron con `curl` (hallazgo H-C02 de la auditoría del 26/11), no desde el teléfono. Salida real 13 h después de la programada (805,7 min de retraso medio). Fue cancelado. |
+| VJ/2026/00080 (27/11, ruta `l-p-01`) | Prueba del marcado manual de paradas | Las 6 llegadas tienen `metodo_registro = manual` y se marcaron en 1,5 min. Solo 3 posiciones GPS y 0,263 km recorridos frente a 4,236 km estimados: de ahí el −93,8 % del indicador 6. |
+
+No se modificaron ni reclasificaron estos registros. Para la defensa se deben presentar los indicadores con el filtro
+«Solo simulados» (lógica) y, por separado, los recorridos reales completos que el equipo registre con
+`docs/GUIA_TRABAJO_CAMPO.md`.
+
+### 5.2 Indicadores de calidad del software
+
+| # | Indicador | Resultado | Base |
+| :-: | :-- | :-: | :-- |
+| 1 | Integridad GPS | 100 % | 1 941 posiciones almacenadas (1 444 simuladas, 497 reales); 1 724 duplicados descartados en las 1 219 sincronizaciones del periodo |
+| 2 | Exactitud Traccar ↔ Odoo | 100 % | Última medición: 27/11/2026 22:51 UTC, 150 posiciones reales; 99,67 % de sincronizaciones sin error (4 fallos el 26/11 por Traccar inaccesible, recuperados por el cron) |
+| 3 | Tiempo de respuesta | 18,5 ms (p95 29 ms) | 13 mediciones de los últimos 30 días |
+| 4 | Detección correcta de incidencias | 100 % (10/10) | Recorridos con escenario esperado (solo simulados) |
+
+Los 12 valores con «Solo simulados» son **idénticos** a la línea base tomada antes de desmarcar los 5 autos de Flota
+como buses (27/11, `backups/kpis_antes.txt`): la simplificación no alteró ningún cálculo. Las diferencias en «Todos» y
+«Reales» se deben a VJ/2026/00080, evaluado después de esa línea base.
+
+### 5.3 Investigación del indicador 6 (diferencia de distancias) sin valor
+
+| Comprobación | Resultado |
+| :-- | :-- |
+| ¿Hay recorrido GPS? | Sí: los 10 simulados tienen entre 2,3 y 8,0 km recorridos |
+| ¿La ruta tiene distancia estimada? | **No**: DEMO-RUT-01/02/03 tienen `distancia_estimada_km = 0`. Solo la ruta de prueba `l-p-01` tiene 4,236 km |
+| ¿Qué hace la regla? | `reglas._diferencia_distancia` devuelve `None` si la estimada o la recorrida es 0, y el dashboard excluye esos viajes del promedio (`transporte_calidad_dashboard._fila_kpi`) |
+| Conclusión | El cálculo es correcto; falta el **dato de entrada**. No es un defecto del cálculo |
+
+**Acción (no ejecutada, requiere decisión del equipo):** registrar en cada ruta la distancia **vial** medida (por
+ejemplo, la de un recorrido real completo o la de un mapa) y pulsar «Reevaluar» en sus recorridos. El botón
+«Sugerir por paradas» calcula la suma de tramos rectos entre paradas: es una **cota inferior**, no la distancia vial,
+y su uso se debe declarar como aproximación. No se rellenó ningún valor en `transporte_dev`.
+
+### 5.4 Completitud de la sincronización Traccar → Odoo (defecto D-11)
+
+Comparación del 28/11/2026 entre `GET /api/positions` de Traccar (01–30/11) y `transporte_gps_posicion` (no simuladas),
+por identificador de posición de Traccar. Evidencia: `docs/evidencias/d11_completitud_sync_20261128.csv`.
+
+| Dispositivo Traccar → bus | En Traccar | En Odoo | Faltan | Completitud |
+| :-- | :-: | :-: | :-: | :-: |
+| 1 → TB-DEMO-01 | 506 | 71 | 435 | 14,0 % |
+| 2 → TB-DEMO-02 | 159 | 159 | 0 | 100 % |
+| 3 → TB-DEMO-03 | 691 | 267 | 424 | 38,6 % |
+
+Las 859 posiciones que faltan tienen hora GPS (`fixTime`) del 24 al 26/11, pero Traccar las **recibió** el 27/11 entre
+21:27 y 21:33 UTC: el teléfono las tenía guardadas y las envió al recuperar la conexión con una URL de túnel nueva.
+Odoo pide a Traccar las posiciones por hora GPS a partir de la última que ya tiene menos 1 minuto (o de las últimas 24 h
+si el bus no tiene ninguna), así que una posición que llega **tarde** con hora GPS antigua queda fuera de la ventana y no
+se importa nunca. Análisis y plan en `docs/MEJORA_CONTINUA.md §9.4`.
+
+Consecuencia para los indicadores: la integridad (100 %) y la exactitud (100 %) son correctas para lo que miden, pero
+ninguno de los dos mide la completitud. Se propone como indicador complementario
+**completitud = posiciones de Traccar presentes en Odoo / posiciones en Traccar × 100** (medido aquí con un script;
+no está implementado en el dashboard).

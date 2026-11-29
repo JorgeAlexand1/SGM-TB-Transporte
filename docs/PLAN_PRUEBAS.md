@@ -22,11 +22,13 @@ docker exec -u root odoo16_web bash -c 'printf "deb http://archive.debian.org/de
 
 ## 2. Matriz de casos de prueba
 
-Ejecutados el **20/11/2026**. *Evidencia* = prueba automatizada que lo comprueba (log en `backups/odoo_tests.log`).
+Matriz creada el 20/11/2026 y **actualizada el 28/11/2026** tras la simplificación funcional. Los casos automatizados
+se ejecutaron el 28/11/2026 en la BD desechable `sgmtb_cierre` (§3). *Evidencia* = prueba automatizada que lo comprueba
+(log en `backups/odoo_tests.log`, regenerado por `scripts/ejecutar_pruebas.sh`).
 
 | ID | Tipo | Requisito | Entrada | Resultado esperado | Resultado obtenido | Evidencia | Estado |
 | :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-: |
-| CP-01 | Caja negra – inválida | RF-01 | Bus de pasajeros con 0 sentados y 0 de pie; capacidades negativas | `ValidationError` | ValidationError | core `test_02_rechazo_capacidades_negativas_o_cero` | ✅ |
+| CP-01 | Caja negra – inválida / límite | RF-01 | Capacidades negativas; bus con 0 sentados y 0 de pie | Negativas: `ValidationError`. Capacidad 0: **se acepta** (dato opcional desde el 27/11) | Igual | core `test_02_rechazo_capacidades_negativas_y_capacidad_opcional` | ✅ |
 | CP-02 | Caja negra – válida/inválida | RF-03 | Ruta con 7 paradas; luego distancia −1 | Origen = 1.ª parada, destino = última, distancia sugerida > 3 km; −1 rechazado | P1 → P7; 4,4 km; ValidationError | `TestRutaYConfiguracion.test_origen_destino_distancia` | ✅ |
 | CP-03 | Valores límite | RF-04 | Latitud/longitud fuera de [−90, 90] / [−180, 180]; radio de detección 0 | Rechazo en todos los casos | ValidationError | core `test_02_validacion_coordenadas`, `test_03_validacion_radio_deteccion` | ✅ |
 | CP-04 | Caja negra – inválida | RF-06 | Mismo bus (o conductor) en dos viajes solapados | Rechazo por conflicto de horario | ValidationError | core `test_06/07_prevencion_conflictos_horarios_*` | ✅ |
@@ -48,23 +50,35 @@ Ejecutados el **20/11/2026**. *Evidencia* = prueba automatizada que lo comprueba
 | CP-19 | Integración – exactitud | RNF-06 | 4 posiciones en Odoo; Traccar devuelve 1 alterada y le falta 1 | Exactitud 50 %, medición registrada con ok = False | Igual | `test_exactitud_sync_con_traccar_simulado` | ✅ |
 | CP-20 | Caja negra – KPIs por ruta | RF-17, RF-19 | Ruta con 1 recorrido que cumple y 1 con parada atrasada y omitidas | 2 evaluados, cumplimiento 50 %, puntualidad = Σ puntuales / Σ atendidas | Igual | `test_indicadores_por_ruta`, `test_mapa_rutas` | ✅ |
 | CP-21 | Seguridad – mapa de rutas | RNF-01 | Usuario *Consulta* abre el mapa de rutas e intenta cambiar el trazado | Ve rutas e indicadores; AccessError al escribir | Igual | `TestSeguridad` | ✅ |
-| CP-22 | Caja negra – Inicio | RF-17, RF-18 | 10 recorridos simulados + 1 bus en ruta | Inicio = mismos valores que el dashboard en 7 días; el bus aparece en «En ruta ahora»; aviso de SIMULADOS | Igual | `test_inicio_coincide_con_registros` | ✅ |
+| CP-22 | Caja negra – Inicio | RF-08, RF-18 | Buses en recorrido, con GPS reciente, con posición antigua y sin GPS; recorridos programados | Inicio los separa en 4 estados sin mezclarlos y lista las próximas salidas como «programado»; una posición antigua se presenta como «última ubicación conocida» | Igual | `test_inicio_estado_de_buses_y_proximas_salidas`, `test_posicion_antigua_es_ultima_conocida` | ✅ |
 | CP-23 | Seguridad – Inicio | RNF-01 | Usuario *Consulta* vs. *Responsable* | El acceso «Recorridos simulados» solo aparece al responsable | Igual | `test_accesos_segun_rol` | ✅ |
 | CP-24 | Integración en vivo | RF-07, RF-09, RF-10, RNF-06 | 3 reportes OsmAnd (protocolo de Traccar Client) a un Traccar real, uno sobre cada parada de un viaje en curso | Traccar los guarda; Odoo los sincroniza con hora GPS, sin duplicar al re-sincronizar; las 3 paradas quedan *Atendida (GPS)*; exactitud Traccar ↔ Odoo 100 % | Igual | `test_traccar_vivo.py` (log `backups/odoo_traccar_vivo.log`) | ✅ |
 | CP-25 | Usabilidad – dashboard por pestañas | RF-18, RNF-05 | Abrir el dashboard, activar «Fórmulas» y recorrer las 5 pestañas en un navegador real | Resumen: 8 KPIs y 2 gráficos, fórmulas ocultas hasta pedirlas; Flota: tabla + mapa (el mapa solo existe en esa pestaña); Rutas: evolución + 3 rutas; Historial; Software: 4 KPIs + tolerancias | Igual | `test_dashboard_renderiza_kpis_y_graficos`, `test_dashboard_pestanas_y_formulas` | ✅ |
-| CP-26 | Usabilidad – Inicio compacto | RF-18 | Usuario administrador abre Inicio | 4 KPIs principales, franja de estado con 4 datos y 6 accesos; los demás accesos siguen en el menú | Igual | `test_accesos_principales`, `test_inicio_renderiza` | ✅ |
+| CP-26 | Usabilidad – menús por perfil | RNF-01, RF-18 | Usuario de consulta y administrador | Consulta: Inicio, Buses en vivo, Rutas y horarios. Administrador: además Operaciones, Seguimiento y Calidad. El menú raíz abre Inicio | Igual | `test_menus_por_perfil`, `test_menu_raiz_abre_inicio`, `test_inicio_renderiza` | ✅ |
 | CP-27 | Usabilidad – pantalla En vivo (benchmarking Moovit) | RF-07, RF-18 | Un bus en ruta: pasa la 1.ª parada con 8 min de retraso; otra prueba con la 1.ª parada omitida y otra sin GPS | El bus aparece en el tramo 0, la próxima parada es la 2.ª con llegada = programada + 8 min y estado «Con retraso»; omitida cuenta como pasada sin llegada; sin GPS no hay punto en el mapa y la confianza es «Según horario». En el navegador: lista → línea → volver → búsqueda sin resultados | Igual | `test_en_vivo.py` (6 unitarias + `test_en_vivo_lista_y_vista_de_linea`) | ✅ |
+| CP-28 | Caja negra – regresión (simplificación) | RF-01 | Crear un vehículo desde Flota y otro desde *Operaciones ▸ Buses* | El de Flota **no** es bus; el de Buses sí y recibe el modelo genérico «Sin marca / Bus» | Igual | `test_vehiculo_de_flota_no_es_bus`, `test_registro_bus_solo_con_identificacion`, `test_modelo_generico_solo_desde_transporte` | ✅ |
+| CP-29 | Caja negra – válida | RF-06 | Recorrido con ruta, bus y salida, sin conductor: programar, iniciar y finalizar | Fecha y llegada estimada calculadas; flujo completo sin error | Igual | `test_recorrido_sin_conductor_flujo_completo`, `test_llegada_explicita_se_respeta` | ✅ |
+| CP-30 | Caja negra – inválida | RF-06 | Dos recorridos sin conductor superpuestos con buses distintos; mismo bus superpuesto | Sin choque falso por conductor vacío; el mismo bus superpuesto se rechaza | Igual | `test_sin_conductor_no_genera_choques_falsos`, `test_mismo_bus_superpuesto_sigue_rechazado` | ✅ |
+| CP-31 | Valores límite – estado del bus | RF-01, RF-06 | Bus *en servicio* programado en otro horario; bus *en mantenimiento* | El primero se acepta; el segundo se rechaza | Igual | `test_bus_en_servicio_puede_programarse_en_otro_horario`, `test_bus_en_mantenimiento_rechazado` | ✅ |
+| CP-32 | Caja negra – conductor opcional | RF-06 | Conductor indicado sin licencia completa | Se sigue validando la licencia si se indica | ValidationError | `test_conductor_opcional_se_valida_si_se_indica` | ✅ |
+| CP-33 | Adecuación funcional – monitoreo | RF-08, RF-18 | Bus con GPS y capacidad 0 | Aparece en el monitoreo (antes desaparecía, causa C3) | Igual | `test_bus_sin_capacidad_aparece_en_monitoreo` | ✅ |
+| CP-34 | Seguridad – RPC | RNF-01 | Usuario de consulta llama por RPC al registro de posiciones GPS y de mediciones | AccessError | Igual | `test_rpc_registro_gps_y_mediciones_restringido` | ✅ |
+| CP-35 | Usabilidad – medición de formularios | RNF-13 | Código `37fa458` vs actual con `scripts/medir_formularios.py` | Bus 61 → 15 campos visibles; recorrido 5 → 4 obligatorios; parada 4 → 3 | Igual (28/11, `docs/evidencias/medicion_formularios_20261128.txt`) | Script de medición (reproducible) | ✅ |
+| CP-36 | Integración – completitud con datos reales | RF-07, RNF-14 | Comparar `GET /api/positions` de Traccar (01–30/11) con las posiciones no simuladas de Odoo, por id | 100 % de las posiciones de Traccar presentes en Odoo | **Dispositivo 2: 100 %; 1: 14,0 %; 3: 38,6 %** (faltan 859 posiciones que llegaron atrasadas) | `docs/evidencias/d11_completitud_sync_20261128.csv` | ❌ **D-11** |
 
 ## 3. Resultados de ejecución
 
-| Suite | Pruebas | Resultado |
-| :--- | :---: | :--- |
-| pytest `transporte_gps_traccar` | 54 | 54 aprobadas · cobertura de `lib/` **99 %** (ramas) |
-| pytest `transporte_calidad` | 74 | 74 aprobadas · cobertura de `lib/` **97 %** (ramas) |
-| Odoo `transporte_core` + `transporte_gps_traccar` + `transporte_calidad` + `transporte_ui` | 102 | **0 fallos, 0 errores** |
-| Odoo rendimiento (`rendimiento`) | 1 (12 mediciones) | 0 fallos |
-| Odoo interfaz (`ui`, Chromium headless) | 7 | 0 fallos, 0 saltadas (Inicio, En vivo, dashboard, pestañas del dashboard, mapa de rutas, formulario, informe) |
-| Integración en vivo (`traccar_vivo`, Traccar 6.17 efímero) | 2 | 0 fallos, 0 saltadas |
+Ejecución del **28/11/2026** con `bash scripts/ejecutar_pruebas.sh sgmtb_cierre` (BD nueva y desechable; `transporte_dev`
+no se usó para probar). Salida en `backups/pruebas_2026-11-28.log` (no versionado).
+
+| Suite | Pruebas | Resultado 28/11/2026 | Referencia 22/11/2026 |
+| :--- | :---: | :--- | :-: |
+| pytest `transporte_gps_traccar` | 54 | 54 aprobadas · cobertura de `lib/` **99 %** (ramas) | 54 |
+| pytest `transporte_calidad` | 74 | 74 aprobadas · cobertura de `lib/` **97 %** (ramas) | 74 |
+| Odoo `core` + `gps_traccar` + `calidad` + `ui` | 119 | **0 fallos, 0 errores** | 102 |
+| Odoo rendimiento (`rendimiento`) | 1 (12 mediciones) | 0 fallos; máximo 270 ms | 0 fallos |
+| Odoo interfaz (`ui`, Chromium headless) | 7 | 0 fallos, **0 saltadas** | 7 |
+| Integración en vivo (`traccar_vivo`, Traccar 6.17.0 efímero) | 2 | 0 fallos, 0 saltadas | 2 |
 
 ## 4. Rendimiento
 
@@ -72,9 +86,12 @@ Ejecutados el **20/11/2026**. *Evidencia* = prueba automatizada que lo comprueba
 
 | Recorridos / posiciones | Dashboard | Consulta recorridos | Mapa de un viaje | Reevaluar todos |
 | :--- | ---: | ---: | ---: | ---: |
-| 10 / 1 444 | 15 ms | 0 ms | 2 ms | 47 ms |
-| 30 / 4 332 | 20 ms | 1 ms | 2 ms | 137 ms |
-| 60 / 8 664 | 32 ms | 1 ms | 3 ms | 347 ms |
+| 10 / 1 444 | 14 ms | 0 ms | 4 ms | 43 ms |
+| 30 / 4 332 | 18 ms | 1 ms | 3 ms | 130 ms |
+| 60 / 8 664 | 29 ms | 1 ms | 6 ms | 270 ms |
+
+Medición del 28/11/2026 (`sgmtb_cierre`). La del 20/11 dio un máximo de 347 ms al reevaluar 60 recorridos: misma
+tendencia lineal; la diferencia entra en la variación entre ejecuciones en el mismo portátil.
 
 **Extremo a extremo por JSON-RPC** (`scripts/prueba_rendimiento.py`, 5 repeticiones, 60 recorridos):
 
@@ -101,8 +118,29 @@ del dashboard trabajan sobre campos almacenados y escalan con el número de viaj
 | D-08 | Los 3 mapas dependían del CDN jsDelivr: sin Internet (o en pruebas) quedaban en blanco | Capturas de pantalla automatizadas | Leaflet 1.9.4 incluido en `transporte_gps_traccar/static/lib/leaflet` (checksum npm verificado) |
 | D-09 | Mapa de rutas: panel lateral de 380 px de alto y mapa invisible (`.o_action` de Odoo es columna flex) | Capturas + medición de cajas en el navegador | Contenedor propio `.o_cmr_cuerpo` en fila; prueba `test_mapa_rutas_renderiza…` |
 | D-10 | `_compute_trazado_puntos` perdió `@api.depends` (edición interrumpida): el nº de puntos no se recalculaba | Revisión del `git diff` al retomar | Decorador restaurado; `test_trazado_referencia` |
+| D-11 | La sincronización pide a Traccar por **hora GPS** desde la última posición guardada: las posiciones que el teléfono envía tarde (*offline buffering*) con hora antigua no se importan nunca. Faltan 859 posiciones reales en `transporte_dev` | CP-36 (comparación Traccar ↔ Odoo del 28/11) | **Abierto.** Plan en `MEJORA_CONTINUA.md` §9.4 |
+| D-12 | En Windows, `ejecutar_pruebas.sh` escribía los XML de cobertura y JUnit en `C:\c\Users\…` (Python de Windows no entiende la ruta `/c/…` de Git Bash): SonarQube no habría encontrado la cobertura | Preparación del análisis SonarQube del 28/11 | Ruta convertida con `cygpath -m` |
+| D-13 | `scripts/medir_formularios.py` usaba un archivo fijo `/tmp/vacio.conf` (SonarQube S5443, *security hotspot*) | SonarQube 28/11 | `tempfile.mkstemp`; mediciones idénticas |
+| D-14 | La matriz y `REQUISITOS.md` conservaban criterios previos a la simplificación (capacidad > 0, solo buses «Disponibles», conductor obligatorio) y citaban 2 pruebas que ya no existían | Auditoría de trazabilidad del 28/11 | Matriz y requisitos actualizados (`TRAZABILIDAD.md`) |
 
 ## 6. Pendiente de ejecutar por el equipo (requiere hardware / servicios externos)
-- Recorridos reales con Traccar Client en datos móviles a través del túnel (evidencia de A2/A5).
-- Verificación de exactitud contra Traccar con esas posiciones reales (menú **Verificar exactitud Traccar**).
-- Captura de pantalla del informe SonarQube para la presentación (el análisis ya se ejecutó: `docs/CALIDAD_SOFTWARE.md §2`).
+- **Recorridos reales completos** con Traccar Client (≥ 1 que cumpla y ≥ 1 que incumpla), programados e iniciados en Odoo
+  *antes* de salir. Al 28/11 hay 497 posiciones reales en Odoo pero solo 8 asociadas a un recorrido, y los dos recorridos
+  «reales» son pruebas funcionales (`METRICAS.md` §5.1).
+- Pruebas controladas de conectividad PB-01 a PB-06 (`MEJORA_CONTINUA.md` §9.5), en una ventana de prueba acordada.
+- Evaluación de usabilidad con usuarios reales (no ejecutada; `MEJORA_CONTINUA.md` §10).
+- Exactitud contra Traccar: **ya medida** con posiciones reales el 27/11 (100 %, 150 posiciones). Falta medir la
+  completitud (CP-36) después de corregir D-11.
+
+## 7. Cobertura por tipo de prueba (actividad 9)
+
+| Tipo | Casos | Automatizado |
+| :-- | :-- | :-: |
+| Caja negra (válidas, inválidas, límite) | CP-01–04, 06–08, 15, 20, 22, 28–32 | Sí |
+| Caja blanca (fórmulas, retrasos, reglas) | CP-05, 09–11, 10b; 128 pruebas pytest | Sí |
+| Integración Traccar–Odoo | CP-12–14, 19, 24 (Traccar real), 36 (datos reales) | Sí (CP-36 con script) |
+| Rendimiento | CP-16 | Sí |
+| Automatización | `scripts/ejecutar_pruebas.sh` (5 pasos; falla si una prueba de interfaz se salta) | Sí |
+| Seguridad y control de acceso | CP-18, 21, 23, 26, 34; webhook sin token → 401 (CP-14) | Sí |
+| Usabilidad | CP-17, 25–27, 33; medición CP-35; evaluación con usuarios pendiente | Parcial |
+| Fiabilidad / conectividad | PB-01–06 diseñadas, no ejecutadas | No |

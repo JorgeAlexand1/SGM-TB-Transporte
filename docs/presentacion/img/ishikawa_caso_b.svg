@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" font-family="Segoe UI, Roboto, Arial, sans-serif">
+<rect width="1600" height="900" fill="#ffffff"/>
+<text x="800.0" y="44" text-anchor="middle" font-size="30" font-weight="700" fill="#1b2a41">Ishikawa — Caso B: disponibilidad de la conexión externa (Quick Tunnel)</text>
+<line x1="70" y1="450" x2="1250" y2="450" stroke="#1b2a41" stroke-width="6"/>
+<polygon points="1250,428 1278,450 1250,472" fill="#1b2a41"/>
+<rect x="1286" y="325.0" width="300" height="250" rx="14" fill="#f8d7da" stroke="#842029" stroke-width="3"/>
+<text x="1436.0" y="353.0" text-anchor="middle" font-size="16" font-weight="700" fill="#842029">EFECTO</text>
+<text x="1436.0" y="416" text-anchor="middle" font-size="22" font-weight="700" fill="#58151c">Los teléfonos no</text>
+<text x="1436.0" y="446" text-anchor="middle" font-size="22" font-weight="700" fill="#58151c">pueden entregar</text>
+<text x="1436.0" y="476" text-anchor="middle" font-size="22" font-weight="700" fill="#58151c">posiciones; hay que</text>
+<text x="1436.0" y="506" text-anchor="middle" font-size="22" font-weight="700" fill="#58151c">crear otro túnel y</text>
+<text x="1436.0" y="536" text-anchor="middle" font-size="22" font-weight="700" fill="#58151c">cambiar la URL</text>
+<line x1="380" y1="132" x2="500" y2="450" stroke="#1b2a41" stroke-width="3"/>
+<rect x="270" y="86" width="220" height="46" rx="10" fill="#1b2a41"/>
+<text x="380" y="118" text-anchor="middle" font-size="21" font-weight="700" fill="#ffffff">Entorno</text>
+<line x1="406.0" y1="238.0" x2="420.0" y2="238.0" stroke="#0f5132" stroke-width="2"/>
+<rect x="88.0" y="195.5" width="318" height="85" rx="7" fill="#d1e7dd" stroke="#0f5132" stroke-width="2"/>
+<text x="98.0" y="219.5" font-size="18" font-weight="700" fill="#0f5132">✔ Servidor portátil en modo</text>
+<text x="98.0" y="242.5" font-size="18" font-weight="700" fill="#0f5132">   de espera moderno (3 de 3</text>
+<text x="98.0" y="265.5" font-size="18" font-weight="700" fill="#0f5132">   cortes)</text>
+<line x1="446.0" y1="344.0" x2="460.0" y2="344.0" stroke="#7a4b00" stroke-width="2"/>
+<rect x="128.0" y="313.0" width="318" height="62" rx="7" fill="#fff3cd" stroke="#7a4b00" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="138.0" y="337.0" font-size="18" font-weight="400" fill="#7a4b00" font-style="italic">? Pérdida de datos móviles</text>
+<text x="138.0" y="360.0" font-size="18" font-weight="400" fill="#7a4b00" font-style="italic">   del teléfono</text>
+<line x1="730" y1="132" x2="850" y2="450" stroke="#1b2a41" stroke-width="3"/>
+<rect x="620" y="86" width="220" height="46" rx="10" fill="#1b2a41"/>
+<text x="730" y="118" text-anchor="middle" font-size="21" font-weight="700" fill="#ffffff">Configuración</text>
+<line x1="756.0" y1="238.0" x2="770.0" y2="238.0" stroke="#0f5132" stroke-width="2"/>
+<rect x="438.0" y="195.5" width="318" height="85" rx="7" fill="#d1e7dd" stroke="#0f5132" stroke-width="2"/>
+<text x="448.0" y="219.5" font-size="18" font-weight="700" fill="#0f5132">✔ Quick Tunnel sin</text>
+<text x="448.0" y="242.5" font-size="18" font-weight="700" fill="#0f5132">   credenciales: «Tunnel not</text>
+<text x="448.0" y="265.5" font-size="18" font-weight="700" fill="#0f5132">   found» al reanudar</text>
+<line x1="796.0" y1="344.0" x2="810.0" y2="344.0" stroke="#0f5132" stroke-width="2"/>
+<rect x="478.0" y="313.0" width="318" height="62" rx="7" fill="#d1e7dd" stroke="#0f5132" stroke-width="2"/>
+<text x="488.0" y="337.0" font-size="18" font-weight="700" fill="#0f5132">✔ Plan de energía con</text>
+<text x="488.0" y="360.0" font-size="18" font-weight="700" fill="#0f5132">   suspensión automática</text>
+<line x1="1080" y1="132" x2="1200" y2="450" stroke="#1b2a41" stroke-width="3"/>
+<rect x="970" y="86" width="220" height="46" rx="10" fill="#1b2a41"/>
+<text x="1080" y="118" text-anchor="middle" font-size="21" font-weight="700" fill="#ffffff">Método</text>
+<line x1="1106.0" y1="238.0" x2="1120.0" y2="238.0" stroke="#0f5132" stroke-width="2"/>
+<rect x="788.0" y="195.5" width="318" height="85" rx="7" fill="#d1e7dd" stroke="#0f5132" stroke-width="2"/>
+<text x="798.0" y="219.5" font-size="18" font-weight="700" fill="#0f5132">✔ Cambiar de URL exige</text>
+<text x="798.0" y="242.5" font-size="18" font-weight="700" fill="#0f5132">   reconfigurar cada teléfono</text>
+<text x="798.0" y="265.5" font-size="18" font-weight="700" fill="#0f5132">   a mano</text>
+<line x1="1146.0" y1="344.0" x2="1160.0" y2="344.0" stroke="#0f5132" stroke-width="2"/>
+<rect x="828.0" y="301.5" width="318" height="85" rx="7" fill="#d1e7dd" stroke="#0f5132" stroke-width="2"/>
+<text x="838.0" y="325.5" font-size="18" font-weight="700" fill="#0f5132">✔ Sin procedimiento para</text>
+<text x="838.0" y="348.5" font-size="18" font-weight="700" fill="#0f5132">   mantener el servidor</text>
+<text x="838.0" y="371.5" font-size="18" font-weight="700" fill="#0f5132">   despierto</text>
+<line x1="380" y1="768" x2="500" y2="450" stroke="#1b2a41" stroke-width="3"/>
+<rect x="270" y="766" width="220" height="46" rx="10" fill="#1b2a41"/>
+<text x="380" y="798" text-anchor="middle" font-size="21" font-weight="700" fill="#ffffff">Medición</text>
+<line x1="406.0" y1="662.0" x2="420.0" y2="662.0" stroke="#0f5132" stroke-width="2"/>
+<rect x="88.0" y="619.5" width="318" height="85" rx="7" fill="#d1e7dd" stroke="#0f5132" stroke-width="2"/>
+<text x="98.0" y="643.5" font-size="18" font-weight="700" fill="#0f5132">✔ Nadie vigila el túnel; el</text>
+<text x="98.0" y="666.5" font-size="18" font-weight="700" fill="#0f5132">   corte se nota por falta de</text>
+<text x="98.0" y="689.5" font-size="18" font-weight="700" fill="#0f5132">   posiciones</text>
+<line x1="446.0" y1="556.0" x2="460.0" y2="556.0" stroke="#0f5132" stroke-width="2"/>
+<rect x="128.0" y="513.5" width="318" height="85" rx="7" fill="#d1e7dd" stroke="#0f5132" stroke-width="2"/>
+<text x="138.0" y="537.5" font-size="18" font-weight="700" fill="#0f5132">✔ «Sin señal» no distingue</text>
+<text x="138.0" y="560.5" font-size="18" font-weight="700" fill="#0f5132">   túnel caído de teléfono sin</text>
+<text x="138.0" y="583.5" font-size="18" font-weight="700" fill="#0f5132">   datos</text>
+<line x1="730" y1="768" x2="850" y2="450" stroke="#1b2a41" stroke-width="3"/>
+<rect x="620" y="766" width="220" height="46" rx="10" fill="#1b2a41"/>
+<text x="730" y="798" text-anchor="middle" font-size="21" font-weight="700" fill="#ffffff">Personas</text>
+<line x1="776.0" y1="609.0" x2="790.0" y2="609.0" stroke="#7a4b00" stroke-width="2"/>
+<rect x="458.0" y="578.0" width="318" height="62" rx="7" fill="#fff3cd" stroke="#7a4b00" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="468.0" y="602.0" font-size="18" font-weight="400" fill="#7a4b00" font-style="italic">? Tapa cerrada o equipo</text>
+<text x="468.0" y="625.0" font-size="18" font-weight="400" fill="#7a4b00" font-style="italic">   inactivo durante la prueba</text>
+<line x1="1080" y1="768" x2="1200" y2="450" stroke="#1b2a41" stroke-width="3"/>
+<rect x="970" y="766" width="220" height="46" rx="10" fill="#1b2a41"/>
+<text x="1080" y="798" text-anchor="middle" font-size="21" font-weight="700" fill="#ffffff">Servicio externo</text>
+<line x1="1106.0" y1="662.0" x2="1120.0" y2="662.0" stroke="#6c757d" stroke-width="2"/>
+<rect x="788.0" y="619.5" width="318" height="85" rx="7" fill="#e9ecef" stroke="#6c757d" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="798.0" y="643.5" font-size="18" font-weight="400" fill="#6c757d" text-decoration="line-through">✖ Cloudflare cierra el túnel</text>
+<text x="798.0" y="666.5" font-size="18" font-weight="400" fill="#6c757d" text-decoration="line-through">   por inactividad (no</text>
+<text x="798.0" y="689.5" font-size="18" font-weight="400" fill="#6c757d" text-decoration="line-through">   demostrado)</text>
+<line x1="1146.0" y1="556.0" x2="1160.0" y2="556.0" stroke="#7a4b00" stroke-width="2"/>
+<rect x="828.0" y="536.5" width="318" height="39" rx="7" fill="#fff3cd" stroke="#7a4b00" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="838.0" y="560.5" font-size="18" font-weight="400" fill="#7a4b00" font-style="italic">? Reinicio de Traccar Client</text>
+<rect x="360" y="854" width="22" height="22" rx="4" fill="#d1e7dd" stroke="#0f5132" stroke-width="2"/>
+<text x="390" y="870" font-size="17" fill="#1b2a41">✔ Causa verificada con registros</text>
+<rect x="690" y="854" width="22" height="22" rx="4" fill="#fff3cd" stroke="#7a4b00" stroke-width="2"/>
+<text x="720" y="870" font-size="17" fill="#1b2a41">? Hipótesis no verificada</text>
+<rect x="1020" y="854" width="22" height="22" rx="4" fill="#e9ecef" stroke="#6c757d" stroke-width="2"/>
+<text x="1050" y="870" font-size="17" fill="#1b2a41">✖ Descartada / no demostrada</text>
+<text x="1580" y="892" text-anchor="end" font-size="13" fill="#6c757d">SGM-TB · 27/11/2026 · evidencia: docs/evidencias/caso_b_cronologia_20261127.csv</text>
+</svg>

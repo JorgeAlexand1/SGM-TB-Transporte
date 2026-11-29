@@ -3,6 +3,10 @@
 Contrastado el 22/11/2026 contra `proyectoFinal_GC.pdf` (10 actividades, restricción del §5, resultado esperado
 del §6, entregables del §7, defensa del §8 y rúbrica de 100 puntos), con el sistema corriendo en la PC servidor.
 
+> **Actualización del 28/11/2026.** Tras el trabajo de campo del 26–27/11 y la simplificación funcional, el estado
+> detallado por exigencia (requisito → código → prueba → evidencia) está en [`TRAZABILIDAD.md`](TRAZABILIDAD.md).
+> Este documento conserva el resumen por entregable y rúbrica, corregido con los datos del 28/11.
+
 **Leyenda:** ✅ cumplido y comprobado · 🟡 cumplido con datos simulados, falta el dato real del teléfono ·
 ⛔ pendiente (requiere salir con el teléfono).
 
@@ -10,20 +14,22 @@ del §6, entregables del §7, defensa del §8 y rúbrica de 100 puntos), con el 
 
 | Estado | Qué |
 | :-: | :--- |
-| ✅ | Todo el software, la documentación, las pruebas, SonarQube, ISO 25010, mejora continua y la presentación |
-| 🟡 | Los 10 recorridos documentados son **simulados** (el enunciado lo permite si están identificados) |
-| ⛔ | **Recorridos reales con Traccar Client por datos móviles**: es lo que exige la defensa (§8) y la evidencia de A2/A3/A5 |
+| ✅ | Software, documentación, pruebas (28/11: 128 pytest, 119 Odoo, 7 interfaz, 2 en vivo), SonarQube (28/11), ISO 25010, mejora continua (6 análisis) |
+| ✅ | **Posiciones reales del teléfono por el túnel**: 497 en Odoo, exactitud 100 % sobre 150 (27/11) |
+| 🟡 | Los 10 recorridos documentados son **simulados**; los 2 no simulados son pruebas funcionales (`METRICAS.md` §5.1) |
+| ⛔ | **Un recorrido real completo** (programado e iniciado en Odoo) que cumpla y otro que incumpla; captura de datos móviles |
+| ❌ | **D-11**: 859 posiciones reales que Traccar recibió atrasadas no llegaron a Odoo (`MEJORA_CONTINUA.md` §9.4) |
 
-Mientras no haya posiciones reales del teléfono, las partes de la rúbrica de *infraestructura* (10), *integración
-GPS* (15) y *defensa* (5) quedan a medias en la parte demostrable; el resto es verificable hoy.
+Ya hay posiciones reales del teléfono en Odoo. Lo que falta para la defensa es un recorrido real completo evaluado
+por GPS y decidir la corrección de D-11.
 
 ## 2. Actividad por actividad
 
 | Act. | Qué pide el enunciado | Estado | Evidencia / dónde verlo |
 | :-: | :--- | :-: | :--- |
 | 1 | Requisitos funcionales y no funcionales con criterios de aceptación; mínimo: vehículos, rutas, paradas y horarios, GPS, históricos, retrasos y desviaciones, incidencias, métricas, mapas, seguridad/integridad/rendimiento | ✅ | `REQUISITOS.md`: 22 RF + 12 RNF con criterios de aceptación |
-| 2 | Odoo 16 + **Fleet**; Traccar Server; Traccar Client; Cloudflare Tunnel; validar protocolo HTTP/HTTPS; datos móviles, no solo Wi-Fi | ✅ / ⛔ | Odoo 16 y Fleet instalados; Traccar 6.x en Docker; túnel probado el 22/11: una posición enviada por la URL pública `https://…trycloudflare.com` dio HTTP 200 (protocolo OsmAnd sobre HTTPS). **Falta** la captura desde el teléfono en datos móviles (`GUIA_CLIENTE_CELULAR.md` §3) |
-| 3 | Asociar dispositivo↔vehículo; última posición; fecha/hora; historial; recorridos; registrar en Odoo; mapa; sin duplicados; detectar datos desactualizados | ✅ / ⛔ | Campo *ID de dispositivo Traccar* en el bus (ambos buses vinculados); cron cada minuto; log de sincronización con duplicados descartados; estado «sin señal»; mapas Leaflet. Prueba en vivo contra Traccar real: exactitud 100 % (CP-24). **Falta** demostrarlo con posiciones reales del teléfono |
+| 2 | Odoo 16 + **Fleet**; Traccar Server; Traccar Client; Cloudflare Tunnel; validar protocolo HTTP/HTTPS; datos móviles, no solo Wi-Fi | ✅ / 🟡 | Odoo 16 y Fleet instalados; Traccar 6.x en Docker; túnel probado el 22/11: una posición enviada por la URL pública `https://…trycloudflare.com` dio HTTP 200 (protocolo OsmAnd sobre HTTPS). 26–27/11: Traccar recibió peticiones de Traccar Client por 4 URL de túnel (cortes analizados en `MEJORA_CONTINUA.md` §9). **Falta** la captura del teléfono en datos móviles (`GUIA_CLIENTE_CELULAR.md` §7) |
+| 3 | Asociar dispositivo↔vehículo; última posición; fecha/hora; historial; recorridos; registrar en Odoo; mapa; sin duplicados; detectar datos desactualizados | ✅ / ❌ | Campo *ID de dispositivo Traccar* en el bus (ambos buses vinculados); cron cada minuto; log de sincronización con duplicados descartados; estado «sin señal»; mapas Leaflet. Prueba en vivo contra Traccar real: exactitud 100 % (CP-24). Con el teléfono: 497 posiciones reales y exactitud 100 % (27/11); completitud insuficiente por D-11 (CP-36) |
 | 4 | ≥ 2 vehículos, ≥ 3 rutas, ≥ 4 puntos de control por ruta, horarios, asociación vehículo–ruta–dispositivo; un mismo bus en varias rutas/horarios | ✅ | 2 buses con GPS (TB-DEMO-01/02); 3 rutas con 7, 6 y 5 paradas; viajes con fecha y hora; cada bus simulado hizo las 3 rutas en horarios distintos (TB-DEMO-01: 3 rutas, TB-DEMO-02: 3 rutas) |
 | 5 | Conservar vehículo/ruta, fecha, coordenadas, velocidad, hora programada y real de inicio y llegada, distancia estimada y recorrida, paradas visitadas, incidencias; **≥ 10 recorridos documentados**, normales e incumplimientos | 🟡 / ⛔ | 10 recorridos **SIMULADOS** (puntual, atrasado, parada omitida, desvío, incompleto, congestión…) con todos esos campos; marcados SIMULADO. Los recorridos reales siguen pendientes (`GUIA_TRABAJO_CAMPO.md` §6) |
 | 6 | Reglas: retraso, punto de control, desvío, incompleto, tiempo estimado vs real, pérdida de señal; tolerancias definidas y justificadas; radio de proximidad; corredor de referencia | ✅ | `METRICAS.md` §2; ejemplo del enunciado 08:15 + 5 min, llegada 08:23 = 8 min de retraso (CP-05); 31 incidencias generadas en la BD actual |
@@ -36,11 +42,11 @@ GPS* (15) y *defensa* (5) quedan a medias en la parte demostrable; el resto es v
 
 | Mínimo | Requerido | Encontrado |
 | :--- | :-: | :--- |
-| Vehículos con dispositivo GPS | 2 | 2 (TB-DEMO-01 → id 1 `sgmtb-bus01`; TB-DEMO-02 → id 2 `sgmtb-bus02`) |
+| Vehículos con dispositivo GPS | 2 | 3 al 28/11 (TB-DEMO-01 → 1, TB-DEMO-02 → 2, TB-DEMO-03 → 3); TB-DEMO-04 sin dispositivo. Los 5 autos de demostración de Flota ya no son buses |
 | Rutas | 3 | 3 (DEMO-RUT-01, -02, -03) |
 | Puntos de control por ruta | 4 | 7, 6 y 5 |
-| Recorridos | 10 | 10 simulados + 0 reales |
-| Incidencias detectadas | — | 31 automáticas (retraso en parada, parada omitida, retraso de inicio/llegada, incompleto, pérdida de señal, diferencia de tiempo, desvío) |
+| Recorridos | 10 | 10 simulados + 2 no simulados (pruebas funcionales, `METRICAS.md` §5.1) |
+| Incidencias detectadas | — | 38 automáticas al 28/11 (22 de simulados, 16 de las pruebas funcionales) |
 
 ## 3. Restricción del §5 y preguntas del §6
 
@@ -84,17 +90,22 @@ y mejoras).
 | # | Criterio | Pts | Estado | Qué lo respalda / qué falta |
 | :-: | :--- | :-: | :-: | :--- |
 | 1 | Análisis y requisitos | 10 | ✅ | `REQUISITOS.md` |
-| 2 | Arquitectura e infraestructura | 10 | 🟡 | Todo corre y el túnel responde; falta mostrar el envío desde datos móviles |
-| 3 | Integración Odoo–Traccar | 15 | 🟡 | Integración probada en vivo (100 % exactitud); falta con el teléfono |
+| 2 | Arquitectura e infraestructura | 10 | 🟡 | Funciona con el teléfono por el túnel; la Quick Tunnel se pierde si el servidor se suspende (caso B); falta la captura de datos móviles |
+| 3 | Integración Odoo–Traccar | 15 | 🟡 | Posiciones reales con exactitud 100 %; D-11 deja fuera las posiciones atrasadas |
 | 4 | Rutas, paradas y recorridos | 10 | ✅ | §2.1 |
 | 5 | Historial e incidencias | 10 | ✅ | 31 incidencias automáticas sobre 10 recorridos |
 | 6 | Métricas y dashboard | 15 | ✅ | 12 indicadores con fórmula y consultas |
 | 7 | Pruebas | 10 | ✅ | 27 casos + ejecución completa |
 | 8 | Calidad (ISO 25010 + SonarQube) | 10 | ✅ | `CALIDAD_SOFTWARE.md` |
-| 9 | Mejora continua | 5 | ✅ | Ishikawa, Pareto y PDCA con antes/después |
+| 9 | Mejora continua | 5 | ✅ | Ishikawa, Pareto y PDCA con antes/después; casos reales A y B (§8–§9) |
 | 10 | Presentación y defensa | 5 | 🟡 | Presentación lista; las capturas son simuladas y la demo en vivo necesita el teléfono |
 
 ## 7. Lo que falta para cerrar (en orden)
+
+> Lista vigente al 28/11/2026: `TRAZABILIDAD.md` §5. La lista original del 22/11 se conserva abajo como referencia:
+> los pasos 1, 2 (parcial) y 4 ya se hicieron; el 6 no se ejecutó (no se alteran registros históricos: se documentan
+> como pruebas funcionales).
+
 
 1. Levantar el túnel y configurar el teléfono ([`GUIA_CLIENTE_CELULAR.md`](GUIA_CLIENTE_CELULAR.md)).
 2. Probar conectividad **con Wi-Fi apagado** y tomar las capturas A2-04, A2-05 y A3.

@@ -38,6 +38,14 @@ ejecutar `docker compose --profile tunel-fijo up -d`.
 | Frecuencia | **30 s** (o 15 s); nunca el valor por defecto de 300 s |
 | Distancia / Ángulo | 0 |
 | Ahorro de batería | desactivado para la app |
+| Detección de paradas (*Stop detection*) | **desactivada** (caso A, `MEJORA_CONTINUA.md` §8) |
+| *Offline buffering* | activado |
+
+> **Quick Tunnel y suspensión del servidor (caso B, `MEJORA_CONTINUA.md` §9).** El 27/11 cada suspensión del portátil
+> servidor terminó con una URL nueva (`Unauthorized: Tunnel not found` al reanudar). Durante el trabajo de campo: servidor
+> enchufado, sin suspensión automática y con «cerrar la tapa: no hacer nada». Si la URL cambia: `docker compose --profile tunel
+> up -d cloudflared-gps`, leer la URL nueva en el log y actualizarla en cada teléfono. El túnel publica solo el receptor GPS
+> de Traccar (puerto 5055), no la interfaz de Odoo.
 
 En Odoo: **Transporte ▸ Operaciones ▸ Buses** → sección *Seguimiento GPS* → *ID del dispositivo en Traccar* = id numérico
 interno del dispositivo (Traccar ▸ Dispositivos). **Calidad ▸ Herramientas técnicas ▸ Ajustes Traccar**: URL `http://traccar:8082`

@@ -26,10 +26,12 @@ if [ ! -x "$VENV_PY" ]; then
   [ -d "$RAIZ/.venv/Scripts" ] && VENV_PY="$RAIZ/.venv/Scripts/python.exe" || VENV_PY="$RAIZ/.venv/bin/python"
   "$VENV_PY" -m pip -q install pytest pytest-cov requests
 fi
+# Python de Windows no entiende rutas «/c/...» de Git Bash: sin cygpath los XML acababan en C:\c\Users\... (D-12)
+SALIDA_PY="$SALIDA"; command -v cygpath >/dev/null 2>&1 && SALIDA_PY="$(cygpath -m "$SALIDA")"
 for m in transporte_gps_traccar transporte_calidad; do
   (cd "$RAIZ/addons/$m/tests/pytest" && "$VENV_PY" -m pytest -q -p no:cacheprovider \
-      --cov=../../lib --cov-branch --cov-report=term --cov-report=xml:"$SALIDA/coverage-$m.xml" \
-      --junitxml="$SALIDA/junit-$m.xml")
+      --cov=../../lib --cov-branch --cov-report=term --cov-report=xml:"$SALIDA_PY/coverage-$m.xml" \
+      --junitxml="$SALIDA_PY/junit-$m.xml")
 done
 
 ODOO="odoo --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
