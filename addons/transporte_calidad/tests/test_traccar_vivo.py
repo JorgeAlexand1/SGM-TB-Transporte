@@ -139,3 +139,40 @@ class TestTraccarEnVivo(TransactionCase):
         self.assertEqual((res['verificadas'], res['iguales'], res['faltantes'], res['distintas']),
                          (len(PARADAS), len(PARADAS), 0, 0))
         self.assertEqual(res['valor'], 100.0)
+
+    def test_03_pb03_posicion_atrasada_se_recupera_con_traccar_real(self):
+        """PB-03 contra Traccar real (D-11): una posición guardada en el teléfono llega tarde con hora GPS antigua."""
+        from odoo.addons.transporte_gps_traccar.lib import conciliacion
+        self.assertEqual(self.bus._sincronizar_traccar('manual').posiciones_nuevas, len(PARADAS))
+        ultima = self.bus.ultima_posicion_id
+        atrasada = self.salida.replace(microsecond=0) - timedelta(days=2)
+        lat, lon, _m = PARADAS[0]
+        requests.get(self.osmand + '/', params={
+            'id': self.unique_id, 'lat': lat, 'lon': lon, 'speed': 0, 'valid': 'true',
+            'timestamp': calendar.timegm(atrasada.timetuple())}, timeout=15).raise_for_status()
+        desde, hasta = atrasada - timedelta(minutes=1), fields.Datetime.now() + timedelta(minutes=1)
+        limite = time.monotonic() + TIMEOUT_S
+        while True:
+            remotas = requests.get(self.url + '/api/positions', params={
+                'deviceId': self.device_id, 'from': desde.strftime('%Y-%m-%dT%H:%M:%SZ'),
+                'to': hasta.strftime('%Y-%m-%dT%H:%M:%SZ')}, auth=self.auth, timeout=15).json()
+            if len(remotas) > len(PARADAS) or time.monotonic() > limite:
+                break
+            time.sleep(1)
+        self.assertEqual(len(remotas), len(PARADAS) + 1, 'Traccar guardó la posición atrasada')
+
+        # Sin la corrección: la sincronización normal no la ve (filtra por hora GPS desde la última posición).
+        self.assertEqual(self.bus._sincronizar_traccar('manual').posiciones_nuevas, 0)
+        log = self.bus._conciliar_traccar(desde, hasta)
+        self.assertFalse(log.error, log.error)
+        self.assertEqual(log.posiciones_nuevas, 1)
+
+        Pos = self.env['transporte.gps.posicion']
+        recuperada = Pos.search([('vehicle_id', '=', self.bus.id), ('fecha_gps', '=', atrasada)])
+        self.assertEqual(len(recuperada), 1, 'Hora GPS original conservada')
+        self.assertFalse(recuperada.viaje_id, 'Anterior a la salida real: no se asocia al recorrido')
+        self.assertEqual(self.bus.ultima_posicion_id, ultima, 'La última ubicación no retrocede')
+        locales = Pos.search([('vehicle_id', '=', self.bus.id)]).mapped('traccar_position_id')
+        c = conciliacion.completitud([r['id'] for r in remotas], locales)
+        self.assertEqual((c['valor'], c['faltantes']), (100.0, []))
+        self.assertEqual(self.bus._conciliar_traccar(desde, hasta).posiciones_nuevas, 0, 'Idempotente')

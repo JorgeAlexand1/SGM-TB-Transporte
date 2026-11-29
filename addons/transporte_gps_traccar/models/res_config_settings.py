@@ -15,6 +15,10 @@ class ResConfigSettings(models.TransientModel):
     traccar_password = fields.Char(string='Contraseña Traccar', config_parameter='transporte_gps.traccar_password')
     gps_minutos_sin_senal = fields.Integer(
         string='Minutos para marcar sin señal', config_parameter='transporte_gps.minutos_sin_senal', default=5)
+    gps_dias_conciliacion = fields.Integer(
+        string='Días de conciliación con Traccar', config_parameter='transporte_gps.dias_conciliacion', default=7,
+        help='Cada hora se recuperan las posiciones que Traccar recibió con retraso (buffer del teléfono) dentro '
+             'de esta ventana. Ver D-11 en docs/MEJORA_CONTINUA.md.')
     gps_webhook_secret = fields.Char(
         string='Secreto del webhook', config_parameter='transporte_gps.webhook_secret',
         help='Token Bearer que debe enviar Traccar al endpoint /api/v1/traccar/webhook.')

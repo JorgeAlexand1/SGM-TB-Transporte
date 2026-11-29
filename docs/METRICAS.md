@@ -197,3 +197,9 @@ Consecuencia para los indicadores: la integridad (100 %) y la exactitud (100 %) 
 ninguno de los dos mide la completitud. Se propone como indicador complementario
 **completitud = posiciones de Traccar presentes en Odoo / posiciones en Traccar × 100** (medido aquí con un script;
 no está implementado en el dashboard).
+
+**Corrección (28/11/2026, `MEJORA_CONTINUA.md` §13).** Conciliación horaria por ventanas con ids definitivos y
+medición complementaria **Completitud Traccar → Odoo** (menú *Calidad ▸ Medir completitud Traccar* y panel aparte en
+la pestaña Software del dashboard; no sustituye a los 12 indicadores). En la copia independiente `sgmtb_recuperacion`
+la recuperación histórica llevó la completitud de 36,65 % a **100 %** (1 356/1 356), con 0 duplicados, exactitud 100 %
+sobre las 1 356 posiciones y los 12 indicadores sin cambios. En `transporte_dev` se aplicará tras la aprobación del equipo.

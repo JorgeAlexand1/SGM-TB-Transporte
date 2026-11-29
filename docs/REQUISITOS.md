@@ -77,7 +77,7 @@ Prioridad: **A** = imprescindible para la evaluación, **M** = deseable. La colu
 | RNF-11 | Compatibilidad – interoperabilidad | Protocolo de Traccar Client. | Traccar Client publica por OsmAnd (HTTP) a través de HTTPS del túnel desde datos móviles. | `docs/GUIA_CLOUDFLARE.md` |
 | RNF-12 | Usabilidad – reconocibilidad | Datos simulados nunca se presentan como reales. | Cinta/insignia «SIMULADO», contador real vs simulado en el dashboard. | CP-17 |
 | RNF-13 | Usabilidad – operabilidad | Registro y programación con el mínimo de datos. | Registrar un bus con GPS y programar su recorrido sin datos que no use ninguna métrica ni regla; formulario de bus ≤ 15 campos visibles; 0 cambios de pestaña. | CP-35 (medición de interfaz; evaluación con usuarios pendiente) |
-| RNF-14 | Fiabilidad – completitud de datos | Toda posición que Traccar almacena llega a Odoo, aunque se reciba con retraso. | Completitud Traccar → Odoo ≥ 99 % por dispositivo (CP-36) y 0 duplicados. | CP-36: **no cumple** (D-11) |
+| RNF-14 | Fiabilidad – completitud de datos | Toda posición que Traccar almacena llega a Odoo, aunque se reciba con retraso. | Completitud Traccar → Odoo ≥ 99 % por dispositivo (CP-36) y 0 duplicados. | CP-36 (línea base 28/11): no cumplía (D-11). **Corregido**: CP-37 (100 % en copia), CP-38 (Traccar real) |
 
 ---
 

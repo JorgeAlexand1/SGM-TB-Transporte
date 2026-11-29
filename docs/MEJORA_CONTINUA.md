@@ -436,7 +436,7 @@ Al cruzar Traccar con Odoo para medir este caso apareció un defecto **de SGM-TB
 | 4 | Esas posiciones tenían hora GPS anterior a la ventana: Odoo no las importó (dispositivo 1: 14,0 % completo; dispositivo 3: 38,6 %) |
 
 Ningún indicador lo mostraba: la integridad mide la validez de lo guardado y la exactitud compara lo guardado con
-Traccar, no al revés. **Estado: analizado, no corregido.** Opciones para el próximo ciclo (PLAN):
+Traccar, no al revés. **Estado: corregido el 28/11 con la opción b) como vía principal y a) solo como aviso inmediato y sin confiar en su id (ver §13).** Opciones evaluadas:
 
 | Opción | Ventaja | Inconveniente |
 | :-- | :-- | :-- |
@@ -456,7 +456,7 @@ activas. Sus resultados se registran aparte de los incidentes observados.
 | :-- | :-- | :-- | :-- |
 | PB-01 | Pérdida y recuperación de conectividad | Teléfono quieto enviando cada 30 s. Detener `cloudflared-gps` 10 min y volver a iniciarlo (o cortar los datos del teléfono) | Tiempo hasta recibir de nuevo; si hace falta URL nueva |
 | PB-02 | Tiempo hasta detectar datos desactualizados | Durante PB-01, consultar Inicio y el estado del bus cada minuto | El bus deja de figurar con «GPS reciente» en ≤ 5 min + 1 min de cron |
-| PB-03 | Conservación de posiciones pendientes y recepción posterior | *Offline buffering* activo: 10 min sin conectividad y restablecer. Comparar `GET /api/positions` con Odoo por id | Traccar recibe las ~20 posiciones del corte. **Con el código actual se espera que Odoo NO las importe (D-11)** |
+| PB-03 | Conservación de posiciones pendientes y recepción posterior | *Offline buffering* activo: 10 min sin conectividad y restablecer. Esperar la conciliación horaria (o *Recuperar posiciones atrasadas*) y comparar con *Calidad ▸ Medir completitud Traccar* | Completitud ≥ 99 % por dispositivo y 0 duplicados. **Ya automatizada** (§13.5) con Traccar simulado y con Traccar real; falta la versión con teléfono |
 | PB-04 | Ausencia de duplicados | Tras PB-03, sincronizar a mano tres veces | 0 duplicados por `traccar_position_id`; los logs registran duplicados descartados |
 | PB-05 | Odoo durante la caída del túnel | Durante PB-01, abrir Inicio, Buses en vivo y el dashboard en `localhost` y medir el tiempo | Odoo responde (el túnel solo publica el receptor GPS); la sincronización sigue OK porque Odoo llega a Traccar por la red interna |
 | PB-06 | Suspensión del servidor | Suspender el portátil 5 min y reanudar | Registrar si `cloudflared` reconecta o responde `Tunnel not found` (hoy no está demostrado) |
@@ -543,4 +543,131 @@ existe, no en crear otro sistema de usuarios ni un portal público.
 | Dominio propio y túnel con nombre (perfil `tunel-fijo`, ya previsto en `docker-compose.yml`) | URL estable; no reconfigurar teléfonos | Futuro |
 | HTTPS y control de acceso para usuarios externos de Odoo (Cloudflare Access u otro proxy autenticado delante del login de Odoo; 2FA) | Consulta remota segura | Futuro |
 | Protección de las ubicaciones (solo usuarios autenticados, retención limitada del historial, sin datos personales del conductor) | Privacidad | Futuro |
-| Resiliencia ante cortes: reenvío de eventos de Traccar al webhook + conciliación (D-11) | Casos B y D-11 | Futuro (plan en §9.4) |
+| Resiliencia ante cortes: conciliación horaria (D-11) | Casos B y D-11 | **Implementada** (§13) |
+| Alerta de túnel caído y reenvío inmediato configurado en Traccar | Caso B | Futuro |
+
+## 13. Quinto ciclo PDCA — D-11: completitud de la sincronización Traccar → Odoo (28/11/2026)
+
+> Corrección autorizada por el equipo el 28/11/2026 tras el análisis de §9.4. Sustituye el estado «analizado, no
+> corregido» de esa sección.
+
+### 13.1 Problema y causa raíz
+Traccar guardaba 1 356 posiciones de los tres dispositivos; Odoo tenía 497 (completitud 14,0 %, 100 % y 38,6 % por
+dispositivo, `METRICAS.md` §5.4). Las 859 que faltaban tenían hora GPS del 24 al 26/11 y Traccar las recibió el 27/11:
+el teléfono las guardó sin conexión (*offline buffering*) y las envió al configurarse una URL de túnel nueva (caso B).
+
+**Causa raíz (verificada en el código):** `fleet_vehicle._fecha_desde_sync` pedía a Traccar
+`GET /api/positions?from=<última hora GPS guardada − 1 min>`. La API filtra por **hora GPS** (`fixTime`), no por hora
+de recepción, así que una posición que llega tarde con hora antigua queda siempre fuera de la ventana. Con un bus sin
+posiciones previas, la ventana era de 24 h. Ninguna ejecución posterior volvía a mirar atrás.
+
+**Por qué no se detectó antes:**
+- La integridad mide la validez de lo guardado y la exactitud compara lo guardado contra Traccar (Odoo → Traccar);
+  ninguna mide lo que nunca llegó.
+- Las pruebas usaban un cliente simulado que devolvía todas las posiciones sin filtrar por fecha, a diferencia de la
+  API real.
+
+**Precaución adicional investigada (reenvío/webhook).** El desarrollador de Traccar confirma que el reenvío de
+posiciones (`forward.type=json`) ocurre **antes** de guardarlas, por lo que `position.id` llega como 0
+(<https://www.traccar.org/forums/topic/traccar-not-forwarding-positionid/>, respuesta «Yes» a «Are positions sent before
+being saved…?»; no hay opción de configuración que lo cambie). Con el código anterior, `parse_posicion` aceptaba el id 0:
+la primera posición reenviada se habría guardado con `traccar_position_id = 0` y, por la restricción UNIQUE, **todas las
+siguientes se habrían descartado como duplicadas**. Es un segundo defecto latente (el reenvío no estaba configurado en
+este despliegue, así que no llegó a producir pérdidas).
+
+### 13.2 Ishikawa
+
+![Ishikawa D-11](presentacion/img/ishikawa_d11.svg)
+
+| Categoría | Causa | Estado |
+| :-- | :-- | :-- |
+| Método | Sincronización incremental por hora GPS desde la última posición − 1 min | Verificada (código) |
+| Método | Sin conciliación periódica con ventana amplia | Verificada |
+| Medición | Integridad y exactitud no miden completitud; la exactitud solo compara Odoo → Traccar | Verificada |
+| Diseño de datos | La API filtra por `fixTime`; la primera sincronización mira solo 24 h | Verificada (código y API) |
+| Dispositivo | *Offline buffering* envía días después con hora GPS antigua | Verificada (859 posiciones con `serverTime − fixTime` de 1 a 3 días) |
+| Pruebas | El cliente simulado no filtraba por fecha como la API real | Verificada (`_sync` de `test_gps_integracion.py`) |
+| Pruebas | Ningún escenario de corte y reenvío en el plan de pruebas | Hipótesis de proceso |
+| Entorno | Cortes del túnel por suspensión del servidor (caso B) | Verificada; es el disparador, no la causa |
+
+### 13.3 PLAN
+- **Indicador:** completitud Traccar → Odoo = posiciones de Traccar presentes en Odoo (por id definitivo) /
+  posiciones en Traccar × 100, por dispositivo. Medición **complementaria**: no sustituye a los 12 indicadores.
+- **Línea base (28/11, `transporte_dev`):** 14,0 % / 100 % / 38,6 %; 859 posiciones faltantes.
+- **Meta:** completitud ≥ 99 % por dispositivo y 0 duplicados, sin alterar posiciones existentes ni asociar las
+  recuperadas a recorridos ya cerrados.
+- **Decisiones:**
+  1. Prioridad a la **conciliación periódica** con ids definitivos de la API (no depende de configurar Traccar).
+  2. El webhook solo como vía rápida y **sin confiar en el id del reenvío**.
+  3. Recuperación histórica primero en una **base independiente**; `transporte_dev` solo tras respaldo y aprobación.
+
+### 13.4 DO
+| Cambio | Archivo |
+| :-- | :-- |
+| Lógica pura: `id_definitivo`, `ventanas` (tramos de 24 h), `completitud`, `fuera_de_orden` | `transporte_gps_traccar/lib/conciliacion.py` |
+| La API exige id definitivo (> 0); el reenvío acepta id 0 pero el llamador no lo registra con ese id | `lib/traccar_parser.py` |
+| `_conciliar_traccar(desde, hasta)`: recorre la ventana por tramos, compara por id definitivo, importa solo lo que falta (hora GPS original), registra el log con origen *Conciliación* y «ya presentes» (no son duplicados) | `models/fleet_vehicle.py` |
+| Cron **horario** `_cron_conciliar_traccar` (ventana configurable, 7 días por defecto); botón «Recuperar posiciones atrasadas» y `recuperar_historial_traccar(desde, hasta)` solo para gestores | `models/fleet_vehicle.py`, `data/ir_cron.xml`, vistas, ajustes |
+| Webhook: si el id no es definitivo, no registra nada y consulta la API con la sincronización normal del bus (ids definitivos). Si Traccar aún no la guardó, la trae el cron del minuto siguiente o la conciliación | `models/fleet_vehicle.py` (`procesar_webhook`) |
+| Posiciones fuera de orden: solo se asocian al recorrido **en curso** y si son posteriores a su salida real; si llegan tarde, la geocerca se recalcula sobre la secuencia completa y ordenada (solo marca paradas pendientes). Nunca se asocian a recorridos cerrados | `_procesar_posiciones_nuevas` |
+| Medición complementaria «Completitud Traccar → Odoo» (menú *Calidad ▸ Medir completitud Traccar* y panel en la pestaña Software del dashboard, aparte de los 4 indicadores) | `transporte_calidad` |
+| Pruebas: 25 pytest, 13 Odoo de conciliación/webhook (con un Traccar simulado que **filtra por hora GPS** como la API real) y 3 de completitud | `tests/pytest/test_conciliacion.py`, `tests/test_conciliacion.py`, `transporte_calidad/tests/test_completitud.py` |
+
+### 13.5 CHECK
+
+**Pruebas automatizadas (28/11/2026, BD desechable `sgmtb_d11`, `scripts/ejecutar_pruebas.sh`):** pytest 153/153
+(79 + 74; `lib/conciliacion.py` con 100 % de cobertura), Odoo 135/135, rendimiento 1/1 (máx. 243 ms), interfaz 7/7 sin
+saltadas y en vivo **3/3** contra Traccar 6.17.0 real. La primera ejecución dio 1 fallo **de la propia prueba** (una
+posición exactamente en el borde de la ventana de 2 días del cron); se movió 10 min dentro y no se tocó el código.
+
+| Comprobación | Prueba | Resultado |
+| :-- | :-- | :-- |
+| Reproduce el defecto: la sincronización de cada minuto no ve posiciones atrasadas | `test_pb03_reproduce_d11_y_la_conciliacion_recupera` (Traccar simulado que filtra por hora GPS) y `test_03_pb03_…` (**Traccar real**) | 0 nuevas antes de conciliar |
+| Recupera y conserva la hora GPS original | mismas | 5/5 (simulado) y 1/1 (real) con su hora GPS |
+| Sin duplicados; idempotente | `test_idempotente_y_sin_duplicados`, `test_bordes_de_tramo_no_duplican`, `test_reenvios_repetidos_son_idempotentes` | 2.ª pasada: 0 nuevas; borde entre tramos: 1 registro |
+| No asocia a recorridos cerrados ni anteriores a la salida | `test_recorrido_cerrado_no_recibe_posiciones_tardias`, `test_atrasadas_no_se_asocian_…` | `viaje_id` vacío |
+| Última ubicación no retrocede | `test_atrasadas_no_se_asocian_…_ni_mueven_la_ultima_ubicacion` | Sin cambio |
+| Fuera de orden dentro del recorrido en curso | `test_fuera_de_orden_dentro_del_viaje_marca_la_parada_con_su_hora_gps` | La parada pendiente se marca con la hora GPS de la posición atrasada; la ya atendida no cambia |
+| Webhook con id 0 | `test_id_cero_no_se_registra_con_ese_id_y_se_consulta_la_api`, `test_aun_no_guardada_en_traccar_…` | Nunca se guarda `traccar_position_id ≤ 0`; si Traccar aún no la guardó, la trae la sincronización siguiente |
+| Cron con ventana configurable; errores de Traccar | `test_cron_respeta_la_ventana_configurada`, `test_error_de_traccar_queda_en_el_log` | Ventana respetada; error en el log sin excepción |
+| Solo gestores pueden lanzar la recuperación | `test_recuperar_historial_solo_gestores` | AccessError para el perfil de consulta |
+| Medición de completitud aparte de los 12 indicadores | `test_completitud.py` (3) | 50 % → 100 %; los 4 indicadores de software no cambian |
+
+**Recuperación histórica en una base independiente** (`sgmtb_recuperacion`, restaurada del respaldo
+`backups/pre_d11_2026-11-28.dump`; evidencia `docs/evidencias/d11_recuperacion_sgmtb_recuperacion_20261128.txt`):
+
+| Indicador | Antes | Después |
+| :-- | :-: | :-: |
+| Completitud dispositivo 1 / 2 / 3 | 14,03 % / 100 % / 38,64 % | **100 % / 100 % / 100 %** |
+| Completitud total | 36,65 % (497/1 356) | **100 % (1 356/1 356)** |
+| Posiciones en Odoo | 1 941 | 2 800 (+859: 435 del disp. 1 y 424 del disp. 3) |
+| Recuperadas idénticas a Traccar (hora GPS, coordenadas, velocidad, dispositivo) | — | **859/859** |
+| Rango de hora GPS de las recuperadas | — | 24/11 17:18 a 26/11 21:32 UTC (original) |
+| Duplicados por `traccar_position_id` | 0 | **0** |
+| Recuperadas asociadas a un recorrido | — | **0** |
+| Última ubicación de cada bus | sin cambio | sin cambio (posiciones 1113, 1356 y 1344) |
+| Exactitud Traccar ↔ Odoo (todas las reales) | 100 % (muestra 150) | **100 % (1 356/1 356)** |
+| Segunda pasada | — | 0 nuevas |
+| 12 indicadores (todos / reales / simulados, 01–30/11) | — | **Sin cambios** |
+| Duración de la recuperación (01/11 a hoy, tramos de 24 h) | — | 1,2–1,5 s por bus |
+
+Los 12 indicadores no cambian porque ninguna posición recuperada pertenece a un recorrido. La integridad sigue en
+100 %, ahora sobre 2 800 posiciones.
+
+### 13.6 ACT
+- Cron horario de conciliación (7 días) como estándar; la sincronización de cada minuto sigue siendo la vía rápida.
+- **No configurar el reenvío de Traccar como fuente de identidad**: si se activa `forward.type=json`, el webhook ya
+  ignora el id 0 y consulta la API. Recomendación: no activarlo mientras el cron cubra la latencia (≤ 1 min).
+- La medición «Completitud Traccar → Odoo» se ejecuta después de cada día de campo, junto con la exactitud.
+- Los clientes simulados de las pruebas deben **filtrar como la API real** (`TraccarFalso`): así este defecto se
+  habría detectado antes.
+- `transporte_dev`: aplicar `-u transporte_gps_traccar,transporte_calidad` y la recuperación **solo tras la
+  aprobación del equipo** (respaldo ya tomado: `backups/pre_d11_2026-11-28.dump`).
+
+### 13.7 Relación con ISO/IEC 25010
+| Subcaracterística | Antes → después |
+| :-- | :-- |
+| Fiabilidad · *recuperabilidad* | Las posiciones que llegaban tarde se perdían para Odoo → se recuperan de forma automática (cron) o manual |
+| Fiabilidad · *tolerancia a fallos* | Un reenvío con id 0 habría bloqueado el registro de posiciones → se ignora el id y se consulta la API |
+| Adecuación funcional · *completitud / corrección* | Completitud 36,65 % → 100 % sin alterar registros previos |
+| Mantenibilidad · *capacidad de prueba* | Traccar simulado que filtra por fecha + prueba contra Traccar real |

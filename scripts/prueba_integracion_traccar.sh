@@ -54,7 +54,7 @@ docker exec \
   -d $BD -u transporte_calidad --test-enable --test-tags traccar_vivo" > "$SALIDA/odoo_traccar_vivo.log" 2>&1 || true
 
 grep -E "tests.result|FAIL:|ERROR:|skipped" "$SALIDA/odoo_traccar_vivo.log" || true
-if grep -q " skipped " "$SALIDA/odoo_traccar_vivo.log" || ! grep -q "0 failed, 0 error(s) of 2 tests" "$SALIDA/odoo_traccar_vivo.log"; then
+if grep -q " skipped " "$SALIDA/odoo_traccar_vivo.log" || ! grep -q "0 failed, 0 error(s) of 3 tests" "$SALIDA/odoo_traccar_vivo.log"; then
   echo "RESULTADO: FALLO (ver $SALIDA/odoo_traccar_vivo.log)"; exit 1
 fi
-echo "RESULTADO: OK (2 pruebas en vivo contra Traccar real)"
+echo "RESULTADO: OK (3 pruebas en vivo contra Traccar real)"

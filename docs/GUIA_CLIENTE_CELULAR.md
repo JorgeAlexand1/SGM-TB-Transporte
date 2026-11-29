@@ -107,7 +107,7 @@ envía después. Hay que *detener el servicio* en la app.
 | «Error de red» / no envía | Revise la URL (sin puerto ni `/` final), que haya datos móviles y que el túnel siga activo |
 | Dejó de funcionar a media jornada | El túnel se reinició y la URL cambió: pida la nueva y actualícela. Causa observada el 27/11: el portátil servidor entró en suspensión (`MEJORA_CONTINUA.md` §9); mantenerlo enchufado y sin suspensión durante el trabajo de campo |
 | Con el teléfono quieto llegan posiciones cada varios minutos | *Detección de paradas* activada: desactívela (§2) |
-| Tras recuperar la conexión, Traccar muestra posiciones antiguas que no aparecen en Odoo | Defecto conocido D-11: Odoo no importa posiciones que llegan con hora GPS anterior a la última guardada. Avise al administrador; no repita el envío |
+| Tras recuperar la conexión, Traccar muestra posiciones antiguas que aún no aparecen en Odoo | Corregido (D-11): la conciliación horaria las trae solas; el administrador puede usar *Recuperar posiciones atrasadas* en el bus. No repita el envío |
 | Posiciones con hora desplazada ~5 h | Zona horaria del usuario de Odoo ≠ `America/Guayaquil` (se corrige en el servidor) |
 | Faltan paradas aunque pasó | Frecuencia > 30 s, GPS impreciso (use precisión *Alta* y cielo abierto) o radio muy pequeño |
 | Todo sale «atrasado» | Hora de salida programada distinta de la real, o zona horaria mal puesta |

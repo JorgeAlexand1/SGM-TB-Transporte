@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Transporte en Buses - Telemetría GPS (Traccar)',
-    'version': '16.0.1.0.0',
+    'version': '16.0.1.1.0',
     'category': 'Operations/Transportation',
     'summary': 'Integración Odoo-Traccar: posiciones GPS, geocercas de paradas, señal y mapa',
     'description': """

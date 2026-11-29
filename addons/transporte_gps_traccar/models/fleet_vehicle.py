@@ -7,7 +7,7 @@ from datetime import timedelta
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
-from ..lib import geo_utils, traccar_parser
+from ..lib import conciliacion, geo_utils, traccar_parser
 from ..lib.traccar_client import TraccarClient, TraccarError
 from .gps_posicion import verificar_gestor
 
@@ -127,14 +127,121 @@ class FleetVehicle(models.Model):
                        'message': _('Posiciones sincronizadas correctamente.')},
         }
 
+    # ------------------------------------------------------------------ conciliación (D-11)
+    @api.model
+    def _dias_conciliacion(self):
+        try:
+            return max(1, int(self._gps_param('dias_conciliacion', 7)))
+        except (TypeError, ValueError):
+            return 7
+
+    def _conciliar_traccar(self, desde, hasta, client=None, origen='conciliacion', horas_ventana=24):
+        """Importa las posiciones de Traccar del intervalo [desde, hasta) que falten en Odoo (D-11).
+
+        Recorre el intervalo en tramos de `horas_ventana` y compara por el id DEFINITIVO de Traccar: así recupera
+        posiciones que llegaron tarde con una hora GPS antigua (buffer del teléfono). Conserva la hora GPS original.
+        Las posiciones solo se asocian al recorrido EN CURSO si son posteriores a su salida real
+        (`_procesar_posiciones_nuevas`), nunca a recorridos ya cerrados. Idempotente: repetirla no duplica.
+        """
+        self.ensure_one()
+        inicio = time.monotonic()
+        log_vals = {'vehicle_id': self.id, 'origen': origen}
+        Pos = self.env['transporte.gps.posicion'].sudo()
+        try:
+            client = client or self._traccar_client()
+            parseadas, traidas, malformadas = {}, 0, 0
+            for a, b in conciliacion.ventanas(desde, hasta, horas_ventana):
+                crudas = client.get_positions(self.traccar_device_id, traccar_parser.formato_fecha_api(a),
+                                              traccar_parser.formato_fecha_api(b))
+                traidas += len(crudas)
+                for raw in crudas:
+                    try:
+                        p = traccar_parser.parse_posicion(raw)
+                    except (ValueError, TypeError):
+                        malformadas += 1
+                        continue
+                    parseadas[p['traccar_position_id']] = p  # tramos contiguos pueden repetir el borde
+            existentes = set(Pos.search([('traccar_position_id', 'in', list(parseadas))])
+                             .mapped('traccar_position_id'))
+            faltantes = [p for pid, p in sorted(parseadas.items()) if pid not in existentes]
+            res = Pos.registrar_posiciones(self, faltantes)
+            self._procesar_posiciones_nuevas(res['nuevas'])
+            log_vals.update(
+                posiciones_traidas=traidas,
+                posiciones_ya_presentes=len(existentes),
+                posiciones_nuevas=len(res['nuevas']),
+                duplicados_descartados=res['duplicadas'],
+                posiciones_invalidas=res['invalidas'] + malformadas)
+        except (TraccarError, ValueError) as exc:
+            log_vals['error'] = str(exc)
+            _logger.warning("Conciliación Traccar del bus %s falló: %s", self.display_name, exc)
+        log_vals['duracion_ms'] = int((time.monotonic() - inicio) * 1000)
+        return self.env['transporte.gps.sync.log'].sudo().create(log_vals)
+
+    @api.model
+    def _cron_conciliar_traccar(self):
+        """Cada hora: recupera posiciones atrasadas de los últimos N días (parámetro dias_conciliacion, 7)."""
+        buses = self.search([('traccar_device_id', '>', 0)])
+        if not buses:
+            return
+        try:
+            client = self._traccar_client()
+        except TraccarError as exc:
+            _logger.info("Conciliación Traccar omitida: %s", exc)
+            return
+        hasta = fields.Datetime.now() + timedelta(minutes=1)
+        desde = hasta - timedelta(days=self._dias_conciliacion())
+        for bus in buses:
+            try:
+                with self.env.cr.savepoint():
+                    bus._conciliar_traccar(desde, hasta, client)
+            except Exception:  # noqa: BLE001 - un bus no detiene al resto (igual que H-B08)
+                _logger.exception("Conciliación Traccar del bus %s abortada", bus.display_name)
+
+    def recuperar_historial_traccar(self, desde, hasta=None, client=None):
+        """Recuperación histórica de un intervalo (p. ej. desde el inicio del proyecto). Solo gestores."""
+        verificar_gestor(self.env)
+        desde = fields.Datetime.to_datetime(desde)
+        hasta = fields.Datetime.to_datetime(hasta) if hasta else fields.Datetime.now() + timedelta(minutes=1)
+        logs = self.env['transporte.gps.sync.log']
+        for bus in self.filtered(lambda b: b.traccar_device_id > 0):
+            logs |= bus._conciliar_traccar(desde, hasta, client=client)
+        return logs
+
+    def action_conciliar_traccar(self):
+        for rec in self:
+            if not rec.traccar_device_id:
+                raise UserError(_("El bus '%s' no tiene dispositivo Traccar asociado.") % rec.display_name)
+        hasta = fields.Datetime.now() + timedelta(minutes=1)
+        logs = self.recuperar_historial_traccar(hasta - timedelta(days=self._dias_conciliacion()), hasta)
+        errores = [e for e in logs.mapped('error') if e]
+        if errores:
+            raise UserError(_("Conciliación fallida: %s") % '; '.join(errores))
+        return {
+            'type': 'ir.actions.client', 'tag': 'display_notification',
+            'params': {'title': _('Conciliación con Traccar'), 'type': 'success', 'sticky': False,
+                       'message': _('%s posiciones recuperadas; %s ya estaban en Odoo.') % (
+                           sum(logs.mapped('posiciones_nuevas')), sum(logs.mapped('posiciones_ya_presentes')))},
+        }
+
     @api.model
     def procesar_webhook(self, parsed, inicio=None):
-        """Registra una posición recibida por webhook. None si el dispositivo no está asociado a un bus."""
+        """Registra una posición recibida por webhook. None si el dispositivo no está asociado a un bus.
+
+        Traccar reenvía la posición ANTES de guardarla (forward.type=json): llega con id 0. Como la deduplicación
+        depende del id definitivo, una posición sin id definitivo NO se registra con ese id: se consulta la API
+        (que devuelve ids definitivos) con la sincronización normal del bus. Si Traccar aún no la guardó, la
+        recoge el cron de cada minuto y, si llegó atrasada, la conciliación horaria.
+        """
         verificar_gestor(self.env)
         inicio = inicio if inicio is not None else time.monotonic()
         bus = self.search([('traccar_device_id', '=', parsed['traccar_device_id'])], limit=1)
         if not bus:
             return None
+        if not conciliacion.id_definitivo(parsed['traccar_position_id']):
+            log = bus._sincronizar_traccar('webhook')
+            return {'nuevas': log.posiciones_nuevas, 'duplicadas': log.duplicados_descartados,
+                    'id_provisional': True}
         res = self.env['transporte.gps.posicion'].registrar_posiciones(bus, [parsed])
         bus._procesar_posiciones_nuevas(res['nuevas'])
         self.env['transporte.gps.sync.log'].sudo().create({
@@ -173,9 +280,19 @@ class FleetVehicle(models.Model):
         viaje = self.env['transporte.viaje'].sudo().search(
             [('vehicle_id', '=', self.id), ('state', '=', 'in_progress')], limit=1)
         if viaje and viaje.hora_salida_real:
+            Pos = self.env['transporte.gps.posicion'].sudo()
             del_viaje = posiciones.filtered(lambda p: p.fecha_gps >= viaje.hora_salida_real)
-            del_viaje.write({'viaje_id': viaje.id})
-            viaje._procesar_geocercas(del_viaje.filtered('valida').sorted('fecha_gps'))
+            if del_viaje:
+                previa = Pos.search([('viaje_id', '=', viaje.id), ('id', 'not in', del_viaje.ids)],
+                                    order='fecha_gps desc, id desc', limit=1)
+                del_viaje.write({'viaje_id': viaje.id})
+                if conciliacion.fuera_de_orden(del_viaje.mapped('fecha_gps'), previa.fecha_gps if previa else None):
+                    # Llegaron tarde (D-11): la geocerca se recalcula sobre la secuencia completa y ordenada.
+                    # Solo puede marcar paradas aún pendientes; las ya atendidas no se tocan.
+                    todas = Pos.search([('viaje_id', '=', viaje.id), ('valida', '=', True)])
+                    viaje._procesar_geocercas(todas.sorted(lambda p: (p.fecha_gps, p.id)))
+                else:
+                    viaje._procesar_geocercas(del_viaje.filtered('valida').sorted('fecha_gps'))
         # la ubicación "actual" del bus nunca debe salir de una posición simulada
         validas = self.env['transporte.gps.posicion'].sudo().search(
             [('vehicle_id', '=', self.id), ('valida', '=', True), ('simulado', '=', False)],

@@ -27,6 +27,8 @@
                             <div class="o_setting_right_pane">
                                 <label for="gps_minutos_sin_senal"/>
                                 <field name="gps_minutos_sin_senal"/>
+                                <label for="gps_dias_conciliacion"/>
+                                <field name="gps_dias_conciliacion"/>
                                 <label for="gps_webhook_secret"/>
                                 <field name="gps_webhook_secret" password="True"/>
                                 <label for="gps_geocerca_modo"/>

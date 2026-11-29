@@ -16,12 +16,14 @@ class TransporteCalidadMedicion(models.Model):
         ('mapa', 'Consulta del mapa'),
         ('consulta_viajes', 'Consulta de recorridos'),
         ('exactitud_sync', 'Exactitud Traccar ↔ Odoo'),
+        ('completitud_sync', 'Completitud Traccar → Odoo'),
         ('prueba_rendimiento', 'Prueba de rendimiento'),
     ], required=True, index=True)
     duracion_ms = fields.Integer(string='Duración (ms)', group_operator='avg')
     registros = fields.Integer(string='Registros procesados')
     valor = fields.Float(string='Resultado', digits=(10, 2), group_operator='avg',
-                         help='Para exactitud: % de posiciones idénticas en Traccar y Odoo.')
+                         help='Exactitud: % de posiciones idénticas en Traccar y Odoo. '
+                              'Completitud: % de posiciones de Traccar presentes en Odoo.')
     ok = fields.Boolean(string='Correcta', default=True)
     detalle = fields.Text()
 

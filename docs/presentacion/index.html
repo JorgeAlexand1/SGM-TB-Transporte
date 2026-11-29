@@ -151,7 +151,7 @@
       <table>
         <tr><td>Posiciones reales en Odoo</td><td>497</td></tr>
         <tr><td>Exactitud (150 posiciones)</td><td class="ok">100 %</td></tr>
-        <tr><td>Completitud Traccar → Odoo</td><td class="ko">14–100 % (D-11)</td></tr>
+        <tr><td>Completitud Traccar → Odoo</td><td><span class="ko">36,7 %</span> → <span class="ok">100 %</span> (D-11)</td></tr>
       </table>
     </div>
   </div>
@@ -282,7 +282,7 @@
     <div class="tarjeta">
       <h3>Hallazgo con datos reales · CP-36</h3>
       <p style="font-size:16px">Traccar guardó 859 posiciones que el teléfono envió atrasadas (buffer sin conexión) y Odoo nunca las importó: la sincronización pide por hora GPS desde la última posición.</p>
-      <p style="font-size:16px;margin-top:8px"><b class="ko">D-11 abierto</b> · completitud 14 % y 38,6 % en 2 de 3 dispositivos. Ni la integridad ni la exactitud lo detectaban.</p>
+      <p style="font-size:16px;margin-top:8px"><b>D-11 corregido</b>: conciliación horaria por ids definitivos. En una copia de la BD, completitud <b class="ko">36,7 %</b> → <b class="ok">100 %</b> (1 356/1 356), 0 duplicados, KPI sin cambios.</p>
     </div>
   </div>
   <div class="pie"><span>bash scripts/ejecutar_pruebas.sh sgmtb_cierre · 28/11/2026 · BD desechable</span><span>10</span></div>
@@ -384,6 +384,7 @@
     <tr><td>PDCA 4 · simplificación</td><td>Campos del formulario de bus · datos para bus + recorrido</td><td>61 · 12</td><td class="ok">15 · 5</td></tr>
     <tr><td>PDCA 4 · simplificación</td><td>Formularios · cambios de pestaña · obligatorios del recorrido</td><td>3 · 3 · 5</td><td class="ok">2 · 0 · 4</td></tr>
     <tr><td>Caso A · Traccar Client</td><td>Intervalo con el teléfono quieto</td><td>282 s</td><td class="ok">32 s</td></tr>
+    <tr><td>PDCA 5 · D-11 conciliación</td><td>Completitud Traccar → Odoo (copia de la BD)</td><td>36,7 %</td><td class="ok">100 %</td></tr>
     <tr><td>Caso B · conectividad</td><td>Cortes por suspensión del servidor</td><td>3 en un día</td><td>pendiente de verificar</td></tr>
   </table>
   <p style="margin-top:12px;font-size:15px">Regresión de la simplificación: los 12 indicadores de los recorridos simulados son idénticos antes y después.</p>
@@ -398,7 +399,7 @@
     <div class="tarjeta">
       <h3>Limitaciones actuales</h3>
       <ul class="lista">
-        <li><b>D-11</b>: posiciones atrasadas no llegan a Odoo (plan: reenvío al webhook + conciliación)</li>
+        <li><b>D-11</b> corregido y probado en una copia; falta aplicarlo a la base de trabajo</li>
         <li>Faltan recorridos reales completos evaluados por GPS; los 10 documentados son simulados</li>
         <li>Rutas DEMO sin distancia estimada: métrica 6 sin valor en simulados</li>
         <li>Servidor en un portátil + Quick Tunnel: URL cambia al suspenderse</li>
@@ -412,7 +413,7 @@
         <li>Dominio propio y túnel con nombre (URL estable)</li>
         <li>HTTPS y control de acceso para usuarios externos de Odoo, con sus usuarios y sesiones actuales</li>
         <li>Protección de las ubicaciones de los vehículos</li>
-        <li>Mayor resiliencia ante cortes de conectividad</li>
+        <li>Alerta de túnel caído; reenvío inmediato de Traccar (sin usar su id provisional)</li>
       </ul>
     </div>
   </div>

@@ -31,6 +31,8 @@
               action="action_medicion" sequence="30"/>
     <menuitem id="menu_calidad_verificar" name="Verificar exactitud Traccar" parent="menu_calidad_root"
               action="action_verificar_exactitud" sequence="35"/>
+    <menuitem id="menu_calidad_completitud" name="Medir completitud Traccar" parent="menu_calidad_root"
+              action="action_medir_completitud" sequence="36"/>
     <menuitem id="menu_calidad_simulacion" name="Generar recorridos simulados" parent="menu_calidad_root"
               action="action_simulacion" sequence="40"/>
 

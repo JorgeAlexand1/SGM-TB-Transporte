@@ -16,6 +16,9 @@
                                    decoration-muted="estado_senal == 'sin_datos'"/>
                             <button name="action_sincronizar_traccar" type="object" string="Sincronizar ahora"
                                     class="btn-primary" attrs="{'invisible': [('traccar_device_id', '=', 0)]}"/>
+                            <button name="action_conciliar_traccar" type="object" string="Recuperar posiciones atrasadas"
+                                    class="btn-secondary" groups="transporte_core.group_transporte_manager"
+                                    attrs="{'invisible': [('traccar_device_id', '=', 0)]}"/>
                         </group>
                         <group string="Última posición">
                             <field name="ultima_posicion_fecha"/>
@@ -63,6 +66,10 @@
                            decoration-muted="estado_senal == 'sin_datos'"/>
                     <button name="action_sincronizar_traccar" type="object" string="Sincronizar ahora"
                             class="btn-secondary" icon="fa-refresh" colspan="2"
+                            attrs="{'invisible': ['|', ('id', '=', False), ('traccar_device_id', '=', 0)]}"/>
+                    <button name="action_conciliar_traccar" type="object" string="Recuperar posiciones atrasadas"
+                            class="btn-link" icon="fa-history" colspan="2"
+                            groups="transporte_core.group_transporte_manager"
                             attrs="{'invisible': ['|', ('id', '=', False), ('traccar_device_id', '=', 0)]}"/>
                 </group>
                 <group string="Última ubicación conocida" name="ultima_ubicacion">

@@ -64,7 +64,11 @@ se ejecutaron el 28/11/2026 en la BD desechable `sgmtb_cierre` (§3). *Evidencia
 | CP-33 | Adecuación funcional – monitoreo | RF-08, RF-18 | Bus con GPS y capacidad 0 | Aparece en el monitoreo (antes desaparecía, causa C3) | Igual | `test_bus_sin_capacidad_aparece_en_monitoreo` | ✅ |
 | CP-34 | Seguridad – RPC | RNF-01 | Usuario de consulta llama por RPC al registro de posiciones GPS y de mediciones | AccessError | Igual | `test_rpc_registro_gps_y_mediciones_restringido` | ✅ |
 | CP-35 | Usabilidad – medición de formularios | RNF-13 | Código `37fa458` vs actual con `scripts/medir_formularios.py` | Bus 61 → 15 campos visibles; recorrido 5 → 4 obligatorios; parada 4 → 3 | Igual (28/11, `docs/evidencias/medicion_formularios_20261128.txt`) | Script de medición (reproducible) | ✅ |
-| CP-36 | Integración – completitud con datos reales | RF-07, RNF-14 | Comparar `GET /api/positions` de Traccar (01–30/11) con las posiciones no simuladas de Odoo, por id | 100 % de las posiciones de Traccar presentes en Odoo | **Dispositivo 2: 100 %; 1: 14,0 %; 3: 38,6 %** (faltan 859 posiciones que llegaron atrasadas) | `docs/evidencias/d11_completitud_sync_20261128.csv` | ❌ **D-11** |
+| CP-36 | Integración – completitud con datos reales | RF-07, RNF-14 | Comparar `GET /api/positions` de Traccar (01–30/11) con las posiciones no simuladas de Odoo, por id | 100 % de las posiciones de Traccar presentes en Odoo | **Dispositivo 2: 100 %; 1: 14,0 %; 3: 38,6 %** (faltan 859 posiciones que llegaron atrasadas) | `docs/evidencias/d11_completitud_sync_20261128.csv` | ❌ **D-11** (línea base). Tras la corrección: **100 %** en la copia `sgmtb_recuperacion` (CP-37) |
+| CP-37 | Integración – recuperación D-11 | RF-07, RNF-14 | Copia de `transporte_dev`; `recuperar_historial_traccar('2026-11-01')` contra el Traccar real (lectura) | Completitud ≥ 99 %, 0 duplicados, hora GPS original, sin asociar a recorridos, última ubicación sin cambio, 12 KPI sin cambio | 100 % (1 356/1 356), 0 duplicados, 859/859 idénticas, 0 asociadas, KPI iguales; 2.ª pasada 0 nuevas | `docs/evidencias/d11_recuperacion_sgmtb_recuperacion_20261128.txt` | ✅ |
+| CP-38 | Integración – PB-03 automatizada | RNF-14 | Posición atrasada (hora GPS de hace 2 días) enviada por OsmAnd a un **Traccar real** después de sincronizar | La sincronización normal no la ve; la conciliación la importa una vez, con su hora GPS, sin asociarla al recorrido | Igual | `test_traccar_vivo.test_03_pb03_…`; `test_conciliacion.test_pb03_…` | ✅ |
+| CP-39 | Seguridad de datos – reenvío con id 0 | RF-07, RNF-04 | Webhook con `position.id = 0` (Traccar reenvía antes de guardar), repetido 3 veces | Nunca se guarda un id ≤ 0; se consulta la API; 1 solo registro con el id definitivo | Igual | `TestWebhookIdProvisional` (4) | ✅ |
+| CP-40 | Caja blanca – posiciones fuera de orden | RF-10 | Posición sobre P1 que llega después de otra sobre P2 en el recorrido en curso | P1 se marca con la hora GPS de la posición atrasada; P2 no cambia | Igual | `test_fuera_de_orden_dentro_del_viaje_…` | ✅ |
 
 ## 3. Resultados de ejecución
 
@@ -76,6 +80,7 @@ no se usó para probar). Salida en `backups/pruebas_2026-11-28.log` (no versiona
 | pytest `transporte_gps_traccar` | 54 | 54 aprobadas · cobertura de `lib/` **99 %** (ramas) | 54 |
 | pytest `transporte_calidad` | 74 | 74 aprobadas · cobertura de `lib/` **97 %** (ramas) | 74 |
 | Odoo `core` + `gps_traccar` + `calidad` + `ui` | 119 | **0 fallos, 0 errores** | 102 |
+| **Tras la corrección de D-11 (28/11, BD `sgmtb_d11`)** | pytest 153 (79 + 74) · Odoo **135** · rendimiento 1 (máx. 243 ms) · interfaz 7 · en vivo **3** | **0 fallos** (1.ª ejecución: 1 fallo de la propia prueba en el borde de la ventana, corregido en la prueba) | — |
 | Odoo rendimiento (`rendimiento`) | 1 (12 mediciones) | 0 fallos; máximo 270 ms | 0 fallos |
 | Odoo interfaz (`ui`, Chromium headless) | 7 | 0 fallos, **0 saltadas** | 7 |
 | Integración en vivo (`traccar_vivo`, Traccar 6.17.0 efímero) | 2 | 0 fallos, 0 saltadas | 2 |
@@ -118,7 +123,8 @@ del dashboard trabajan sobre campos almacenados y escalan con el número de viaj
 | D-08 | Los 3 mapas dependían del CDN jsDelivr: sin Internet (o en pruebas) quedaban en blanco | Capturas de pantalla automatizadas | Leaflet 1.9.4 incluido en `transporte_gps_traccar/static/lib/leaflet` (checksum npm verificado) |
 | D-09 | Mapa de rutas: panel lateral de 380 px de alto y mapa invisible (`.o_action` de Odoo es columna flex) | Capturas + medición de cajas en el navegador | Contenedor propio `.o_cmr_cuerpo` en fila; prueba `test_mapa_rutas_renderiza…` |
 | D-10 | `_compute_trazado_puntos` perdió `@api.depends` (edición interrumpida): el nº de puntos no se recalculaba | Revisión del `git diff` al retomar | Decorador restaurado; `test_trazado_referencia` |
-| D-11 | La sincronización pide a Traccar por **hora GPS** desde la última posición guardada: las posiciones que el teléfono envía tarde (*offline buffering*) con hora antigua no se importan nunca. Faltan 859 posiciones reales en `transporte_dev` | CP-36 (comparación Traccar ↔ Odoo del 28/11) | **Abierto.** Plan en `MEJORA_CONTINUA.md` §9.4 |
+| D-11 | La sincronización pide a Traccar por **hora GPS** desde la última posición guardada: las posiciones que el teléfono envía tarde (*offline buffering*) con hora antigua no se importan nunca. Faltan 859 posiciones reales en `transporte_dev` | CP-36 (comparación Traccar ↔ Odoo del 28/11) | **Corregido** (conciliación horaria por ids definitivos, `MEJORA_CONTINUA.md` §13); verificado en copia (CP-37). `transporte_dev` pendiente de aprobación |
+| D-15 | Latente: `parse_posicion` aceptaba `id = 0`. Traccar reenvía (forward) antes de guardar, con id 0: el primer reenvío se habría guardado con id 0 y todos los siguientes se habrían descartado como duplicados | Revisión previa a la corrección de D-11 (foro oficial de Traccar) | La API exige id > 0; el webhook no registra ids provisionales y consulta la API (CP-39) |
 | D-12 | En Windows, `ejecutar_pruebas.sh` escribía los XML de cobertura y JUnit en `C:\c\Users\…` (Python de Windows no entiende la ruta `/c/…` de Git Bash): SonarQube no habría encontrado la cobertura | Preparación del análisis SonarQube del 28/11 | Ruta convertida con `cygpath -m` |
 | D-13 | `scripts/medir_formularios.py` usaba un archivo fijo `/tmp/vacio.conf` (SonarQube S5443, *security hotspot*) | SonarQube 28/11 | `tempfile.mkstemp`; mediciones idénticas |
 | D-14 | La matriz y `REQUISITOS.md` conservaban criterios previos a la simplificación (capacidad > 0, solo buses «Disponibles», conductor obligatorio) y citaban 2 pruebas que ya no existían | Auditoría de trazabilidad del 28/11 | Matriz y requisitos actualizados (`TRAZABILIDAD.md`) |
@@ -127,7 +133,8 @@ del dashboard trabajan sobre campos almacenados y escalan con el número de viaj
 - **Recorridos reales completos** con Traccar Client (≥ 1 que cumpla y ≥ 1 que incumpla), programados e iniciados en Odoo
   *antes* de salir. Al 28/11 hay 497 posiciones reales en Odoo pero solo 8 asociadas a un recorrido, y los dos recorridos
   «reales» son pruebas funcionales (`METRICAS.md` §5.1).
-- Pruebas controladas de conectividad PB-01 a PB-06 (`MEJORA_CONTINUA.md` §9.5), en una ventana de prueba acordada.
+- Pruebas controladas de conectividad PB-01, PB-02, PB-04–PB-06 con teléfono (`MEJORA_CONTINUA.md` §9.5). PB-03 ya está
+  automatizada (CP-38); falta repetirla con un teléfono.
 - Evaluación de usabilidad con usuarios reales (no ejecutada; `MEJORA_CONTINUA.md` §10).
 - Exactitud contra Traccar: **ya medida** con posiciones reales el 27/11 (100 %, 150 posiciones). Falta medir la
   completitud (CP-36) después de corregir D-11.
@@ -143,4 +150,4 @@ del dashboard trabajan sobre campos almacenados y escalan con el número de viaj
 | Automatización | `scripts/ejecutar_pruebas.sh` (5 pasos; falla si una prueba de interfaz se salta) | Sí |
 | Seguridad y control de acceso | CP-18, 21, 23, 26, 34; webhook sin token → 401 (CP-14) | Sí |
 | Usabilidad | CP-17, 25–27, 33; medición CP-35; evaluación con usuarios pendiente | Parcial |
-| Fiabilidad / conectividad | PB-01–06 diseñadas, no ejecutadas | No |
+| Fiabilidad / conectividad | CP-37–39 (recuperación, PB-03 con Traccar real, reenvío con id 0); PB-01, 02, 04–06 con teléfono pendientes | Parcial |

@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
-from odoo.addons.transporte_gps_traccar.lib import traccar_parser
+from odoo.addons.transporte_gps_traccar.lib import conciliacion, traccar_parser
 from odoo.addons.transporte_gps_traccar.lib.traccar_client import TraccarError
 
 from ..lib import reglas
@@ -123,11 +123,14 @@ class TransporteCalidadDashboard(models.AbstractModel):
         Log = self.env['transporte.gps.sync.log'].sudo()
         dom_log = [('fecha', '>=', ini), ('fecha', '<=', fin)]
         logs = Log.search(dom_log)
-        traidas = sum(logs.mapped('posiciones_traidas'))
-        duplicados = sum(logs.mapped('duplicados_descartados'))
+        # La conciliación vuelve a leer ventanas completas: sus «ya presentes» no son duplicados recibidos.
+        logs_envio = logs.filtered(lambda l: l.origen != 'conciliacion')
+        traidas = sum(logs_envio.mapped('posiciones_traidas'))
+        duplicados = sum(logs_envio.mapped('duplicados_descartados'))
 
         Med = self.env['transporte.calidad.medicion'].sudo()
         exactitud = Med.search([('tipo', '=', 'exactitud_sync')], limit=1)
+        completitud = Med.search([('tipo', '=', 'completitud_sync')], limit=1)
         tiempos = Med.search([('tipo', 'in', ('dashboard', 'mapa', 'consulta_viajes', 'prueba_rendimiento')),
                               ('fecha', '>=', fields.Datetime.now() - timedelta(days=30))])
         ms = tiempos.mapped('duracion_ms')
@@ -145,6 +148,11 @@ class TransporteCalidadDashboard(models.AbstractModel):
             'tiempo_respuesta': {'valor': reglas.promedio(ms), 'p95': reglas.percentil(ms, 95),
                                  'mediciones': len(ms),
                                  'sync_ms': reglas.promedio(logs.mapped('duracion_ms'))},
+            # Medición complementaria (D-11): no forma parte de los 12 indicadores obligatorios.
+            'completitud_sync': {'valor': completitud.valor if completitud else None,
+                                 'posiciones': completitud.registros if completitud else 0,
+                                 'fecha': fields.Datetime.to_string(completitud.fecha) if completitud else False,
+                                 'detalle': completitud.detalle or '' if completitud else ''},
             'deteccion_correcta': {'valor': reglas.porcentaje(len(correctas), len(con_esperado)),
                                    'num': len(correctas), 'den': len(con_esperado),
                                    'fallos': [{'id': v.id, 'name': v.name, 'detalle': v.deteccion_detalle or ''}
@@ -309,6 +317,57 @@ class TransporteCalidadDashboard(models.AbstractModel):
             ok=iguales == verificadas, detalle=detalle)
         return {'valor': valor, 'verificadas': verificadas, 'iguales': iguales, 'faltantes': faltantes,
                 'distintas': len(distintas)}
+
+    @api.model
+    def medir_completitud_sync(self, dias=30, client=None):
+        """Completitud (%) = posiciones de Traccar presentes en Odoo / posiciones en Traccar × 100 (D-11).
+
+        Compara por id definitivo de Traccar, por dispositivo, en los últimos `dias` (tramos de 24 h). Complementa a
+        la exactitud, que compara en sentido Odoo → Traccar y no ve las posiciones que nunca llegaron a Odoo.
+        """
+        inicio = time.perf_counter()
+        Pos = self.env['transporte.gps.posicion'].sudo()
+        Bus = self.env['fleet.vehicle'].sudo()
+        client = client or Bus._traccar_client()
+        hasta = fields.Datetime.now() + timedelta(minutes=1)
+        desde = hasta - timedelta(days=dias)
+        todas_remotas, todas_locales, filas = set(), set(), []
+        for bus in Bus.search([('traccar_device_id', '>', 0)]):
+            remotas = set()
+            for a, b in conciliacion.ventanas(desde, hasta, 24):
+                for raw in client.get_positions(bus.traccar_device_id, traccar_parser.formato_fecha_api(a),
+                                                traccar_parser.formato_fecha_api(b)):
+                    if isinstance(raw, dict) and conciliacion.id_definitivo(raw.get('id')):
+                        remotas.add(int(raw['id']))
+            locales = set(Pos.search([('traccar_position_id', 'in', list(remotas))]).mapped('traccar_position_id'))
+            c = conciliacion.completitud(remotas, locales)
+            filas.append('%s (disp. %s): %s/%s = %s %%' % (bus.license_plate or bus.name, bus.traccar_device_id,
+                                                          c['presentes'], c['total'], c['valor']))
+            todas_remotas |= remotas
+            todas_locales |= locales
+        total = conciliacion.completitud(todas_remotas, todas_locales)
+        if not total['total']:
+            raise UserError(_('Traccar no tiene posiciones de los buses asociados en los últimos %s días.') % dias)
+        detalle = _('Últimos %s días. %s') % (dias, ' · '.join(filas))
+        self.env['transporte.calidad.medicion'].sudo().registrar(
+            'completitud_sync', (time.perf_counter() - inicio) * 1000, registros=total['total'],
+            valor=total['valor'], ok=not total['faltantes'], detalle=detalle)
+        return {'valor': total['valor'], 'total': total['total'], 'presentes': total['presentes'],
+                'faltantes': len(total['faltantes']), 'detalle': detalle}
+
+    @api.model
+    def action_medir_completitud(self):
+        try:
+            res = self.medir_completitud_sync()
+        except TraccarError as exc:
+            raise UserError(_('No se pudo consultar Traccar: %s') % exc)
+        return {
+            'type': 'ir.actions.client', 'tag': 'display_notification',
+            'params': {'title': _('Completitud Traccar → Odoo'),
+                       'type': 'success' if not res['faltantes'] else 'warning', 'sticky': True,
+                       'message': _('%(valor)s %% (%(presentes)s de %(total)s posiciones de Traccar están en Odoo; '
+                                    'faltan %(faltantes)s).') % res},
+        }
 
     @api.model
     def action_verificar_exactitud(self):
