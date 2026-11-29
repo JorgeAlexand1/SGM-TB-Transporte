@@ -447,6 +447,8 @@ Traccar, no al revés. **Estado: corregido el 28/11 con la opción b) como vía 
 Criterio de aceptación propuesto: en la prueba PB-03 (§9.5), completitud ≥ 99 % y 0 duplicados. Recuperar las 859
 posiciones en `transporte_dev` (sincronización con una ventana amplia) **agrega** registros que existen en Traccar sin
 modificar los existentes, pero cambia los conteos de los indicadores: queda para decisión del equipo.
+**Actualización 29/11:** el equipo aprobó la recuperación y se aplicó en `transporte_dev`: completitud 36,65 % →
+100 %, 0 duplicados y los 12 indicadores sin cambios (§13.5.1).
 
 ### 9.5 Pruebas controladas diseñadas (no ejecutadas)
 Se ejecutan en una **ventana de prueba acordada**, con un dispositivo de prueba y sin sesiones de seguimiento reales
@@ -654,6 +656,49 @@ posición exactamente en el borde de la ventana de 2 días del cron); se movió 
 Los 12 indicadores no cambian porque ninguna posición recuperada pertenece a un recorrido. La integridad sigue en
 100 %, ahora sobre 2 800 posiciones.
 
+#### 13.5.1 Aplicación en la base principal `transporte_dev` (29/11/2026)
+
+Autorizada por el equipo el 29/11. Evidencia: `docs/evidencias/d11_aplicacion_transporte_dev_20261129.txt`. Estos
+resultados son de la **base principal**; los de la tabla anterior son de la copia `sgmtb_recuperacion` (28/11).
+
+**Procedimiento.**
+1. Línea base por id definitivo **antes** de tocar la base (Traccar no había recibido posiciones nuevas desde el 27/11:
+   la línea base coincidió con la del 28/11). Los KPI previos se calcularon con el código anterior (`7faaf30`), porque
+   el servidor ya montaba `ef3ee44` y sin `-u` faltaba una columna.
+2. Respaldo nuevo `backups/pre_aplicacion_d11_2026-11-29.dump` (catálogo legible, base `transporte_dev`, 1 941
+   posiciones, 14 recorridos y 38 incidencias dentro del respaldo); se conserva también `pre_d11_2026-11-28.dump`.
+3. `-u transporte_gps_traccar,transporte_calidad --stop-after-init` sin errores ni advertencias (Odoo recargó
+   también `transporte_ui`, que depende de ambos y no tiene cambios) y `docker restart odoo16_web` (sin recrearlo).
+4. **Primera pasada — automática.** El cron horario nuevo se crea con la próxima ejecución en la hora del `-u`, así
+   que corrió al reiniciar el servidor (12:27 UTC), antes de la recuperación manual. Con su ventana de 7 días
+   importó las 859 posiciones (435 + 0 + 424), sin errores, duplicados ni rechazos, en 0,3–0,8 s por bus.
+5. **Segunda pasada — manual** `recuperar_historial_traccar('2026-11-01')`, con los crons de sincronización
+   bloqueados para no ejecutarse a la vez: 1 356 consultadas, 1 356 ya presentes, **0 importadas** (1,4 s por bus).
+
+| Verificación | Antes (línea base 29/11) | Después |
+| :-- | :-: | :-: |
+| V1 · Completitud disp. 1 / 2 / 3 | 14,03 % / 100 % / 38,64 % | **100 % / 100 % / 100 %** |
+| V1 · Completitud total (por id definitivo) | 36,65 % (497/1 356) | **100 % (1 356/1 356)**; conjunto importado = los 859 ids faltantes |
+| Posiciones en Odoo (reales / simuladas) | 1 941 (497 / 1 444) | 2 800 (1 356 / 1 444) |
+| V2 · Exactitud de las recuperadas (dispositivo, hora GPS, coordenadas, velocidad) | — | **859/859**; hora GPS original 24/11 17:18 – 26/11 21:32 UTC |
+| V2 · Exactitud de todas las reales (medición oficial) | 100 % (muestra 150) | **100 % (1 356/1 356)** |
+| V3 · Duplicados por `traccar_position_id` | 0 | **0** |
+| V4 · Segunda conciliación | — | **0 nuevas** |
+| V5 · Recorridos (estados, paradas, asociaciones previas) | 14; huellas registradas | Huellas **idénticas**; 0 recuperadas asociadas a un recorrido |
+| V6 · Última ubicación de cada bus | Traccar 1113 / 1356 / 1344 | **Sin cambio** |
+| V7 · 12 indicadores (todos / reales / simulados, 01–30/11; 12 / 2 / 10 evaluados) | ver §5.3 de METRICAS | **Sin cambios** (también el tiempo de respuesta) |
+| V8 · Crons 1 min, conciliación 1 h, webhook con id 0 | — | Activos sin errores; webhook con id 0 no registra nada y consulta la API |
+| V9 · Inicio, Buses en vivo, Rutas, Recorridos, Historial GPS, Dashboard (gestor) | — | OK, sin errores |
+
+**V10 · Pruebas automatizadas tras la aplicación** (BD desechable `sgmtb_d11_aplicacion`, mismo código):
+pytest 153/153, Odoo 135/135, rendimiento 1/1 (máx. 286 ms), interfaz 7/7 sin saltadas y en vivo 3/3 contra Traccar
+6.17.0 real. La prueba **PB-03** automatizada (Traccar simulado y Traccar real) pasa: la sincronización de cada minuto
+no ve la posición atrasada y la conciliación la recupera con su hora GPS original. La **PB-03 física con el teléfono
+sigue sin ejecutarse** (§9.5).
+
+**Resultado del CHECK en la base principal:** meta cumplida (completitud ≥ 99 % por dispositivo → 100 %, 0
+duplicados, sin alterar registros previos ni recorridos cerrados, 12 indicadores sin cambios).
+
 ### 13.6 ACT
 - Cron horario de conciliación (7 días) como estándar; la sincronización de cada minuto sigue siendo la vía rápida.
 - **No configurar el reenvío de Traccar como fuente de identidad**: si se activa `forward.type=json`, el webhook ya
@@ -661,8 +706,12 @@ Los 12 indicadores no cambian porque ninguna posición recuperada pertenece a un
 - La medición «Completitud Traccar → Odoo» se ejecuta después de cada día de campo, junto con la exactitud.
 - Los clientes simulados de las pruebas deben **filtrar como la API real** (`TraccarFalso`): así este defecto se
   habría detectado antes.
-- `transporte_dev`: aplicar `-u transporte_gps_traccar,transporte_calidad` y la recuperación **solo tras la
-  aprobación del equipo** (respaldo ya tomado: `backups/pre_d11_2026-11-28.dump`).
+- `transporte_dev`: **aplicado el 29/11/2026** tras la aprobación del equipo y un respaldo nuevo (§13.5.1). Queda como
+  estándar operativo la conciliación horaria; la recuperación manual (*Recuperar posiciones atrasadas*) solo para
+  ventanas mayores a 7 días.
+- Lección de la aplicación: un cron nuevo creado por `-u` queda con la próxima ejecución en la hora de la actualización
+  y corre en cuanto se reinicia el servidor. En futuras actualizaciones con crons de datos, tomar la línea base **antes**
+  del `-u` (como se hizo) y contar con que el cron actuará primero.
 
 ### 13.7 Relación con ISO/IEC 25010
 | Subcaracterística | Antes → después |

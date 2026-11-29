@@ -282,7 +282,7 @@
     <div class="tarjeta">
       <h3>Hallazgo con datos reales · CP-36</h3>
       <p style="font-size:16px">Traccar guardó 859 posiciones que el teléfono envió atrasadas (buffer sin conexión) y Odoo nunca las importó: la sincronización pide por hora GPS desde la última posición.</p>
-      <p style="font-size:16px;margin-top:8px"><b>D-11 corregido</b>: conciliación horaria por ids definitivos. En una copia de la BD, completitud <b class="ko">36,7 %</b> → <b class="ok">100 %</b> (1 356/1 356), 0 duplicados, KPI sin cambios.</p>
+      <p style="font-size:16px;margin-top:8px"><b>D-11 corregido</b>: conciliación horaria por ids definitivos. Aplicado en la base de trabajo (29/11): completitud <b class="ko">36,7 %</b> → <b class="ok">100 %</b> (1 356/1 356), 0 duplicados, KPI sin cambios.</p>
     </div>
   </div>
   <div class="pie"><span>bash scripts/ejecutar_pruebas.sh sgmtb_cierre · 28/11/2026 · BD desechable</span><span>10</span></div>
@@ -384,7 +384,7 @@
     <tr><td>PDCA 4 · simplificación</td><td>Campos del formulario de bus · datos para bus + recorrido</td><td>61 · 12</td><td class="ok">15 · 5</td></tr>
     <tr><td>PDCA 4 · simplificación</td><td>Formularios · cambios de pestaña · obligatorios del recorrido</td><td>3 · 3 · 5</td><td class="ok">2 · 0 · 4</td></tr>
     <tr><td>Caso A · Traccar Client</td><td>Intervalo con el teléfono quieto</td><td>282 s</td><td class="ok">32 s</td></tr>
-    <tr><td>PDCA 5 · D-11 conciliación</td><td>Completitud Traccar → Odoo (copia de la BD)</td><td>36,7 %</td><td class="ok">100 %</td></tr>
+    <tr><td>PDCA 5 · D-11 conciliación</td><td>Completitud Traccar → Odoo (base de trabajo, 29/11)</td><td>36,7 %</td><td class="ok">100 %</td></tr>
     <tr><td>Caso B · conectividad</td><td>Cortes por suspensión del servidor</td><td>3 en un día</td><td>pendiente de verificar</td></tr>
   </table>
   <p style="margin-top:12px;font-size:15px">Regresión de la simplificación: los 12 indicadores de los recorridos simulados son idénticos antes y después.</p>
@@ -399,7 +399,7 @@
     <div class="tarjeta">
       <h3>Limitaciones actuales</h3>
       <ul class="lista">
-        <li><b>D-11</b> corregido y probado en una copia; falta aplicarlo a la base de trabajo</li>
+        <li><b>D-11</b> corregido y aplicado (completitud 100 %); falta repetir PB-03 con el teléfono</li>
         <li>Faltan recorridos reales completos evaluados por GPS; los 10 documentados son simulados</li>
         <li>Rutas DEMO sin distancia estimada: métrica 6 sin valor en simulados</li>
         <li>Servidor en un portátil + Quick Tunnel: URL cambia al suspenderse</li>
@@ -445,7 +445,7 @@
     <li style="font-size:21px">Los 12 indicadores salen de la BD y se verifican contra los registros</li>
     <li style="font-size:21px">La calidad se midió y se mejoró: 0 bugs, 128 + 119 pruebas, 4 ciclos PDCA y 2 incidentes de campo analizados</li>
     <li style="font-size:21px">El trabajo de campo reveló un defecto real (D-11) que las métricas no mostraban: se documentó, no se ocultó</li>
-    <li style="font-size:21px">Pendiente: corregir D-11 y registrar recorridos reales completos con Traccar Client</li>
+    <li style="font-size:21px">D-11 corregido y aplicado; pendiente: recorridos reales completos con Traccar Client</li>
   </ul>
   <p style="margin-top:46px;font-size:24px;font-weight:700;color:var(--ambar)">¿Preguntas?</p>
   <div class="pie"><span>SGM-TB · Gestión de Calidad del Software</span><span>19</span></div>

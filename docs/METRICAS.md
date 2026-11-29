@@ -71,8 +71,8 @@ Todas se modifican en **Calidad ▸ Herramientas técnicas ▸ Ajustes de calida
 
 | # | Indicador | Fórmula | Fuente | Unidad | Resultado | Interpretación |
 | :-: | :--- | :--- | :--- | :---: | :---: | :--- |
-| 1 | Integridad de los registros GPS | posiciones válidas / posiciones almacenadas × 100 (+ duplicados descartados en logs) | `transporte.gps.posicion.valida`, `transporte.gps.sync.log` | % | **100** (1 941/1 941: 1 444 simuladas + 497 reales) | Mide la **validez** de lo almacenado, no la **completitud** respecto de Traccar. El 28/11 se detectó que faltan 859 posiciones reales que Traccar sí guardó (defecto D-11, §5.4): este indicador no lo refleja. |
-| 2 | Exactitud Traccar ↔ Odoo | posiciones idénticas (lat/lon a 1e-6, fecha, velocidad) / verificadas × 100 | `verificar_exactitud_sync()` → `transporte.calidad.medicion` (tipo exactitud) | % | **100** (muestra de 150 posiciones reales, 27/11/2026 22:51 UTC) | Toda posición que Odoo guardó coincide con Traccar. Compara en sentido Odoo → Traccar: no detecta posiciones que existen en Traccar y nunca llegaron a Odoo (D-11). Prueba con Traccar simulado: 2 de 4 idénticas → 50 % (CP-19). |
+| 1 | Integridad de los registros GPS | posiciones válidas / posiciones almacenadas × 100 (+ duplicados descartados en logs) | `transporte.gps.posicion.valida`, `transporte.gps.sync.log` | % | **100** (1 941/1 941: 1 444 simuladas + 497 reales). Tras recuperar D-11 (29/11): **100** (2 800/2 800: 1 444 + 1 356) | Mide la **validez** de lo almacenado, no la **completitud** respecto de Traccar. El 28/11 se detectó que faltaban 859 posiciones reales que Traccar sí guardó (defecto D-11, §5.4): este indicador no lo reflejaba; la completitud se mide aparte (§5.4). |
+| 2 | Exactitud Traccar ↔ Odoo | posiciones idénticas (lat/lon a 1e-6, fecha, velocidad) / verificadas × 100 | `verificar_exactitud_sync()` → `transporte.calidad.medicion` (tipo exactitud) | % | **100** (muestra de 150 posiciones reales, 27/11/2026 22:51 UTC). 29/11 tras D-11: **100** (1 356/1 356 reales) | Toda posición que Odoo guardó coincide con Traccar. Compara en sentido Odoo → Traccar: no detecta posiciones que existen en Traccar y nunca llegaron a Odoo (D-11). Prueba con Traccar simulado: 2 de 4 idénticas → 50 % (CP-19). |
 | 3 | Tiempo de respuesta | promedio y p95 de las mediciones de dashboard, consultas, mapa y rendimiento (30 días); duración media de sincronización | `transporte.calidad.medicion.duracion_ms`, `transporte.gps.sync.log.duracion_ms` | ms | **18,5 ms** promedio, p95 29 ms (13 mediciones); sincronización 69 ms | Muy por debajo del umbral de 3 s (RNF-03). Ver `docs/PLAN_PRUEBAS.md §4`. |
 | 4 | Detección correcta de incidencias | recorridos cuyo conjunto de incidencias detectadas = esperado / recorridos con escenario × 100 | `transporte.viaje.deteccion_correcta` (`incidencias_esperadas`) | % | **100** (10/10; 60/60 en 6 días con semillas distintas) | Antes de la mejora PDCA el escenario de muestreo disperso fallaba (falsa parada omitida). |
 
@@ -158,6 +158,11 @@ No se modificaron ni reclasificaron estos registros. Para la defensa se deben pr
 | 3 | Tiempo de respuesta | 18,5 ms (p95 29 ms) | 13 mediciones de los últimos 30 días |
 | 4 | Detección correcta de incidencias | 100 % (10/10) | Recorridos con escenario esperado (solo simulados) |
 
+**Tras aplicar D-11 en `transporte_dev` (29/11/2026).** Los 12 valores de §5.1 y §5.2, con el mismo periodo (01–30/11)
+y las mismas poblaciones (todos 12, reales 2, simulados 10 recorridos evaluados), son **idénticos** antes y después de
+recuperar las 859 posiciones (§5.4). Solo cambian bases de cálculo: la integridad se mide ahora sobre 2 800 posiciones
+y la última exactitud registrada verificó las 1 356 posiciones reales (ambas siguen en 100 %).
+
 Los 12 valores con «Solo simulados» son **idénticos** a la línea base tomada antes de desmarcar los 5 autos de Flota
 como buses (27/11, `backups/kpis_antes.txt`): la simplificación no alteró ningún cálculo. Las diferencias en «Todos» y
 «Reales» se deben a VJ/2026/00080, evaluado después de esa línea base.
@@ -202,4 +207,23 @@ no está implementado en el dashboard).
 medición complementaria **Completitud Traccar → Odoo** (menú *Calidad ▸ Medir completitud Traccar* y panel aparte en
 la pestaña Software del dashboard; no sustituye a los 12 indicadores). En la copia independiente `sgmtb_recuperacion`
 la recuperación histórica llevó la completitud de 36,65 % a **100 %** (1 356/1 356), con 0 duplicados, exactitud 100 %
-sobre las 1 356 posiciones y los 12 indicadores sin cambios. En `transporte_dev` se aplicará tras la aprobación del equipo.
+sobre las 1 356 posiciones y los 12 indicadores sin cambios.
+
+**Aplicación en la base principal `transporte_dev` (29/11/2026).** Medición por **id definitivo** de Traccar, con los
+mismos dispositivos (1, 2 y 3, asociados a TB-DEMO-01/02/03) y el mismo periodo (01/11/2026 hasta el momento de la
+medición, tramos de 24 h). El dispositivo 4 no está asociado a ningún bus y nunca reportó: queda fuera del alcance.
+Evidencia: `docs/evidencias/d11_aplicacion_transporte_dev_20261129.txt`.
+
+| Dispositivo Traccar → bus | En Traccar | En Odoo antes | Faltaban | En Odoo después | Completitud antes → después |
+| :-- | :-: | :-: | :-: | :-: | :-: |
+| 1 → TB-DEMO-01 | 506 | 71 | 435 | 506 | 14,03 % → **100 %** |
+| 2 → TB-DEMO-02 | 159 | 159 | 0 | 159 | 100 % → **100 %** |
+| 3 → TB-DEMO-03 | 691 | 267 | 424 | 691 | 38,64 % → **100 %** |
+| **Total** | **1 356** | **497** | **859** | **1 356** | **36,65 % → 100 %** |
+
+Las 859 importadas son exactamente los ids que faltaban en la línea base, coinciden 859/859 con Traccar (dispositivo,
+hora GPS original, coordenadas y velocidad), no generaron duplicados, no se asociaron a ningún recorrido y no cambiaron
+la última ubicación de ningún bus. La medición oficial del sistema (*Calidad ▸ Medir completitud Traccar*, 45 días)
+registró 100 % (1 356/1 356). Alcance: las 1 356 posiciones reales de Traccar son un subconjunto de las 2 800 de Odoo;
+las otras 1 444 son posiciones simuladas (ids negativos) que no provienen de Traccar y no entran en esta medición.
+Criterio de aceptación de PB-03 (≥ 99 %): **cumplido** en la base principal.

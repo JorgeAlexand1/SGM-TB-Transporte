@@ -15,13 +15,13 @@ del §6, entregables del §7, defensa del §8 y rúbrica de 100 puntos), con el 
 | Estado | Qué |
 | :-: | :--- |
 | ✅ | Software, documentación, pruebas (28/11: 128 pytest, 119 Odoo, 7 interfaz, 2 en vivo), SonarQube (28/11), ISO 25010, mejora continua (6 análisis) |
-| ✅ | **Posiciones reales del teléfono por el túnel**: 497 en Odoo, exactitud 100 % sobre 150 (27/11) |
+| ✅ | **Posiciones reales del teléfono por el túnel**: 1 356 en Odoo tras D-11 (497 antes), exactitud 100 % sobre 150 (27/11) y sobre 1 356 (29/11) |
 | 🟡 | Los 10 recorridos documentados son **simulados**; los 2 no simulados son pruebas funcionales (`METRICAS.md` §5.1) |
 | ⛔ | **Un recorrido real completo** (programado e iniciado en Odoo) que cumpla y otro que incumpla; captura de datos móviles |
-| ❌ | **D-11**: 859 posiciones reales que Traccar recibió atrasadas no llegaron a Odoo (`MEJORA_CONTINUA.md` §9.4) |
+| ✅ | **D-11**: las 859 posiciones reales que Traccar recibió atrasadas se recuperaron en `transporte_dev` el 29/11 (completitud 100 %, 0 duplicados, KPI sin cambios; `MEJORA_CONTINUA.md` §13.5.1) |
 
 Ya hay posiciones reales del teléfono en Odoo. Lo que falta para la defensa es un recorrido real completo evaluado
-por GPS y decidir la corrección de D-11.
+por GPS (D-11 ya está corregido y aplicado en la base principal).
 
 ## 2. Actividad por actividad
 
@@ -29,7 +29,7 @@ por GPS y decidir la corrección de D-11.
 | :-: | :--- | :-: | :--- |
 | 1 | Requisitos funcionales y no funcionales con criterios de aceptación; mínimo: vehículos, rutas, paradas y horarios, GPS, históricos, retrasos y desviaciones, incidencias, métricas, mapas, seguridad/integridad/rendimiento | ✅ | `REQUISITOS.md`: 22 RF + 12 RNF con criterios de aceptación |
 | 2 | Odoo 16 + **Fleet**; Traccar Server; Traccar Client; Cloudflare Tunnel; validar protocolo HTTP/HTTPS; datos móviles, no solo Wi-Fi | ✅ / 🟡 | Odoo 16 y Fleet instalados; Traccar 6.x en Docker; túnel probado el 22/11: una posición enviada por la URL pública `https://…trycloudflare.com` dio HTTP 200 (protocolo OsmAnd sobre HTTPS). 26–27/11: Traccar recibió peticiones de Traccar Client por 4 URL de túnel (cortes analizados en `MEJORA_CONTINUA.md` §9). **Falta** la captura del teléfono en datos móviles (`GUIA_CLIENTE_CELULAR.md` §7) |
-| 3 | Asociar dispositivo↔vehículo; última posición; fecha/hora; historial; recorridos; registrar en Odoo; mapa; sin duplicados; detectar datos desactualizados | ✅ / ❌ | Campo *ID de dispositivo Traccar* en el bus (ambos buses vinculados); cron cada minuto; log de sincronización con duplicados descartados; estado «sin señal»; mapas Leaflet. Prueba en vivo contra Traccar real: exactitud 100 % (CP-24). Con el teléfono: 497 posiciones reales y exactitud 100 % (27/11); completitud insuficiente por D-11 (CP-36) |
+| 3 | Asociar dispositivo↔vehículo; última posición; fecha/hora; historial; recorridos; registrar en Odoo; mapa; sin duplicados; detectar datos desactualizados | ✅ / ❌ | Campo *ID de dispositivo Traccar* en el bus (ambos buses vinculados); cron cada minuto; log de sincronización con duplicados descartados; estado «sin señal»; mapas Leaflet. Prueba en vivo contra Traccar real: exactitud 100 % (CP-24). Con el teléfono: 497 posiciones reales y exactitud 100 % (27/11); completitud insuficiente por D-11 (CP-36), corregida: 1 356/1 356 = 100 % en `transporte_dev` el 29/11 (CP-41) |
 | 4 | ≥ 2 vehículos, ≥ 3 rutas, ≥ 4 puntos de control por ruta, horarios, asociación vehículo–ruta–dispositivo; un mismo bus en varias rutas/horarios | ✅ | 2 buses con GPS (TB-DEMO-01/02); 3 rutas con 7, 6 y 5 paradas; viajes con fecha y hora; cada bus simulado hizo las 3 rutas en horarios distintos (TB-DEMO-01: 3 rutas, TB-DEMO-02: 3 rutas) |
 | 5 | Conservar vehículo/ruta, fecha, coordenadas, velocidad, hora programada y real de inicio y llegada, distancia estimada y recorrida, paradas visitadas, incidencias; **≥ 10 recorridos documentados**, normales e incumplimientos | 🟡 / ⛔ | 10 recorridos **SIMULADOS** (puntual, atrasado, parada omitida, desvío, incompleto, congestión…) con todos esos campos; marcados SIMULADO. Los recorridos reales siguen pendientes (`GUIA_TRABAJO_CAMPO.md` §6) |
 | 6 | Reglas: retraso, punto de control, desvío, incompleto, tiempo estimado vs real, pérdida de señal; tolerancias definidas y justificadas; radio de proximidad; corredor de referencia | ✅ | `METRICAS.md` §2; ejemplo del enunciado 08:15 + 5 min, llegada 08:23 = 8 min de retraso (CP-05); 31 incidencias generadas en la BD actual |
@@ -91,7 +91,7 @@ y mejoras).
 | :-: | :--- | :-: | :-: | :--- |
 | 1 | Análisis y requisitos | 10 | ✅ | `REQUISITOS.md` |
 | 2 | Arquitectura e infraestructura | 10 | 🟡 | Funciona con el teléfono por el túnel; la Quick Tunnel se pierde si el servidor se suspende (caso B); falta la captura de datos móviles |
-| 3 | Integración Odoo–Traccar | 15 | 🟡 | Posiciones reales con exactitud 100 %; D-11 deja fuera las posiciones atrasadas |
+| 3 | Integración Odoo–Traccar | 15 | ✅ | Posiciones reales con exactitud 100 % y completitud 100 % tras corregir y aplicar D-11 (29/11) |
 | 4 | Rutas, paradas y recorridos | 10 | ✅ | §2.1 |
 | 5 | Historial e incidencias | 10 | ✅ | 31 incidencias automáticas sobre 10 recorridos |
 | 6 | Métricas y dashboard | 15 | ✅ | 12 indicadores con fórmula y consultas |

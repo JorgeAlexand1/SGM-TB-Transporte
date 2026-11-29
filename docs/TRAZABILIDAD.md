@@ -25,10 +25,10 @@ Abreviaturas de módulos: `core` = `transporte_core`, `gps` = `transporte_gps_tr
 | 3 | Historial de posiciones | RF-09 | Posición asociada al viaje en curso | `gps/models/gps_posicion.py` | tests GPS | 497 posiciones reales en Odoo | ✅ |
 | 3 | Recorridos realizados; registrar información en Odoo | RF-09, RF-10 | Paradas por geocerca | `gps/models/transporte_viaje.py`, `gps/lib/geo_utils.py` | CP-12, CP-24 | — | ✅ |
 | 3 | Posición y recorrido sobre un mapa | RF-19 | Trazado, paradas y estado | `gps/static/src/js/gps_map.js`, `cal/static/src/js/mapa_rutas.js`, `ui/static/src/js/en_vivo.js` | CP-17, CP-25, CP-27 (navegador) | Capturas `docs/presentacion/img/` (datos simulados) | ✅ |
-| 3 | Evitar duplicados | RF-07, RNF-04 | 0 duplicados | UNIQUE `traccar_position_id`; ventana con 1 min de solape | CP-14, CP-24 | 0 duplicados en `transporte_dev`; 1 724 descartados en las sincronizaciones de noviembre | ✅ |
+| 3 | Evitar duplicados | RF-07, RNF-04 | 0 duplicados | UNIQUE `traccar_position_id`; ventana con 1 min de solape | CP-14, CP-24 | 0 duplicados en `transporte_dev` (también tras recuperar 859 posiciones el 29/11, CP-41); 1 724 descartados en las sincronizaciones de noviembre | ✅ |
 | 3 | Identificar datos desactualizados o no disponibles | RF-08 | «Sin señal», «última ubicación conocida» | `ui/models/transporte_en_vivo.py` | CP-22 | — | ✅ |
-| 3 | La sincronización debe traer **todas** las posiciones de Traccar | RNF-14 | Completitud ≥ 99 % | `gps/models/fleet_vehicle.py` (`_fecha_desde_sync`) | CP-36 | Línea base `evidencias/d11_completitud_sync_20261128.csv`: 14,0 % / 100 % / 38,6 %. Tras la corrección (`_conciliar_traccar`, cron horario): 100 % en la copia independiente (`evidencias/d11_recuperacion_…txt`, CP-37, CP-38) | ✅ código · 🟡 `transporte_dev` pendiente de aplicar |
-| 3 | Demostración con posiciones **reales del teléfono** | RF-07 | Posiciones reales en Odoo | Cron cada minuto | — | 497 posiciones reales; exactitud 100 % sobre 150 (27/11) | ✅ |
+| 3 | La sincronización debe traer **todas** las posiciones de Traccar | RNF-14 | Completitud ≥ 99 % | `gps/models/fleet_vehicle.py` (`_fecha_desde_sync`) | CP-36 | Línea base `evidencias/d11_completitud_sync_20261128.csv`: 14,0 % / 100 % / 38,6 %. Tras la corrección (`_conciliar_traccar`, cron horario): 100 % en la copia independiente (`evidencias/d11_recuperacion_…txt`, CP-37, CP-38) y **100 % en `transporte_dev`** el 29/11 (1 356/1 356, `evidencias/d11_aplicacion_transporte_dev_20261129.txt`, CP-41) | ✅ |
+| 3 | Demostración con posiciones **reales del teléfono** | RF-07 | Posiciones reales en Odoo | Cron cada minuto + conciliación horaria | — | 1 356 posiciones reales (497 antes de D-11); exactitud 100 % sobre 150 (27/11) y sobre 1 356 (29/11) | ✅ |
 | 4 | ≥ 2 vehículos con identificador y dispositivo | RF-01, RF-02 | — | `core` | CP-01, CP-28 | 4 buses (3 con dispositivo) | ✅ |
 | 4 | ≥ 3 rutas con origen, destino, **distancia estimada** y horarios | RF-03 | Distancia estimada ≥ 0 | `core/models/transporte_ruta.py` | CP-02 | 3 rutas DEMO con origen/destino y tiempo; **distancia estimada 0** en las tres | 🟡 |
 | 4 | ≥ 4 puntos de control por ruta con coordenadas y horario | RF-04, RF-05 | Coordenadas válidas, radio > 0 | `core/models/transporte_parada.py`, `transporte_ruta_parada` | CP-03 | 7, 6 y 5 paradas en las rutas DEMO | ✅ |
@@ -51,7 +51,7 @@ Abreviaturas de módulos: `core` = `transporte_core`, `gps` = `transporte_gps_tr
 | :-: | :-- | :-- | :-- | :-- | :-: |
 | 9 | Caja negra (válidas, inválidas, límite) | `addons/*/tests/test_*.py` | CP-01–04, 06–08, 15, 20, 22, 28–32 | Ejecución 28/11: 119/119 | ✅ |
 | 9 | Caja blanca (métricas, retrasos, incumplimientos) | `addons/*/tests/pytest/` | 128 pytest; cobertura de `lib/` 97–99 % | `backups/coverage-*.xml` | ✅ |
-| 9 | Integración Traccar–Odoo | `test_traccar_vivo.py`, `scripts/prueba_integracion_traccar.sh` | CP-24 y CP-38: 3/3 contra Traccar 6.17.0; CP-36/37 con datos reales | CP-36 falló (D-11), CP-37 100 % tras corregir | ✅ |
+| 9 | Integración Traccar–Odoo | `test_traccar_vivo.py`, `scripts/prueba_integracion_traccar.sh` | CP-24 y CP-38: 3/3 contra Traccar 6.17.0; CP-36/37/41 con datos reales | CP-36 falló (D-11); CP-37 (copia) y CP-41 (`transporte_dev`, 29/11) 100 % tras corregir | ✅ |
 | 9 | Rendimiento con distintas cantidades de registros | `test_rendimiento.py`, `scripts/prueba_rendimiento.py` | 10/30/60 recorridos; máx. 270 ms | `PLAN_PRUEBAS.md` §4, `evidencias/rendimiento_jsonrpc.csv` | ✅ |
 | 9 | Pruebas automatizadas (pytest u otra) | `scripts/ejecutar_pruebas.sh` | 5 pasos; falla si una prueba de interfaz se salta | `backups/pruebas_2026-11-28.log` | ✅ |
 | 9 | SonarQube del código propio | `sonar-project.properties` | Análisis del 28/11 (2 pasadas) | `evidencias/sonarqube_20261128.json` + línea base 20/11 | ✅ |
@@ -85,8 +85,8 @@ Abreviaturas de módulos: `core` = `transporte_core`, `gps` = `transporte_gps_tr
 
 ## 5. Pendientes priorizados
 
-1. **D-11**: corregido y verificado en una copia (`MEJORA_CONTINUA.md` §13). Falta aplicar `-u` y la recuperación en
-   `transporte_dev` con la aprobación del equipo (respaldo tomado).
+1. ~~**D-11**~~: corregido, verificado en una copia y **aplicado en `transporte_dev` el 29/11/2026** (`MEJORA_CONTINUA.md`
+   §13.5.1, CP-41). Falta solo la PB-03 física con el teléfono (punto 5).
 2. Recorridos reales completos con el teléfono: al menos uno que cumpla y uno que incumpla, programados e **iniciados en
    Odoo antes de salir**, con la configuración del §8.5 y el servidor sin suspensión (§9.6).
 3. Captura A2-05 (datos móviles) y A3.
