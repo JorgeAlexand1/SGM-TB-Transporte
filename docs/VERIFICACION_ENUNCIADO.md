@@ -15,7 +15,7 @@ del §6, entregables del §7, defensa del §8 y rúbrica de 100 puntos), con el 
 | Estado | Qué |
 | :-: | :--- |
 | ✅ | Software, documentación, pruebas (29/11: 175 pytest, 165 Odoo, 7 interfaz, 3 en vivo), SonarQube (28/11), ISO 25010, mejora continua (6 análisis) |
-| ✅ | **Perfiles simplificados (29/11)**: el administrador opera en Odoo; el conductor solo usa Traccar Client (sin cuenta); el recorrido se **finaliza solo** al llegar a la última parada (hora GPS); estudiantes consultan buses y horarios **sin cuenta** en `/transporte/consulta` (solo lectura, red local). Probado en BD desechable; `transporte_dev` aún sin desplegar |
+| ✅ | **Perfiles simplificados (29/11)**: el administrador opera en Odoo; el conductor solo usa Traccar Client (sin cuenta); el recorrido se **finaliza solo** al llegar a la última parada (hora GPS); estudiantes consultan buses y horarios **sin cuenta** en `/transporte/consulta` (solo lectura, red local). Probado en BD desechable y **desplegado en `transporte_dev` el 29/11** (finalización automática desactivada hasta la prueba física supervisada) |
 | ✅ | **Posiciones reales del teléfono por el túnel**: 1 356 en Odoo tras D-11 (497 antes), exactitud 100 % sobre 150 (27/11) y sobre 1 356 (29/11) |
 | 🟡 | Los 10 recorridos documentados son **simulados**; los 2 no simulados son pruebas funcionales (`METRICAS.md` §5.1) |
 | ⛔ | **Un recorrido real completo** (programado e iniciado en Odoo) que cumpla y otro que incumpla; captura de datos móviles |

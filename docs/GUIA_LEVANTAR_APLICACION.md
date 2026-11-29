@@ -130,7 +130,7 @@ Las pruebas de interfaz necesitan Chromium dentro del contenedor. Si el contened
 > `transporte_core`, `transporte_gps_traccar`, `transporte_calidad` y `transporte_ui`). **Solo con aprobación
 > del equipo** y después de que la suite completa pase en una BD desechable. No usar `docker compose up` para `web`.
 
-⚠️ `odoo16_web` monta el código del repositorio. Si se **reinicia** antes del `-u`, cargará modelos con campos nuevos
+⚠️ `odoo16_web` monta el código del repositorio. En futuras actualizaciones: si se **reinicia** antes del `-u`, cargará modelos con campos nuevos
 (p. ej. `transporte_viaje.metodo_finalizacion`) sin su columna y fallarán las vistas de recorridos y los crons. Hasta
 desplegar: no reiniciar el contenedor, o hacer el `-u` enseguida.
 
@@ -153,7 +153,12 @@ docker exec odoo16_web bash -c 'odoo --addons-path=/usr/lib/python3/dist-package
 docker restart odoo16_web; docker exec odoo16_web which chromium
 ```
 
-**Ensayo ya realizado (29/11/2026)** sobre una copia de `transporte_dev` (`sgmtb_ensayo_roles`): `-u` sin errores,
+**Desplegado en `transporte_dev` el 29/11/2026** con este procedimiento (respaldo `backups/pre_roles_2026-11-29.dump`;
+datos, históricos y 12 KPI idénticos; finalización automática **desactivada** hasta la próxima prueba física
+supervisada; evidencia `docs/evidencias/despliegue_roles_transporte_dev_20261129.txt`). Nota: guardar *Ajustes* escribe
+como parámetros explícitos los valores por defecto; compruebe que coinciden con los del código.
+
+**Ensayo previo (29/11/2026)** sobre una copia de `transporte_dev` (`sgmtb_ensayo_roles`): `-u` sin errores,
 conteos, huellas de recorridos y paradas, última ubicación y los 12 KPI idénticos; consulta pública 200 sin sesión,
 `/web` → login, POST → 405 (`docs/evidencias/roles_finalizacion_20261129.txt`).
 

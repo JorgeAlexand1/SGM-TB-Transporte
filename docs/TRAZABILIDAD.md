@@ -33,7 +33,7 @@ Abreviaturas de módulos: `core` = `transporte_core`, `gps` = `transporte_gps_tr
 | 4 | ≥ 3 rutas con origen, destino, **distancia estimada** y horarios | RF-03 | Distancia estimada ≥ 0 | `core/models/transporte_ruta.py` | CP-02 | 3 rutas DEMO con origen/destino y tiempo; **distancia estimada 0** en las tres | 🟡 |
 | 4 | ≥ 4 puntos de control por ruta con coordenadas y horario | RF-04, RF-05 | Coordenadas válidas, radio > 0 | `core/models/transporte_parada.py`, `transporte_ruta_parada` | CP-03 | 7, 6 y 5 paradas en las rutas DEMO | ✅ |
 | 4 | Asignar ruta a vehículo en fecha y horario; un bus en varias rutas | RF-06 | Sin solapamientos del mismo bus | `core/models/transporte_viaje.py` | CP-04, CP-29–31 | Cada bus simulado hizo las 3 rutas | ✅ |
-| 4 | Iniciar y finalizar recorridos: el administrador inicia; el GPS finaliza al llegar a la última parada (decisión del 29/11) | RF-06, RF-23 | Llegada real = hora GPS; sin cierres accidentales ni por posiciones antiguas, fuera de orden, duplicadas o provisionales; misma evaluación que la manual | `gps/models/transporte_viaje.py` (`_intentar_finalizacion_automatica`), `gps/lib/finalizacion.py`, `core/models/transporte_viaje.py` (`_completar_recorrido`) | CP-42–CP-48 | Solo pruebas automatizadas (29/11, 0 fallos); aún sin un recorrido físico finalizado por GPS. `transporte_dev` sin actualizar | ✅ código · 🟡 campo |
+| 4 | Iniciar y finalizar recorridos: el administrador inicia; el GPS finaliza al llegar a la última parada (decisión del 29/11) | RF-06, RF-23 | Llegada real = hora GPS; sin cierres accidentales ni por posiciones antiguas, fuera de orden, duplicadas o provisionales; misma evaluación que la manual | `gps/models/transporte_viaje.py` (`_intentar_finalizacion_automatica`), `gps/lib/finalizacion.py`, `core/models/transporte_viaje.py` (`_completar_recorrido`) | CP-42–CP-48 | Pruebas automatizadas (29/11, 0 fallos). Desplegado en `transporte_dev` el 29/11 con la función **desactivada** hasta la prueba física supervisada | ✅ código · 🟡 campo |
 | 5 | Conservar vehículo, ruta, fecha, coordenadas, velocidad, horas programadas y reales, distancias, paradas e incidencias | RF-09–RF-16 | Campos en el recorrido | `core` + `cal/models/transporte_viaje.py` | CP-13 | Formulario de recorrido, pestaña «Evaluación de calidad» | ✅ |
 | 5 | ≥ 10 recorridos documentados, normales e incumplimientos | RF-21 | Simulados identificados como tales | `cal/wizard/simulacion.py`, `cal/lib/simulador.py` | CP-13 | 10 simulados (8 escenarios), marcados SIMULADO | ✅ |
 | 5 | Pruebas de seguimiento **con teléfonos** | — | Recorridos reales evaluados | — | — | Solo 2 recorridos no simulados y ambos son pruebas funcionales (`METRICAS.md` §5.1). Las 497 posiciones reales no están asociadas a recorridos salvo 8 | 🟡 |
@@ -45,7 +45,7 @@ Abreviaturas de módulos: `core` = `transporte_core`, `gps` = `transporte_gps_tr
 | 7 | Sin valores estáticos | RF-17 | Cambian al agregar recorridos | Cálculo en vivo | `test_dashboard_se_actualiza_con_nuevos_recorridos` | — | ✅ |
 | 8 | Dashboard en Odoo con ubicación, rutas, historial, cumplimiento, puntualidad, retrasos, distancias, incidencias y comparaciones | RF-18 | Sin errores JS; filtros | `cal/static/src/js/dashboard.js` (5 pestañas) | CP-17, CP-25 | Captura `03_dashboard_escritorio.png` (simulados) | ✅ |
 | 8 | Indicadores se actualizan con nuevos recorridos | RF-17 | — | — | `test_dashboard_se_actualiza_con_nuevos_recorridos` | — | ✅ |
-| 8 | Consulta de buses y horarios para estudiantes, sin cuenta (decisión del 29/11) | RF-24, RNF-15 | Solo lectura; sin permisos para el anónimo; datos en lista blanca; aviso de GPS desactualizado | `ui/controllers/publico.py`, `ui/models/transporte_consulta_publica.py`, `ui/views/consulta_publica_templates.xml` | CP-49–CP-51 | Pruebas HTTP anónimas (29/11). Disponible solo en la red local del servidor | ✅ |
+| 8 | Consulta de buses y horarios para estudiantes, sin cuenta (decisión del 29/11) | RF-24, RNF-15 | Solo lectura; sin permisos para el anónimo; datos en lista blanca; aviso de GPS desactualizado | `ui/controllers/publico.py`, `ui/models/transporte_consulta_publica.py`, `ui/views/consulta_publica_templates.xml` | CP-49–CP-51 | Pruebas HTTP anónimas (29/11) y verificación en `transporte_dev` tras el despliegue (200 sin sesión, lista blanca, POST 405, `/web` → login). Solo red local | ✅ |
 
 ## 2. Actividades 9 y 10 (calidad)
 
@@ -91,8 +91,9 @@ Abreviaturas de módulos: `core` = `transporte_core`, `gps` = `transporte_gps_tr
 
 1. ~~**D-11**~~: corregido, verificado en una copia y **aplicado en `transporte_dev` el 29/11/2026** (`MEJORA_CONTINUA.md`
    §13.5.1, CP-41). Falta solo la PB-03 física con el teléfono (punto 5).
-1b. Desplegar roles, consulta pública y finalización automática en `transporte_dev` (procedimiento en
-   `GUIA_LEVANTAR_APLICACION.md` §7; requiere respaldo y aprobación) y probar la finalización con un recorrido físico.
+1b. ~~Desplegar roles, consulta pública y finalización automática en `transporte_dev`~~: **desplegado el 29/11**
+   (`evidencias/despliegue_roles_transporte_dev_20261129.txt`; finalización automática desactivada). Falta activarla y
+   probarla en un recorrido físico supervisado.
 2. Recorridos reales completos con el teléfono: al menos uno que cumpla y uno que incumpla, programados e **iniciados en
    Odoo antes de salir**, con la configuración del §8.5 y el servidor sin suspensión (§9.6).
 3. Captura A2-05 (datos móviles) y A3.
