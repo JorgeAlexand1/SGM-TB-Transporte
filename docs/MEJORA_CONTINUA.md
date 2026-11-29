@@ -720,3 +720,16 @@ duplicados, sin alterar registros previos ni recorridos cerrados, 12 indicadores
 | Fiabilidad · *tolerancia a fallos* | Un reenvío con id 0 habría bloqueado el registro de posiciones → se ignora el id y se consulta la API |
 | Adecuación funcional · *completitud / corrección* | Completitud 36,65 % → 100 % sin alterar registros previos |
 | Mantenibilidad · *capacidad de prueba* | Traccar simulado que filtra por fecha + prueba contra Traccar real |
+
+
+## 14. Validación en campo con finalización automática por GPS (`VJ/2026/00083`, 29/11/2026)
+
+El 29/11/2026 se ejecutó el recorrido real `VJ/2026/00083` sobre la ruta `prueba-erick` (`Bus - Erick`, desplazamiento a pie con el teléfono como dispositivo Traccar Client conectado al túnel Cloudflare).
+
+- **Comportamiento verificado:**
+  - Salida real: `11:30:40` ECT; llegada real: `11:53:24` ECT (`22 min 44 s`).
+  - Detección automática de **3 de 4 paradas** (Presidencial `+1,6 min`, Av. Cervantes `+1,5 min`, Estadio de Huachi `-6,6 min`), conservando los horarios GPS.
+  - Identificación automática de parada omitida (**Río Cutuchi-UTA**) y veredicto **INCUMPLE** con **4 incidencias** (`perdida_senal`, `adelanto_parada`, `parada_omitida`, `diferencia_tiempo`).
+  - **Finalización automática por GPS** al detectar la llegada a la última parada (`metodo_finalizacion = 'gps'`, 48 m del punto, sin clic manual).
+- **Observación de mejora continua:** se registró un hueco de señal GPS de `11,4 min` (`INC-00056`, `perdida_senal`), lo que reafirma la necesidad de mantener el intervalo de Traccar Client en `≤ 30 s` y sin ahorro de batería en el teléfono durante las pruebas de campo.
+- **Evidencias:** `docs/evidencias/recorrido_vj2026_00083_20261129.txt` y capturas `vj2026_00083_*_20261129.png`. Se conserva `VJ/2026/00080` («Jorge-prueba 1», 27/11, marcado manual) como evidencia previa diferenciada.

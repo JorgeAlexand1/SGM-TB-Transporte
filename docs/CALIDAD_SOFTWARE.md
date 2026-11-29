@@ -8,7 +8,7 @@
 | | Corrección | Fórmulas de KPIs verificadas contra registros (CP-11) y ejemplo del enunciado 08:15→08:23 (CP-05) | Correcto |
 | | Pertinencia | Inicio y dashboard responden las 11 preguntas del enunciado (`GUIA_DEMOSTRACION.md`) | Sí |
 | | Corrección – finalización automática (29/11) | El recorrido se cierra con la **hora GPS** de llegada a la última parada (antes, la hora del clic del administrador): el retraso de llegada y la duración real reflejan la llegada física. Misma evaluación que la finalización manual | CP-42, CP-48 |
-| **Eficiencia de desempeño** | Comportamiento temporal | Dashboard 29 ms con 60 recorridos; reevaluar 60 viajes / 8 664 posiciones 270 ms (CP-16, 28/11/2026); en `transporte_dev` 18,5 ms de media (p95 29 ms) | Cumple RNF-03 (< 3 s) |
+| **Eficiencia de desempeño** | Comportamiento temporal | Dashboard 29 ms con 60 recorridos; reevaluar 60 viajes / 8 664 posiciones 270 ms (CP-16, 28/11/2026); en `transporte_dev` 21,07 ms de media, p95 44 ms (15 mediciones al 29/11) | Cumple RNF-03 (< 3 s) |
 | | Utilización de recursos | Campos almacenados para agregaciones; consultas indexadas por fecha/bus/viaje | — |
 | **Compatibilidad** | Interoperabilidad | Traccar API REST + forward JSON; Traccar Client por OsmAnd sobre HTTPS (túnel) | Verificado de extremo a extremo con Traccar 6.17 real (CP-24) |
 | **Usabilidad** | Reconocibilidad / protección frente a errores | Datos simulados con cinta e insignia; filtros reales/simulados; interfaz en español (es_EC); menús por perfil; llegada calculada y choques de horario. Finalización automática con salvaguardas contra cierres accidentales (pasar cerca del destino al salir, llegar demasiado pronto, posiciones antiguas, fuera de orden, duplicadas o provisionales) | CP-17, CP-22, CP-26, CP-30, CP-44, CP-45 |
@@ -113,3 +113,23 @@ Puntos de seguridad revisados manualmente (aunque SonarQube no los marcó):
 - Uso de `sudo()` en sincronización y dashboard: escritura de posiciones/logs/mediciones por procesos del sistema.
 - `wizard/simulacion.py` ejecuta SQL directo (`SELECT LEAST(MIN(...))`): consulta fija, sin parámetros del usuario.
 - Popups de los mapas: nombres de rutas/paradas escapados (`escape`) para evitar XSS almacenado.
+
+### Estado del análisis final sobre `b927df7` (29/11/2026)
+
+El último análisis completo registrado corresponde al **28/11/2026** sobre el commit `85f3201` (`docs/evidencias/sonarqube_20261128.json`), ejecutado en un servidor efímero (`sgmtb_sonarqube --rm`) que dejó de existir al finalizar esa sesión.
+
+Al intentar ejecutar el análisis final el **29/11/2026** sobre `b927df7` (para incluir D-11/D-15 en `ef3ee44` y roles/consulta pública/finalización automática en `4fc9bdb`):
+- **Impedimento técnico:** el contenedor `sonarqube` (`26.3.0.120487`) disponible en el host corresponde a una instancia distinta (`server id` diferente al de `backups/sonar/scanner.log`) y **no se dispone de `SONAR_TOKEN` ni de credenciales de administrador** en el entorno (`.env` ni variables de sistema) para autenticar el escáner sin crear un proyecto nuevo ni alterar credenciales.
+- Por rigor académico, **no se inventan métricas** para `b927df7`; las cifras oficiales vigentes de SonarQube son las del **28/11/2026** (`85f3201`: Quality Gate Aprobado, 0 bugs, 0 vulnerabilidades, 0 hotspots, 58 code smells / A, 0,2 % duplicación, 97,2 % cobertura sobre `lib/`). La cobertura de `lib/` tras `4fc9bdb` se validó con `pytest` (`175/175` OK, `finalizacion.py` 100 %).
+
+**Pasos mínimos para ejecutar el análisis final en cuanto el usuario genere/ingrese un token:**
+```bash
+# 1. Entrar a http://localhost:9000 (admin) -> My Account -> Security -> Generate Token
+# 2. Actualizar los XML de cobertura con rutas del contenedor (Windows):
+sed "s#<source>[^<]*</source>#<source>/usr/src/addons/transporte_gps_traccar/lib</source>#" backups/coverage-transporte_gps_traccar.xml > backups/sonar/coverage-transporte_gps_traccar.xml
+sed "s#<source>[^<]*</source>#<source>/usr/src/addons/transporte_calidad/lib</source>#" backups/coverage-transporte_calidad.xml > backups/sonar/coverage-transporte_calidad.xml
+# 3. Ejecutar el escáner sobre el proyecto existente sgm-tb-transporte:
+docker run --rm --network host -e SONAR_HOST_URL=http://localhost:9000 -e SONAR_TOKEN=<tu_token> \
+  -v "$PWD:/usr/src" -w /usr/src sonarsource/sonar-scanner-cli \
+  -Dsonar.python.coverage.reportPaths=backups/sonar/coverage-transporte_gps_traccar.xml,backups/sonar/coverage-transporte_calidad.xml
+```

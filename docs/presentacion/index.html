@@ -203,13 +203,13 @@
     </div>
   </div>
   <table style="margin-top:18px">
-    <tr><th>Resultado 28/11 · transporte_dev · 10 recorridos SIMULADOS</th><th>Valor</th><th>Calidad del software</th><th>Valor</th></tr>
-    <tr><td>Cumplimiento de rutas · puntualidad (paradas)</td><td>70,0 % · 80,7 %</td><td>Integridad GPS (1 941 posiciones)</td><td>100 %</td></tr>
-    <tr><td>Retraso promedio · paradas cumplidas</td><td>2,24 min · 93,4 %</td><td>Exactitud Traccar ↔ Odoo (150 reales)</td><td>100 %</td></tr>
-    <tr><td>Desviación · tiempo promedio · incidencias</td><td>1,38 % · 42,9 min · 22</td><td>Tiempo de respuesta (p95)</td><td>18,5 ms (29)</td></tr>
+    <tr><th>Resultado 29/11 · transporte_dev · 10 recorridos SIMULADOS</th><th>Valor</th><th>Calidad del software</th><th>Valor</th></tr>
+    <tr><td>Cumplimiento de rutas · puntualidad (paradas)</td><td>70,0 % · 80,7 %</td><td>Integridad GPS (2 980 posiciones)</td><td>100 %</td></tr>
+    <tr><td>Retraso promedio · paradas cumplidas</td><td>2,24 min · 93,4 %</td><td>Exactitud Traccar ↔ Odoo (1 356 reales)</td><td>100 %</td></tr>
+    <tr><td>Desviación · tiempo promedio · incidencias</td><td>1,38 % · 42,9 min · 22</td><td>Tiempo de respuesta (p95)</td><td>21,1 ms (44)</td></tr>
     <tr><td>Diferencia de distancia</td><td class="ko">sin valor*</td><td>Detección correcta</td><td>100 % (10/10)</td></tr>
   </table>
-  <p style="margin-top:8px;font-size:14px;color:var(--suave)">Dashboard = SQL directo en los 8 de transporte. *Las rutas DEMO no tienen distancia estimada: no se inventó. Los 2 recorridos no simulados son pruebas funcionales y se reportan aparte (METRICAS.md §5).</p>
+  <p style="margin-top:8px;font-size:14px;color:var(--suave)">Dashboard = SQL directo en los 8 de transporte. *Las rutas DEMO no tienen distancia estimada: no se inventó. Los recorridos no simulados (incl. <b>VJ/2026/00083</b> GPS real) se reportan aparte (METRICAS.md §5).</p>
   <div class="pie"><span>Datos simulados siempre identificados («SIMULADO») y filtrables</span><span>6</span></div>
 </section>
 
@@ -254,6 +254,7 @@
     <tr><td>Parada omitida</td><td class="ko">Incumple</td><td>El bus pasa a 110 m de una parada de radio 35 m</td></tr>
     <tr><td>Desvío</td><td class="ko">Incumple</td><td>≥ 3 posiciones seguidas a más de 150 m del trazado (máx. ~450 m)</td></tr>
     <tr><td>Incompleto</td><td class="ko">Incumple</td><td>Destino no alcanzado → recorrido incompleto + paradas omitidas</td></tr>
+    <tr><td><b>Real GPS · VJ/2026/00083</b> (29/11)</td><td class="ko">Incumple</td><td>3/4 paradas (Río Cutuchi-UTA omitida), fin automático por GPS, 4 incidencias</td></tr>
   </table>
   <p style="margin-top:18px">Plan de 10 recorridos simulados: <b>detección correcta 10/10</b> (cada uno con sus incidencias esperadas).</p>
   <div class="pie"><span>docs/GUIA_DEMOSTRACION.md</span><span>9</span></div>
@@ -262,12 +263,12 @@
 <!-- 10 -->
 <section class="slide">
   <h2>Pruebas de software</h2>
-  <p class="sub">Caja negra, caja blanca, integración, rendimiento, seguridad, usabilidad · 36 casos en la matriz (35 ✔, 1 ✖)</p>
+  <p class="sub">Caja negra, caja blanca, integración, rendimiento, seguridad, usabilidad · 51 casos en la matriz (50 ✔, 1 línea base ✖)</p>
   <div class="cols c4" style="margin-bottom:22px">
-    <div><div class="cifra">128</div><div class="etq">pytest · cobertura de la lógica 97–99 %</div></div>
-    <div><div class="cifra">119</div><div class="etq">pruebas Odoo · 0 fallos</div></div>
+    <div><div class="cifra">175</div><div class="etq">pytest · cobertura de la lógica 97–99 %</div></div>
+    <div><div class="cifra">165</div><div class="etq">pruebas Odoo · 0 fallos</div></div>
     <div><div class="cifra">7<small> / 7</small></div><div class="etq">de interfaz en navegador real, 0 saltadas</div></div>
-    <div><div class="cifra">2</div><div class="etq">en vivo contra Traccar 6.17 real</div></div>
+    <div><div class="cifra">3</div><div class="etq">en vivo contra Traccar 6.17 real</div></div>
   </div>
   <div class="cols c2">
     <div class="tarjeta">
@@ -285,7 +286,7 @@
       <p style="font-size:16px;margin-top:8px"><b>D-11 corregido</b>: conciliación horaria por ids definitivos. Aplicado en la base de trabajo (29/11): completitud <b class="ko">36,7 %</b> → <b class="ok">100 %</b> (1 356/1 356), 0 duplicados, KPI sin cambios.</p>
     </div>
   </div>
-  <div class="pie"><span>bash scripts/ejecutar_pruebas.sh sgmtb_cierre · 28/11/2026 · BD desechable</span><span>10</span></div>
+  <div class="pie"><span>bash scripts/ejecutar_pruebas.sh · 29/11/2026 · BD desechable</span><span>10</span></div>
 </section>
 
 <!-- 11 -->
@@ -300,8 +301,8 @@
   </div>
   <table>
     <tr><th>ISO/IEC 25010</th><th>Evidencia</th></tr>
-    <tr><td>Adecuación funcional</td><td>36 casos trazados a requisitos (TRAZABILIDAD.md); dashboard = SQL</td></tr>
-    <tr><td>Eficiencia de desempeño</td><td>Dashboard 29 ms con 60 recorridos; 18,5 ms de media en uso</td></tr>
+    <tr><td>Adecuación funcional</td><td>51 casos trazados a requisitos (TRAZABILIDAD.md); dashboard = SQL</td></tr>
+    <tr><td>Eficiencia de desempeño</td><td>Dashboard 29 ms con 60 recorridos; 21,1 ms de media en uso</td></tr>
     <tr><td>Usabilidad</td><td>Formulario de bus 61 → 15 campos; registro + programación 12 → 5 datos</td></tr>
     <tr><td>Fiabilidad</td><td>Exactitud 100 %, 0 duplicados · disponibilidad y recuperabilidad débiles (caso B, D-11)</td></tr>
     <tr><td>Seguridad · Mantenibilidad</td><td>Perfiles de Odoo, RPC restringido, webhook con Bearer · 4 módulos, cobertura 97 %</td></tr>
@@ -400,7 +401,7 @@
       <h3>Limitaciones actuales</h3>
       <ul class="lista">
         <li><b>D-11</b> corregido y aplicado (completitud 100 %); falta repetir PB-03 con el teléfono</li>
-        <li>Faltan recorridos reales completos evaluados por GPS; los 10 documentados son simulados</li>
+        <li><b>VJ/2026/00083</b> probó GPS real y finalización automática (INCUMPLE); falta 1 recorrido real <b>CUMPLE</b></li>
         <li>Rutas DEMO sin distancia estimada: métrica 6 sin valor en simulados</li>
         <li>Servidor en un portátil + Quick Tunnel: URL cambia al suspenderse</li>
         <li>Usabilidad medida en la interfaz, no con usuarios</li>
@@ -443,9 +444,9 @@
   <ul class="lista" style="margin-top:26px">
     <li style="font-size:21px">El sistema administra rutas, registra historial y <b>evalúa el cumplimiento con reglas explícitas</b></li>
     <li style="font-size:21px">Los 12 indicadores salen de la BD y se verifican contra los registros</li>
-    <li style="font-size:21px">La calidad se midió y se mejoró: 0 bugs, 128 + 119 pruebas, 4 ciclos PDCA y 2 incidentes de campo analizados</li>
+    <li style="font-size:21px">La calidad se midió y se mejoró: 0 bugs, 175 + 165 pruebas, 5 ciclos PDCA y 2 incidentes de campo analizados</li>
     <li style="font-size:21px">El trabajo de campo reveló un defecto real (D-11) que las métricas no mostraban: se documentó, no se ocultó</li>
-    <li style="font-size:21px">D-11 corregido y aplicado; pendiente: recorridos reales completos con Traccar Client</li>
+    <li style="font-size:21px">D-11 aplicado (100 % completitud) y prueba física <b>VJ/2026/00083</b> validada con fin automático; falta 1 caso real <b>CUMPLE</b></li>
   </ul>
   <p style="margin-top:46px;font-size:24px;font-weight:700;color:var(--ambar)">¿Preguntas?</p>
   <div class="pie"><span>SGM-TB · Gestión de Calidad del Software</span><span>19</span></div>

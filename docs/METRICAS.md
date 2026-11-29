@@ -247,3 +247,63 @@ a la última parada, en vez de la hora en que el administrador pulsa *Finalizar 
   (verificación del procedimiento de `GUIA_LEVANTAR_APLICACION.md` §7).
 - `metodo_finalizacion` (Manual / Automática GPS) permite, más adelante, comparar ambos grupos. Aún no hay recorridos
   reales finalizados por GPS: no se reporta ningún valor medido de este efecto.
+
+
+### 5.6 Recorrido real VJ/2026/00083 — prueba-erick (29/11/2026)
+
+> Actualización 29/11/2026 — recorrido real con finalización automática por GPS.
+
+**Datos verificados en `transporte_dev` a las 13:11 ECT:**
+
+| Campo | Valor |
+| :-- | :-- |
+| Viaje | VJ/2026/00083 |
+| Ruta | prueba-erick |
+| Bus | Bus - Erick |
+| Estado | completed |
+| Simulado | false (recorrido real) |
+| Inicio real | 2026-11-29 11:30:40 ECT (16:30:40 UTC) |
+| Llegada real | 2026-11-29 11:53:24 ECT (16:53:24 UTC) |
+| Duración | 22,7 min (22 min 44 s) |
+| Paradas | 3 de 4 atendidas |
+| Parada omitida | Río Cutuchi-UTA (secuencia 2) |
+| Método finalización | **gps** (automática al llegar a Estadio de Huachi) |
+| Resultado | **INCUMPLE** |
+| Incidencias | 4 automáticas (perdida_senal, adelanto_parada, parada_omitida, diferencia_tiempo) |
+| Posiciones GPS | 20 posiciones reales asociadas |
+
+**Efecto medido en el dashboard de `transporte_dev` (29/11/2026, período 01–30/11/2026):**
+
+> Poblaciones evaluadas por el dashboard: **Todos = 13** (10 simulados + 3 no simulados: `VJ/2026/00001` cancelado con salida, `VJ/2026/00080` manual y `VJ/2026/00083` GPS), **Solo reales = 3**, **Solo simulados = 10**. Total de recorridos completados: **12** (10 simulados + 2 reales). Incidencias totales: **42** (22 simuladas + 20 en los 3 evaluados no simulados).
+
+| # | Indicador | Solo simulados (10) | Solo reales (3) | Todos (13) |
+| :-: | :-- | :-: | :-: | :-: |
+| 1 | Cumplimiento de rutas (`cumple_ruta`) | **70,0 %** (7/10) | **33,33 %** (1/3) | **61,54 %** (8/13) |
+| 2 | Puntualidad (paradas / viajes) | **80,7 %** (46/57) · 70,0 % | **27,27 %** (3/11) · 0,0 % | **72,06 %** (49/68) · 53,85 % |
+| 3 | Retraso promedio | **2,24 min** | **274,77 min** (arrastrado por `VJ/00001` curl) | **65,13 min** |
+| 4 | Paradas cumplidas | **93,44 %** (57/61) | **64,71 %** (11/17) | **87,18 %** (68/78) |
+| 5 | Desviación de la ruta | **1,38 %** (1 viaje, máx. 448,1 m) | **11,67 %** (0 viajes, máx. 101,2 m) | **3,75 %** (1 viaje, máx. 448,1 m) |
+| 6 | Diferencia de distancia | *Sin valor* (0/10) | **−44,7 %** (−1,95 km, 2 viajes) | **−44,7 %** (−1,95 km, 2 viajes) |
+| 7 | Tiempo promedio | **42,94 min** (est. 41,11) | **12,40 min** (est. 37,50, 2 viajes) | **37,39 min** (est. 40,45, 11 viajes) |
+| 8 | Incidencias totales | **22** (220/100 viajes) | **20** (666,67/100 viajes) | **42** (323,08/100 viajes) |
+
+**Indicadores de calidad del software en `transporte_dev` (29/11/2026):**
+- **Integridad GPS:** **100,0 %** (`2 980 / 2 980` en Todos; `1 536 / 1 536` reales; `1 444 / 1 444` simulados; `4 698` duplicados descartados de `5 382` traídas).
+- **Exactitud Traccar ↔ Odoo:** **100,0 %** (`1 356 / 1 356` posiciones reales verificadas, última medición `2026-11-29 12:28:53 UTC`; `99,84 %` de `2 518` sincronizaciones sin error).
+- **Tiempo de respuesta:** **21,07 ms** promedio, **p95 = 44 ms** (`15` mediciones); duración media de sincronización `61,56 ms`.
+- **Detección correcta de incidencias:** **100,0 %** (`10 / 10` en simulados; `N/A` `0/0` en reales por no tener escenario predefinido).
+- *(Complementario)* **Completitud Traccar → Odoo:** **100,0 %** (`1 356 / 1 356` en 45 días, `2026-11-29 12:28:52 UTC`).
+
+Los 12 indicadores con «Solo simulados» son **idénticos** a los reportados en §5.1 y §5.2. Esta sección añade el contexto del nuevo recorrido real sin modificar las mediciones históricas.
+
+**Nota de contexto operativo:** El teléfono actuó como dispositivo GPS asociado al vehículo de prueba (`Bus - Erick`) durante un desplazamiento a pie; no se presenta como un viaje en autobús comercial. Se conserva también `VJ/2026/00080` («Jorge-prueba 1», 27/11, marcado manual de paradas) como evidencia física previa.
+
+**Qué acredita VJ/2026/00083:**
+- ✅ Integración real Odoo–Traccar–Cloudflare (GPS real, no simulado)
+- ✅ Finalización automática por GPS (RF-23): `metodo_finalizacion = 'gps'`
+- ✅ Detección automática de parada omitida (RF-12): Río Cutuchi-UTA → incidencia `parada_omitida`
+- ✅ Detección de pérdida de señal GPS (RF-15): 11,4 min de hueco → incidencia `perdida_senal`
+- ✅ Veredicto INCUMPLE automático (RF-16)
+- ✅ Recorrido real con resultado INCUMPLIMIENTO documentado para la defensa
+
+Evidencias en `docs/evidencias/`: `recorrido_vj2026_00083_20261129.txt`, `vj2026_00083_formulario_20261129.png`, `vj2026_00083_en_vivo_20261129.png`, `vj2026_00083_traccar_20261129.png`, `vj2026_00083_ajustes_finalizacion_20261129.png`. *(Faltan como archivos independientes: captura del mapa GPS del recorrido, pestaña Evaluación de calidad, lista de 4 incidencias e informe PDF).*

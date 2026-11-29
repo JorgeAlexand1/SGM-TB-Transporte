@@ -118,3 +118,59 @@ y mejoras).
    teléfono.
 7. Mejora sugerida a partir de los datos reales: ajustar la distancia estimada de cada ruta (la métrica 6 sale
    −24,7 % con datos simulados porque estos siguen la recta entre paradas).
+
+
+## 8. Actualización 29/11/2026 — Recorrido real VJ/2026/00083
+
+**Recorrido físico realizado el 29/11/2026, 11:30–11:53 ECT (ruta `prueba-erick`).**
+
+### Resumen de resultados verificados en `transporte_dev`
+
+| Dato | Valor |
+| :-- | :-- |
+| Viaje | VJ/2026/00083 (id=79) |
+| Inicio real | 11:30:40 ECT |
+| Llegada real | 11:53:24 ECT |
+| Duración | 22 min 44 s |
+| Finalización | **Automática por GPS** (`metodo_finalizacion = 'gps'`) ← RF-23 acreditado |
+| Paradas visitadas | 3 de 4 (Presidencial ✅, Río Cutuchi-UTA ❌, Av. Cervantes ✅, Estadio de Huachi ✅) |
+| Resultado | **INCUMPLE** (parada omitida detectada automáticamente) |
+| Incidencias | 4: perdida_senal (11,4 min), adelanto_parada (−6,6 min), parada_omitida, diferencia_tiempo |
+| Posiciones GPS | 20 reales (Traccar Client → Cloudflare Tunnel → Odoo) |
+
+### Qué acredita para los criterios de la rúbrica
+
+| Criterio | Estado | Nota |
+| :-- | :-: | :-- |
+| Act. 2 — Traccar Client + datos móviles/WiFi | ✅ | GPS real por túnel Cloudflare (cloudflared_gps Up durante el recorrido) |
+| Act. 3 — Integración Odoo–Traccar | ✅ | 20 posiciones reales, exactitud 100 %, completitud 100 % (D-11 ya aplicado) |
+| Act. 5 — ≥ 10 recorridos documentados | 🟡 | 12 completados (10 simulados + 2 reales); ambos reales con resultado INCUMPLE |
+| Act. 6 — Detección de reglas: parada omitida, pérdida señal | ✅ | 2 de las 9 reglas activadas en este recorrido real |
+| Def. — Finalización automática por GPS | ✅ | Primer recorrido real con `metodo_finalizacion = 'gps'` en `transporte_dev` |
+| Def. — Caso INCUMPLE para la defensa | ✅ | VJ/2026/00083 es el caso real de incumplimiento |
+| Def. — Caso CUMPLE para la defensa | ⛔ | Sigue pendiente: ningún recorrido real ha cumplido todas las paradas |
+
+### Recorridos no simulados en `transporte_dev` (actualizado 29/11)
+
+| Viaje | Estado | Resultado | Notas |
+| :-- | :-- | :-- | :-- |
+| VJ/2026/00001 | cancelled | incumple | Prueba funcional con curl; no válido como evidencia de campo |
+| VJ/2026/00002 | draft | sin_evaluar | Sin completar |
+| VJ/2026/00078 | scheduled | sin_evaluar | Programado, sin iniciar |
+| VJ/2026/00080 | completed | incumple | Jorge-prueba 1 (27/11); marcado manual de paradas |
+| **VJ/2026/00083** | **completed** | **incumple** | **Erick, 29/11; finalización GPS automática; evidencia principal** |
+
+### Evidencias organizadas en `docs/evidencias/` para `VJ/2026/00083`
+- ✅ Resumen verificado en BD: `recorrido_vj2026_00083_20261129.txt`
+- ✅ Captura del formulario completado: `vj2026_00083_formulario_20261129.png`
+- ✅ Captura de Buses en vivo: `vj2026_00083_en_vivo_20261129.png`
+- ✅ Captura de Traccar Server en línea: `vj2026_00083_traccar_20261129.png`
+- ✅ Captura de Ajustes (finalización automática activada): `vj2026_00083_ajustes_finalizacion_20261129.png`
+- ⛔ Faltan como archivos exportados: captura del mapa GPS del recorrido, pestaña Evaluación de calidad, vista de las 4 incidencias e informe PDF descargado de Odoo.
+
+### Recomendación para la defensa
+
+Para la demostración en vivo se recomienda:
+1. **Caso INCUMPLE:** VJ/2026/00083 (ya disponible en `transporte_dev`) — mostrar el formulario, la parada omitida, las 4 incidencias y el campo `metodo_finalizacion = Automática (GPS)`.
+2. **Caso CUMPLE con GPS real:** Programar y ejecutar un nuevo recorrido con la finalización automática activada, asegurando que el teléfono pase por todos los radios de las paradas con intervalo ≤ 30 s.
+3. Los recorridos simulados (VJ/2026/00066–00075) siguen disponibles para demostrar los KPIs y el dashboard.

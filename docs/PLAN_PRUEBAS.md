@@ -144,9 +144,7 @@ del dashboard trabajan sobre campos almacenados y escalan con el número de viaj
 | D-14 | La matriz y `REQUISITOS.md` conservaban criterios previos a la simplificación (capacidad > 0, solo buses «Disponibles», conductor obligatorio) y citaban 2 pruebas que ya no existían | Auditoría de trazabilidad del 28/11 | Matriz y requisitos actualizados (`TRAZABILIDAD.md`) |
 
 ## 6. Pendiente de ejecutar por el equipo (requiere hardware / servicios externos)
-- **Recorridos reales completos** con Traccar Client (≥ 1 que cumpla y ≥ 1 que incumpla), programados e iniciados en Odoo
-  *antes* de salir. Al 29/11 hay 1 356 posiciones reales en Odoo (497 antes de recuperar D-11) pero solo 8 asociadas a un recorrido, y los dos recorridos
-  «reales» son pruebas funcionales (`METRICAS.md` §5.1).
+- **Recorrido real completo con resultado CUMPLE** con Traccar Client, programado e iniciado en Odoo *antes* de salir. Al 29/11/2026 ya se ejecutó y documentó el recorrido físico **`VJ/2026/00083`** (ruta `prueba-erick`, `Bus - Erick`, 20 posiciones GPS reales por túnel Cloudflare, detección de 3 de 4 paradas, 1 parada omitida, 4 incidencias y **finalización automática por GPS**, resultado **INCUMPLE**; evidencia `docs/evidencias/recorrido_vj2026_00083_20261129.txt` y capturas `vj2026_00083_*_20261129.png`). Falta ejecutar al menos 1 recorrido físico real con resultado **CUMPLE**.
 - Pruebas controladas de conectividad PB-01, PB-02, PB-04–PB-06 con teléfono (`MEJORA_CONTINUA.md` §9.5). PB-03 ya está
   automatizada (CP-38); falta repetirla con un teléfono.
 - Evaluación de usabilidad con usuarios reales (no ejecutada; `MEJORA_CONTINUA.md` §10).

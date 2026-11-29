@@ -46,6 +46,7 @@
 | Incumple – parada omitida | Simulado «parada omitida» | El bus pasa a 110 m de una parada de radio 35 m: ni la muestra ni el tramo entran al radio |
 | Incumple – desvío | Simulado «desviación» (mapa del viaje) | ≥ 3 posiciones seguidas a más de 150 m del trazado (máx. ~450 m) |
 | Incumple – incompleto | Simulado «incompleto» | Destino no alcanzado → recorrido incompleto + 3 paradas omitidas |
+| Incumple – real (GPS, 29/11) | **`VJ/2026/00083`** (`prueba-erick`, `Bus - Erick`) | 20 posiciones GPS reales; detecta Presidencial, Av. Cervantes y Estadio de Huachi; omite Río Cutuchi-UTA; finaliza automáticamente por GPS (`metodo_finalizacion = gps`) con 4 incidencias (`perdida_senal`, `adelanto_parada`, `parada_omitida`, `diferencia_tiempo`) |
 | Ejemplo del enunciado | Prueba `test_cp05` / explicación | 08:15 programada, tolerancia 5, llegada 08:23 → retraso de 8 min |
 
 ## 3. Respuestas a las preguntas del enunciado
@@ -64,6 +65,6 @@
 | ¿Qué mejoras se realizaron? | `docs/MEJORA_CONTINUA.md`: geocerca por tramo (detección correcta 90 % → 100 %), estándar de 30 s, pruebas de interfaz que ya no se saltan, mapas sin CDN y refactor de las reglas (complejidad 46 → ≤ 15) |
 
 ## 4. Pruebas y calidad (para la exposición)
-`bash scripts/ejecutar_pruebas.sh` → 128 pytest + 102 pruebas Odoo + rendimiento + 7 de interfaz (navegador real)
-+ 2 de integración en vivo con Traccar; matriz en `docs/PLAN_PRUEBAS.md`; ISO 25010 y SonarQube (Quality Gate
-aprobado, 0 bugs, 0 vulnerabilidades) en `docs/CALIDAD_SOFTWARE.md`.
+`bash scripts/ejecutar_pruebas.sh` → 175 pytest + 165 pruebas Odoo + rendimiento + 7 de interfaz (navegador real)
++ 3 de integración en vivo con Traccar; matriz en `docs/PLAN_PRUEBAS.md`; ISO 25010 y SonarQube (Quality Gate
+aprobado, 0 bugs, 0 vulnerabilidades, análisis del 28/11) en `docs/CALIDAD_SOFTWARE.md`.

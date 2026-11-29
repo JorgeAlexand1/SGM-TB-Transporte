@@ -22,7 +22,7 @@ Abreviaturas de módulos: `core` = `transporte_core`, `gps` = `transporte_gps_tr
 | 2 | Recepción por **datos móviles**, no solo Wi-Fi | RNF-11 | Envío con el Wi-Fi apagado | Igual | — | El servidor no puede distinguir datos móviles de otra red externa: falta la captura A2-05 del teléfono (`GUIA_CLIENTE_CELULAR.md` §7) | 🟡 |
 | 3 | Asociar dispositivo GPS ↔ vehículo | RF-02 | Un dispositivo en un solo bus; id ≥ 0 | `gps/models/fleet_vehicle.py` (`traccar_device_id`) | tests GPS | Dispositivos 1, 2 y 3 → TB-DEMO-01/02/03. El 4 no reportó y TB-DEMO-04 no tiene id | ✅ |
 | 3 | Última posición, fecha y hora | RF-08 | Sin posiciones en > 5 min → «sin señal» | `gps/models/fleet_vehicle.py` (`_actualizar_estado_senal`), `ui/models/transporte_en_vivo.py` | CP-22, tests GPS | Inicio y Buses en vivo | ✅ |
-| 3 | Historial de posiciones | RF-09 | Posición asociada al viaje en curso | `gps/models/gps_posicion.py` | tests GPS | 497 posiciones reales en Odoo | ✅ |
+| 3 | Historial de posiciones | RF-09 | Posición asociada al viaje en curso | `gps/models/gps_posicion.py` | tests GPS | 1 536 posiciones reales en Odoo (20 asociadas a `VJ/2026/00083`) | ✅ |
 | 3 | Recorridos realizados; registrar información en Odoo | RF-09, RF-10 | Paradas por geocerca | `gps/models/transporte_viaje.py`, `gps/lib/geo_utils.py` | CP-12, CP-24 | — | ✅ |
 | 3 | Posición y recorrido sobre un mapa | RF-19 | Trazado, paradas y estado | `gps/static/src/js/gps_map.js`, `cal/static/src/js/mapa_rutas.js`, `ui/static/src/js/en_vivo.js` | CP-17, CP-25, CP-27 (navegador) | Capturas `docs/presentacion/img/` (datos simulados) | ✅ |
 | 3 | Evitar duplicados | RF-07, RNF-04 | 0 duplicados | UNIQUE `traccar_position_id`; ventana con 1 min de solape | CP-14, CP-24 | 0 duplicados en `transporte_dev` (también tras recuperar 859 posiciones el 29/11, CP-41); 1 724 descartados en las sincronizaciones de noviembre | ✅ |
@@ -33,10 +33,10 @@ Abreviaturas de módulos: `core` = `transporte_core`, `gps` = `transporte_gps_tr
 | 4 | ≥ 3 rutas con origen, destino, **distancia estimada** y horarios | RF-03 | Distancia estimada ≥ 0 | `core/models/transporte_ruta.py` | CP-02 | 3 rutas DEMO con origen/destino y tiempo; **distancia estimada 0** en las tres | 🟡 |
 | 4 | ≥ 4 puntos de control por ruta con coordenadas y horario | RF-04, RF-05 | Coordenadas válidas, radio > 0 | `core/models/transporte_parada.py`, `transporte_ruta_parada` | CP-03 | 7, 6 y 5 paradas en las rutas DEMO | ✅ |
 | 4 | Asignar ruta a vehículo en fecha y horario; un bus en varias rutas | RF-06 | Sin solapamientos del mismo bus | `core/models/transporte_viaje.py` | CP-04, CP-29–31 | Cada bus simulado hizo las 3 rutas | ✅ |
-| 4 | Iniciar y finalizar recorridos: el administrador inicia; el GPS finaliza al llegar a la última parada (decisión del 29/11) | RF-06, RF-23 | Llegada real = hora GPS; sin cierres accidentales ni por posiciones antiguas, fuera de orden, duplicadas o provisionales; misma evaluación que la manual | `gps/models/transporte_viaje.py` (`_intentar_finalizacion_automatica`), `gps/lib/finalizacion.py`, `core/models/transporte_viaje.py` (`_completar_recorrido`) | CP-42–CP-48 | Pruebas automatizadas (29/11, 0 fallos). Desplegado en `transporte_dev` el 29/11 con la función **desactivada** hasta la prueba física supervisada | ✅ código · 🟡 campo |
+| 4 | Iniciar y finalizar recorridos: el administrador inicia; el GPS finaliza al llegar a la última parada (decisión del 29/11) | RF-06, RF-23 | Llegada real = hora GPS; sin cierres accidentales ni por posiciones antiguas, fuera de orden, duplicadas o provisionales; misma evaluación que la manual | `gps/models/transporte_viaje.py` (`_intentar_finalizacion_automatica`), `gps/lib/finalizacion.py`, `core/models/transporte_viaje.py` (`_completar_recorrido`) | CP-42–CP-48 | Pruebas automatizadas (29/11, 0 fallos). Desplegado en `transporte_dev` y **verificado en campo** con `VJ/2026/00083` (`metodo_finalizacion = 'gps'`, 29/11, `evidencias/recorrido_vj2026_00083_20261129.txt`) | ✅ |
 | 5 | Conservar vehículo, ruta, fecha, coordenadas, velocidad, horas programadas y reales, distancias, paradas e incidencias | RF-09–RF-16 | Campos en el recorrido | `core` + `cal/models/transporte_viaje.py` | CP-13 | Formulario de recorrido, pestaña «Evaluación de calidad» | ✅ |
 | 5 | ≥ 10 recorridos documentados, normales e incumplimientos | RF-21 | Simulados identificados como tales | `cal/wizard/simulacion.py`, `cal/lib/simulador.py` | CP-13 | 10 simulados (8 escenarios), marcados SIMULADO | ✅ |
-| 5 | Pruebas de seguimiento **con teléfonos** | — | Recorridos reales evaluados | — | — | Solo 2 recorridos no simulados y ambos son pruebas funcionales (`METRICAS.md` §5.1). Las 497 posiciones reales no están asociadas a recorridos salvo 8 | 🟡 |
+| 5 | Pruebas de seguimiento **con teléfonos** | — | Recorridos reales evaluados | — | — | `VJ/2026/00083` (29/11, GPS real, `INCUMPLE`, finalización automática) + `VJ/2026/00080` (27/11, manual, `INCUMPLE`). Falta 1 recorrido real con resultado `CUMPLE` | 🟡 |
 | 6 | Retrasos, paradas omitidas, desvíos, incompletos, tiempo estimado vs real, pérdida de señal | RF-11–RF-15 | Ejemplo 08:15 + 5 → 08:23 = 8 min | `cal/lib/reglas.py` (una función por regla) | CP-05–CP-10b | 38 incidencias automáticas | ✅ |
 | 6 | Tolerancias definidas y justificadas; radio de proximidad; corredor | RF-22 | Cambiar tolerancia y reevaluar | `cal/models/res_config_settings.py` | CP-15 | `METRICAS.md` §2 | ✅ |
 | 7 | 8 métricas de transporte con fórmula, fuente, unidad, resultado e interpretación | RF-17 | Coinciden con los registros | `cal/lib/reglas.py`, `cal/models/transporte_calidad_dashboard.py` | CP-11, CP-20 | `METRICAS.md` §3 y §5 (dashboard = SQL el 28/11) | ✅ |
@@ -72,8 +72,8 @@ Abreviaturas de módulos: `core` = `transporte_core`, `gps` = `transporte_gps_tr
 | Sin dashboards estáticos | ✅ | CP-11, `test_dashboard_se_actualiza_con_nuevos_recorridos` |
 | Sin datos ficticios presentados como reales | ✅ | Simulados marcados y filtrables. Los 2 recorridos «reales» se documentan como pruebas funcionales (`METRICAS.md` §5.1) |
 | Métricas comprobables | ✅ | `METRICAS.md` §4 y §5 (SQL = dashboard) |
-| Demostrar con GPS obtenido mediante Traccar Client | 🟡 | Hay posiciones reales; falta un recorrido real completo programado e iniciado en Odoo |
-| Un caso de cumplimiento y uno de incumplimiento | 🟡 | Simulados: sí. Reales: VJ/2026/00080 incumple (prueba manual); falta un cumplimiento real por GPS |
+| Demostrar con GPS obtenido mediante Traccar Client | ✅ | `VJ/2026/00083` (29/11): 20 posiciones reales del teléfono, 3/4 paradas detectadas y finalización automática por GPS |
+| Un caso de cumplimiento y uno de incumplimiento | 🟡 | Incumplimiento real acreditado: `VJ/2026/00083` (GPS real). Simulados: sí. Falta 1 cumplimiento real por GPS |
 
 ## 4. Mejoras opcionales (no exigidas)
 
@@ -91,11 +91,9 @@ Abreviaturas de módulos: `core` = `transporte_core`, `gps` = `transporte_gps_tr
 
 1. ~~**D-11**~~: corregido, verificado en una copia y **aplicado en `transporte_dev` el 29/11/2026** (`MEJORA_CONTINUA.md`
    §13.5.1, CP-41). Falta solo la PB-03 física con el teléfono (punto 5).
-1b. ~~Desplegar roles, consulta pública y finalización automática en `transporte_dev`~~: **desplegado el 29/11**
-   (`evidencias/despliegue_roles_transporte_dev_20261129.txt`; finalización automática desactivada). Falta activarla y
-   probarla en un recorrido físico supervisado.
-2. Recorridos reales completos con el teléfono: al menos uno que cumpla y uno que incumpla, programados e **iniciados en
-   Odoo antes de salir**, con la configuración del §8.5 y el servidor sin suspensión (§9.6).
-3. Captura A2-05 (datos móviles) y A3.
-4. Distancia vial de las rutas usadas en la defensa.
-5. Pruebas controladas PB-01 a PB-06.
+1b. ~~Desplegar roles, consulta pública y finalización automática en `transporte_dev`~~: **desplegado y probado en campo**
+   con `VJ/2026/00083` el 29/11 (`evidencias/recorrido_vj2026_00083_20261129.txt`).
+2. **Al menos 1 recorrido real completo con resultado `CUMPLE`** con el teléfono, programado e **iniciado en Odoo antes de salir** (el caso de incumplimiento real ya está acreditado con `VJ/2026/00083`).
+3. Captura A2-05 (datos móviles) y A3, más las capturas faltantes de `VJ/2026/00083` (mapa GPS, Evaluación de calidad, incidencias e informe PDF).
+4. Distancia vial de las rutas DEMO usadas en la defensa (MT-06).
+5. Pruebas controladas PB-01 a PB-06 y re-ejecución final de SonarQube sobre `b927df7` cuando el usuario genere un token.
