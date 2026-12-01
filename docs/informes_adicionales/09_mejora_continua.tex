@@ -1,0 +1,1004 @@
+\documentclass{article}
+
+\usepackage[spanish]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[letterpaper,top=2cm,bottom=5cm,left=3cm,right=3cm,marginparwidth=1.75cm]{geometry}
+
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{placeins}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[colorlinks=true, allcolors=blue]{hyperref}
+\usepackage{amssymb,stackengine}
+\usepackage{fancyhdr}
+\usepackage{multicol}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    keywordstyle=\color{blue!70!black},
+    commentstyle=\color{green!45!black},
+    stringstyle=\color{orange!65!black},
+    showstringspaces=false,
+    literate=
+        {á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+        {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+        {ñ}{{\~n}}1 {Ñ}{{\~N}}1 {ü}{{\"u}}1 {Ü}{{\"U}}1
+        {¿}{{?`}}1 {¡}{{!`}}1 {–}{{--}}1 {—}{{---}}1
+}
+
+\pagestyle{fancy}
+\setlength{\parindent}{0pt}
+\newcommand{\checkedbox}{\stackinset{c}{0pt}{c}{0pt}{\checkmark}{$\square$}}
+
+\fancyhf{}
+\setlength{\headheight}{70pt}
+
+\fancyhead[C]{%
+    \begin{minipage}[c]{2.5cm}
+        \centering
+        \includegraphics[width=2.2cm]{imagenes/uta.png}
+    \end{minipage}%
+    \hfill
+    \begin{minipage}[c]{8cm}
+        \centering
+        \small {\textbf{UNIVERSIDAD TÉCNICA DE AMBATO}} \\[0.1cm]
+        \scriptsize \textit{FACULTAD DE INGENIERÍA EN SISTEMAS, ELECTRÓNICA E INDUSTRIAL} \\[0.1cm]
+        \scriptsize \textbf{PERIODO ACADÉMICO: ENERO - JULIO 2026}
+    \end{minipage}%
+    \hfill
+    \begin{minipage}[c]{2.5cm}
+        \centering
+        \includegraphics[width=2.2cm]{imagenes/fisei.png}
+    \end{minipage}%
+}
+
+\begin{document}
+
+\begin{center}
+    {\large \textbf{TAREA DE INVESTIGACIÓN — INFORME 09}} \\
+\end{center}
+
+\section{Portada}
+
+\begin{flushleft}
+\begin{tabular}{ l l }
+    \textbf{Alumnos participantes:} & Aguilar Erick \\
+    & Falcon Alejandro \\
+    & Mariño Jaim \\
+    & Sailema Jorge \\
+    \textbf{Carrera:} & Software \\
+    \textbf{Nivel y Paralelo:} & 7mo - A \\
+    \textbf{Asignatura:} & Gestión de Calidad del Software \\
+    \textbf{Docente:} & Ing. Alex Maigua Mg. \\
+    \textbf{Tema:} & Mejora continua en SGM-TB: Ishikawa, análisis de Pareto, benchmarking y tres ciclos PDCA \\
+\end{tabular}
+\end{flushleft}
+
+%------------------------------------------------
+
+\section{Objetivos}
+
+\subsection{Objetivo General}
+
+Aplicar sistemáticamente herramientas clásicas de gestión de la calidad —diagrama causa-efecto de Ishikawa, análisis de Pareto, \textit{benchmarking} y ciclos iterativos PDCA (\textit{Plan-Do-Check-Act})— sobre los defectos técnicos, procesos de verificación y experiencia de usuario del sistema SGM-TB, demostrando mejoras medibles antes y después de cada intervención.
+
+\subsection{Objetivos Específicos}
+
+\begin{itemize}
+    \item Identificar y descomponer mediante un diagrama de Ishikawa en seis categorías (6M) las causas raíz del defecto de mayor impacto (\texttt{D-01}: paradas visitadas registradas falsamente como omitidas).
+    \item Priorizar los defectos de software (\texttt{D-01} a \texttt{D-10}) y las incidencias operativas del servicio mediante tablas de Pareto ponderadas por severidad, alcance y frecuencia acumulada.
+    \item Ejecutar y medir empíricamente el \textbf{Ciclo PDCA 1} implementando la geocerca por tramo interpolado y estandarizando el intervalo de \textit{Traccar Client} a $\le \SI{30}{s}$ (\texttt{medir\_deteccion\_paradas.py}).
+    \item Ejecutar el \textbf{Ciclo PDCA 2} corrigiendo la omisión silenciosa de pruebas UI (\texttt{D-07}), la dependencia CDN en mapas (\texttt{D-08}), la complejidad cognitiva en SonarQube y añadiendo pruebas en vivo contra Traccar 6.17.0.
+    \item Ejecutar el \textbf{Ciclo PDCA 3} aplicando \textit{benchmarking} contra Moovit para crear la pantalla \textit{En vivo}, reduciendo el esfuerzo de consulta de 3+ pasos a 2 clics con indicador de confianza.
+\end{itemize}
+
+%------------------------------------------------
+
+\section{Introducción}
+
+La mejora continua constituye el eje dinamizador de cualquier sistema de gestión de calidad moderno, pues transforma los hallazgos de las pruebas y la retroalimentación operativa en acciones correctivas verificadas con datos \cite{deming1986, juran1999}. Conforme al Criterio 9 de la rúbrica de evaluación (\textit{Mejora continua}, ponderación 5/100 puntos), el equipo debe identificar problemas reales, aplicar herramientas como Ishikawa \cite{ishikawa1985}, Pareto y PDCA cuando corresponda, implementar correcciones concretas y verificar cuantitativamente su efectividad.
+
+Durante el desarrollo y validación de SGM-TB, emergieron tres problemáticas de distinto orden: (1) una falla algorítmica severa en la detección de paradas cuando los reportes GPS llegan con intervalos amplios (\texttt{D-01}); (2) una falsa sensación de cobertura y deuda técnica latente por pruebas de navegador saltadas en silencio (\texttt{D-07}), dependencia de CDN en mapas (\texttt{D-08}) y alta complejidad cognitiva en funciones centrales; y (3) fricción de usabilidad percibida por el equipo al intentar responder una pregunta simple del pasajero («¿dónde va el bus y cuándo llega?»). El presente informe documenta de manera íntegra el análisis causa-efecto, las matrices de Pareto, los tres ciclos PDCA ejecutados y los resultados experimentales registrados en \texttt{docs/evidencias/pdca\_deteccion\_paradas.csv}.
+
+%------------------------------------------------
+
+\section{Desarrollo}
+
+\subsection{Marco Metodológico de Mejora Continua Aplicado en SGM-TB}
+
+La mejora continua en SGM-TB se articula mediante el ciclo de Deming (**PDCA**: \textit{Plan-Do-Check-Act}) \cite{deming1986}, complementado con herramientas estadísticas y causales clásicas de calidad total:
+\begin{enumerate}
+    \item \textbf{Diagrama Causa--Efecto de Ishikawa (6M) \cite{ishikawa1985}:} permite estructurar sistemáticamente todas las hipótesis de falla técnica, instrumental, humana y del entorno antes de intervenir el código.
+    \item \textbf{Análisis de Pareto (Regla 80/20) \cite{juran1999}:} cuantifica la severidad multiplicada por el alcance de cada defecto y la frecuencia acumulada de incidencias operativas para priorizar intervenciones de máximo retorno.
+    \item \textbf{Benchmarking competitivo:} compara la experiencia de usuario interna frente a referentes consolidados de movilidad urbana (Moovit) para detectar brechas de usabilidad.
+    \item \textbf{Validación cuantitativa Antes/Después:} exige que cada ciclo PDCA mida empíricamente una línea base previa, ejecute el cambio y verifique los resultados post-implementación con scripts reproducibles y pruebas automatizadas que prevengan regresiones.
+\end{enumerate}
+
+\subsubsection{Criterios Cuantitativos de Priorización (Severidad $\times$ Alcance)}
+
+Para construir la matriz de Pareto de defectos con objetividad reproducible, el equipo definió dos escalas discretas de 1 a 5:
+\begin{itemize}
+    \item \textbf{Escala de Severidad (1--5):}
+    \begin{itemize}
+        \item \textbf{5 (Crítica):} invalida métricas centrales o impide la operación del servidor (\texttt{D-01}, \texttt{D-05}).
+        \item \textbf{4 (Alta):} oculta fallos de interfaz, bloquea un rol completo o inutiliza mapas sin Internet (\texttt{D-07}, \texttt{D-02}, \texttt{D-08}).
+        \item \textbf{3 (Media):} contamina posición actual con simulación o deforma diseño visual de pantalla (\texttt{D-03}, \texttt{D-09}).
+        \item \textbf{2 (Baja-Media):} interpretación errónea de regla o campo calculado desactualizado (\texttt{D-06}, \texttt{D-10}).
+        \item \textbf{1 (Menor):} falla de serialización RPC puntual o estilo (\texttt{D-04}).
+    \end{itemize}
+    \item \textbf{Escala de Alcance (1--5):}
+    \begin{itemize}
+        \item \textbf{5:} afecta al 100\% de los recorridos con muestreo largo o a toda la suite UI.
+        \item \textbf{3--4:} afecta a todo un perfil de usuario, despliegue o entorno sin conexión.
+        \item \textbf{1--2:} afecta a un endpoint, pantalla específica o campo aislado.
+    \end{itemize}
+\end{itemize}
+
+\subsection{Identificación del Problema Principal y Diagrama de Ishikawa (6M)}
+
+Durante las pruebas del escenario de \textit{muestreo disperso} (teléfono reportando cada \SI{120}{s}--\SI{300}{s}), el sistema clasificó erróneamente como \textbf{omitidas} paradas físicas por las que el autobús había transitado normalmente (\texttt{D-01}). Este defecto distorsionaba tres KPIs críticos (\textit{\% paradas cumplidas}, \textit{\% cumplimiento de rutas} y \textit{\% detección correcta}) y generaba falsas incidencias de \textit{Parada omitida} y \textit{Recorrido incompleto}.
+
+El problema obedece a una limitación geométrica fundamental: a una velocidad urbana de \SI{20}{km/h} ($\SI{5,56}{m/s}$), en un intervalo de \SI{120}{s} el bus avanza \SI{667}{m} y en el valor por defecto de Traccar Client (\SI{300}{s}) avanza \SI{1667}{m}, por lo que rara vez una muestra puntual cae dentro de una geocerca circular de \SI{35}{m}. Aplicando la metodología de Kaoru Ishikawa \cite{ishikawa1985}, se clasificaron doce causas potenciales en seis familias:
+
+\begin{table}[H]
+\centering
+\caption{Descomposición causa--efecto (Ishikawa 6M) del defecto \texttt{D-01}.}
+\label{tab:ishikawa_6m}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.0cm} X p{3.2cm}}
+\toprule
+Categoría (6M) & Causas identificadas en SGM-TB & Prioridad / Estado \\
+\midrule
+Método & \textbf{M1:} La geocerca evalúa únicamente muestras puntuales y no el tramo recorrido entre muestras. \textbf{M2:} Ausencia de interpolación temporal del instante de paso. & Causa raíz prioritaria (corregida en PDCA 1) \\
+\addlinespace
+Medición & \textbf{D1:} Intervalo por defecto de \textit{Traccar Client} de \SI{300}{s}. \textbf{D2:} Error GNSS del teléfono (\SI{5}{m}--\SI{20}{m}). & Causa raíz prioritaria (estandarizada a \SI{30}{s}) \\
+\addlinespace
+Máquina / Dispositivo & \textbf{Q1:} Ahorro de batería del sistema operativo móvil retrasa envíos. \textbf{Q2:} Microcortes de cobertura 4G/5G. & Mitigada en guía operativa (\textit{Sin restricciones}) \\
+\addlinespace
+Material / Referencia & \textbf{T1:} Radio de parada ajustado (\SI{30}{m}--\SI{35}{m}). \textbf{T2:} Paradas ubicadas en giros cerrados. & Causa residual mitigada con radio \SI{50}{m} en giros \\
+\addlinespace
+Mano de obra & \textbf{P1:} Conductor no se detiene si no hay pasajeros esperando. \textbf{P2:} Configuración no estandarizada del cliente móvil. & Estandarizada mediante checklist \texttt{PASOS\_TRACCAR.md} \\
+\addlinespace
+Entorno & \textbf{E1:} Velocidades $> \SI{30}{km/h}$ en avenidas rápidas. \textbf{E2:} Rebote de señal (\textit{multipath}) entre edificios. & Mitigada aumentando radio en avenidas rápidas \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Análisis Profundo de Causas Raíz por Rama Ishikawa}
+
+Complementando la Tabla~\ref{tab:ishikawa_6m}, se detalla el mecanismo físico y de software mediante el cual cada causa priorizada producía falsas omisiones de paradas:
+
+\begin{itemize}
+    \item \textbf{Causa M1 y M2 (Método de geocerca puntual sin interpolación):} el algoritmo original verificaba únicamente si la distancia Haversine entre una muestra discreta $P_t$ y la parada $S$ cumplía $d(P_t, S) \le r$. Cuando el bus cruza el círculo de la parada entre $t-1$ y $t$, la muestra $P_{t-1}$ queda antes de entrar y la muestra $P_t$ después de salir; ambas caen fuera del radio, provocando que una parada efectivamente visitada quede en estado \texttt{pendiente} y pase a \texttt{omitida} al concluir el viaje.
+    \item \textbf{Causa D1 y P2 (Intervalo por defecto de \SI{300}{s} en Traccar Client):} la aplicación móvil instala por defecto una frecuencia de reporte de 300 segundos (5 minutos). A velocidades urbanas promedio de \SI{20}{km/h}--\SI{35}{km/h}, cada intervalo equivale a \SI{1,67}{km}--\SI{2,92}{km}, distancia mayor que la separación entre paradas consecutivas, haciendo que incluso segmentos rectos entre muestras crucen en diagonal lejos de curvas urbanas.
+    \item \textbf{Causa T2 y E1 (Paradas en giros cerrados de vías rápidas):} en rutas con cambios abruptos de dirección (como \texttt{DEMO-PAR-10} en \texttt{DEMO-RUT-02}), una línea recta trazada entre una muestra previa y una posterior al giro recorta la esquina geométrica, manteniéndose a más de \SI{30}{m}--\SI{40}{m} de la parada aunque el vehículo haya pasado exactamente sobre ella.
+\end{itemize}
+
+\subsubsection{Análisis del Pareto Operativo de Incidencias en Servicio}
+
+Adicionalmente al Pareto de defectos de desarrollo, SGM-TB incorpora el cálculo automático de Pareto directamente en su motor analítico (\texttt{reglas.pareto()} y gráfico combinado del Dashboard). Sobre el conjunto de los 10 recorridos demostrativos evaluados (22 incidencias totales), la distribución acumulada revela los focos prioritarios de acción operativa:
+
+\begin{table}[H]
+\centering
+\caption{Distribución Pareto de incidencias operativas detectadas en los 10 recorridos de prueba.}
+\label{tab:pareto_operativo}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{4.2cm} r r r X}
+\toprule
+Tipo de incidencia & Frecuencia & \% Parcial & \% Acumulado & Implicación para gestión del transporte \\
+\midrule
+Retraso en parada & 11 & 50,0\% & \textbf{50,0\%} & Principal fuente de insatisfacción; concentrada en escenarios de salida tardía y congestión. \\
+Parada omitida & 4 & 18,2\% & \textbf{68,2\%} & Asociada a desvío parcial de paradas intermedias o recorridos cerrados anticipadamente. \\
+Retraso en llegada & 2 & 9,1\% & \textbf{77,3\%} & Consecuencia acumulada de demoras en tramos intermedios sin recuperación. \\
+Otras (salida, duración, desvío, incompleto, señal) & 5 & 22,7\% & 100,0\% & Eventos puntuales de menor frecuencia pero alto impacto individual. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Este análisis demuestra que atacar los retrasos en puntos de control intermedios y el cumplimiento estricto de paradas resuelve casi el 70\% de las incidencias del servicio universitario.
+
+\subsubsection{Árbol Causa--Efecto Detallado de las Doce Causas del Diagrama de Ishikawa}
+
+Cada una de las seis ramas del diagrama de Ishikawa para \texttt{D-01} (\textit{paradas visitadas registradas como omitidas}) se desglosa en causas primarias y mecanismos de control asociados:
+\begin{enumerate}
+    \item \textbf{Método:}
+    \begin{itemize}
+        \item \textit{M1:} geocerca evalúa solo la muestra puntual sin considerar el segmento recorrido.
+        \item \textit{M2:} ausencia de interpolación temporal del instante más cercano al paso por la parada.
+    \end{itemize}
+    \item \textbf{Medición:}
+    \begin{itemize}
+        \item \textit{D1:} intervalo por defecto de \textit{Traccar Client} igual a \SI{300}{s} (5 minutos).
+        \item \textit{D2:} imprecisión natural del receptor GNSS en teléfonos comerciales (\SI{5}{m}--\SI{20}{m}).
+    \end{itemize}
+    \item \textbf{Máquina / Dispositivo:}
+    \begin{itemize}
+        \item \textit{Q1:} políticas agresivas de ahorro de batería en Android/iOS posponen o detienen reportes en segundo plano.
+        \item \textit{Q2:} pérdidas intermitentes de cobertura celular 4G/5G en zonas densas.
+    \end{itemize}
+    \item \textbf{Material / Datos de referencia:}
+    \begin{itemize}
+        \item \textit{T1:} radio de detección estrecho (\SI{30}{m}--\SI{35}{m}) sin holgura para velocidad vehicular.
+        \item \textit{T2:} paradas ubicadas exactamente en vértices de giros cerrados.
+    \end{itemize}
+    \item \textbf{Mano de obra / Personas:}
+    \begin{itemize}
+        \item \textit{P1:} el conductor atraviesa la parada sin detenerse cuando no hay ascenso ni descenso de estudiantes.
+        \item \textit{P2:} configuración heterogénea o no estandarizada de la app móvil entre integrantes.
+    \end{itemize}
+    \item \textbf{Entorno:}
+    \begin{itemize}
+        \item \textit{E1:} velocidades de circulación superiores a \SI{30}{km/h} en tramos de avenida rápida.
+        \item \textit{E2:} rebote de señal satelital (\textit{multipath}) provocado por edificaciones altas.
+    \end{itemize}
+\end{enumerate}
+
+\subsubsection{Escenarios Sintéticos de Prueba en \texttt{lib/simulador.py} para Validación PDCA}
+
+El generador determinista \texttt{addons/transporte\_calidad/lib/simulador.py} formalizó los ocho escenarios de falla y operación normal que alimentaron la validación de los ciclos PDCA 1 y 2:
+
+\begin{lstlisting}[language=Python, caption={Definición de escenarios y plan de 10 recorridos en addons/transporte\_calidad/lib/simulador.py.}]
+ESCENARIOS = {
+    'puntual': ('Recorrido normal dentro de tolerancias', set()),
+    'atrasado': ('Salida 10 min tarde: todo el recorrido desplazado',
+                 {'retraso_inicio', 'retraso_parada', 'retraso_llegada'}),
+    'congestion': ('Salida puntual, trafico lento (x1.5 en todos los tramos)',
+                   {'retraso_parada', 'retraso_llegada', 'diferencia_tiempo'}),
+    'parada_omitida': ('El bus no entra a la parada intermedia (pasa a 110 m)',
+                       {'parada_omitida'}),
+    'desviacion': ('Desvio de hasta 450 m fuera del corredor entre 2a y 3a parada',
+                   {'desviacion_ruta'}),
+    'incompleto': ('El recorrido termina a mitad de ruta',
+                   {'recorrido_incompleto', 'parada_omitida'}),
+    'perdida_senal': ('El telefono deja de reportar 5 min en mitad de un tramo',
+                      {'perdida_senal'}),
+    'muestreo_disperso': ('Recorrido puntual reportado cada 120 s', set()),
+}
+
+PLAN_DIEZ = [
+    ('puntual', 0, 0, (6, 30), 15),
+    ('puntual', 1, 1, (6, 30), 15),
+    ('puntual', 2, 0, (8, 0), 15),
+    ('atrasado', 0, 1, (8, 0), 15),
+    ('congestion', 1, 0, (10, 0), 15),
+    ('parada_omitida', 2, 1, (10, 0), 15),
+    ('desviacion', 0, 0, (12, 0), 15),
+    ('incompleto', 1, 1, (12, 0), 15),
+    ('perdida_senal', 2, 0, (14, 0), 15),
+    ('muestreo_disperso', 0, 1, (14, 0), 120),
+]
+\end{lstlisting}
+
+\subsection{Análisis de Pareto: Defectos de Software e Incidencias Operativas}
+
+Siguiendo el principio de Pareto (80/20) de Juran \cite{juran1999}, se evaluaron todos los defectos descubiertos durante el desarrollo (\texttt{D-01} a \texttt{D-10}) asignando una puntuación de impacto igual a $\text{Severidad }(1\text{--}5) \times \text{Alcance }(1\text{--}5)$.
+
+\begin{table}[H]
+\centering
+\caption{Tabla de Pareto ponderada de defectos de software (\texttt{docs/MEJORA\_CONTINUA.md §3.1}).}
+\label{tab:pareto_defectos}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{1.2cm} X r r r r r}
+\toprule
+ID & Defecto identificado & Sev. & Alc. & Punt. & \% & \% Acum. \\
+\midrule
+D-01 & Paradas visitadas marcadas omitidas (intervalo GPS largo) & 5 & 5 & 25 & 22,9 & \textbf{22,9} \\
+D-07 & Pruebas de navegador saltadas en silencio & 4 & 5 & 20 & 18,3 & \textbf{41,3} \\
+D-05 & Servidor sin ruta de addons (\texttt{odoo.conf} vacío) & 5 & 3 & 15 & 13,8 & \textbf{55,0} \\
+D-02 & Rol \textit{Consulta} sin permiso de lectura en buses & 4 & 3 & 12 & 11,0 & \textbf{66,1} \\
+D-08 & Mapas dependientes de CDN (en blanco sin Internet) & 4 & 3 & 12 & 11,0 & \textbf{77,1} \\
+D-03 & Última posición del bus podía ser simulada & 3 & 2 & 6 & 5,5 & 82,6 \\
+D-09 & Mapa de rutas con diseño roto en contenedor flex & 3 & 2 & 6 & 5,5 & 88,1 \\
+D-06 & Pérdida de señal tratada como incumplimiento & 2 & 2 & 4 & 3,7 & 91,7 \\
+D-10 & \texttt{@api.depends} perdido en \texttt{\_compute\_trazado\_puntos} & 2 & 2 & 4 & 3,7 & 95,4 \\
+D-04 & \texttt{registrar()} no serializable por XML/JSON-RPC & 1 & 1 & 1 & 0,9 & 96,3 \\
+Otros & Avisos menores de formato e imports & 1 & 4 & 4 & 3,7 & 100,0 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Los tres primeros defectos (\texttt{D-01}, \texttt{D-07}, \texttt{D-05}) concentran el \textbf{55,0\%} del impacto, y sumando \texttt{D-02} y \texttt{D-08} se alcanza el \textbf{77,1\%}. Paralelamente, en el plano operativo del transporte, el Pareto en vivo del dashboard sobre los 10 recorridos demostrativos reveló que \textit{Retraso en parada} concentra el \textbf{50\%} de las 22 incidencias y junto con \textit{Parada omitida} (18\%) alcanza el \textbf{68\% acumulado}, orientando el esfuerzo de gestión hacia la puntualidad en puntos intermedios.
+
+\subsection{Código Fuente Verificado del Experimento PDCA 1 (\texttt{medir\_deteccion\_paradas.py})}
+
+Para evitar decisiones basadas en intuiciones, el equipo desarrolló el script reproducible \texttt{scripts/medir\_deteccion\_paradas.py}, el cual ejecuta 60 recorridos sintéticos (20 repeticiones con desfase aleatorio de inicio sobre las 3 rutas DEMO a \SI{20}{km/h}) para cada combinación de intervalo de reporte e implementación de geocerca (\texttt{punto} vs. \texttt{segmento}):
+
+\begin{lstlisting}[language=Python, caption={Implementación íntegra del experimento de línea base y comprobación PDCA 1 en scripts/medir\_deteccion\_paradas.py.}]
+RUTAS = {
+    'DEMO-RUT-01': [
+        (-1.2384, -78.6215, 35, 0), (-1.2423, -78.6254, 30, 8),
+        (-1.2471, -78.6298, 40, 16), (-1.2515, -78.6332, 30, 23),
+        (-1.2560, -78.6375, 35, 30), (-1.2612, -78.6410, 45, 38),
+        (-1.2685, -78.6470, 50, 45),
+    ],
+    'DEMO-RUT-02': [
+        (-1.2440, -78.6120, 40, 0), (-1.2505, -78.6185, 35, 7),
+        (-1.2471, -78.6298, 40, 15), (-1.2560, -78.6375, 35, 22),
+        (-1.2580, -78.6240, 30, 29), (-1.2685, -78.6470, 50, 35),
+    ],
+    'DEMO-RUT-03': [
+        (-1.2330, -78.6280, 40, 0), (-1.2384, -78.6215, 35, 9),
+        (-1.2505, -78.6185, 35, 20), (-1.2612, -78.6410, 45, 31),
+        (-1.2720, -78.6520, 50, 40),
+    ],
+}
+INTERVALOS = [10, 15, 30, 60, 90, 120, 180, 300]
+
+def tiempos_por_velocidad(ruta, velocidad_kmh):
+    t, tiempos = 0.0, [0.0]
+    for (la1, lo1, _r1, _t1), (la2, lo2, _r2, _t2) in zip(ruta, ruta[1:]):
+        t += geo_utils.haversine_m(la1, lo1, la2, lo2) / 1000.0 / velocidad_kmh * 60.0
+        tiempos.append(t)
+    return tiempos
+
+def medir(repeticiones, velocidad_kmh):
+    t0 = datetime(2026, 11, 19, 13, 0)
+    filas = []
+    for intervalo in INTERVALOS:
+        for modo in ('punto', 'segmento'):
+            paradas_total = paradas_fallidas = viajes = viajes_falsos = 0
+            for codigo, ruta in RUTAS.items():
+                tiempos = tiempos_por_velocidad(ruta, velocidad_kmh)
+                defs = [{'lat': la, 'lon': lo, 't_min': t}
+                        for (la, lo, _r, _t), t in zip(ruta, tiempos)]
+                geo = [{'lat': la, 'lon': lo, 'radio': r} for la, lo, r, _t in ruta]
+                for semilla in range(repeticiones):
+                    salida = t0 + timedelta(seconds=semilla * 7 % intervalo)
+                    sim = simulador.generar_recorrido(
+                        defs, salida, 'puntual', intervalo, semilla)
+                    puntos = [(f, la, lo) for f, la, lo, _v in sim['puntos']]
+                    llegadas = reglas.detectar_paradas(puntos, geo, modo)
+                    fallidas = sum(1 for ll in llegadas if ll is None)
+                    paradas_total += len(geo)
+                    paradas_fallidas += fallidas
+                    viajes += 1
+                    viajes_falsos += 1 if fallidas else 0
+            filas.append({
+                'intervalo_s': intervalo, 'modo': modo,
+                'viajes': viajes, 'paradas': paradas_total,
+                'paradas_no_detectadas': paradas_fallidas,
+                'deteccion_paradas_pct': reglas.porcentaje(
+                    paradas_total - paradas_fallidas, paradas_total),
+                'viajes_con_falsa_omision_pct': reglas.porcentaje(viajes_falsos, viajes),
+            })
+    return filas
+\end{lstlisting}
+
+\subsubsection{Análisis Físico del Efecto Residual en Giros Cerrados}
+
+El experimento reveló un hallazgo crucial de ingeniería: incluso con la geocerca por tramo (\texttt{segmento}), cuando el intervalo de reporte es $\ge \SI{60}{s}$ (por ejemplo 90, 120 o 300 s), las paradas ubicadas en vértices o giros cerrados (como \texttt{DEMO-PAR-10} en la ruta \texttt{DEMO-RUT-02}) siguen fallando en un 5,6\% a 38,9\% de los casos. Esto ocurre porque la cuerda recta que une dos muestras anteriores y posteriores al giro «corta la esquina» pasando a más de \SI{30}{m}--\SI{40}{m} del vértice donde se encuentra la parada. A \SI{35}{km/h}, este fenómeno aparece incluso a intervalos de \SI{10}{s} si el radio es estrecho. Por ello, la fase \textbf{ACT} combinó dos acciones sinérgicas: mejora de software (\texttt{segmento}) + estandarización operativa ($\le \SI{30}{s}$ en Traccar Client y radio de \SI{50}{m} en giros cerrados).
+
+\subsubsection{Modelado Cinemático de Distancia Entre Muestras vs. Radio de Parada}
+
+La relación entre la velocidad del autobús $v$ (en km/h), el intervalo de envío de \textit{Traccar Client} $\Delta t$ (en segundos) y la distancia recorrida entre dos tramas consecutivas $\Delta s = \frac{v}{3{,}6}\cdot \Delta t$ explica matemáticamente por qué la geocerca puntual falla en operación real. La Tabla~\ref{tab:cinematica_gps} contrasta los desplazamientos frente a una parada de radio \SI{35}{m} (diámetro \SI{70}{m}):
+
+\begin{table}[H]
+\centering
+\caption{Distancia recorrida entre muestras GPS consecutivas frente a un diámetro de parada de \SI{70}{m}.}
+\label{tab:cinematica_gps}
+\small
+\begin{tabularx}{\textwidth}{r r r r r X}
+\toprule
+Intervalo $\Delta t$ & A \SI{15}{km/h} & A \SI{20}{km/h} & A \SI{30}{km/h} & A \SI{35}{km/h} & Riesgo en modo \texttt{punto} vs. \texttt{segmento} \\
+\midrule
+10 s & \SI{41,7}{m} & \SI{55,6}{m} & \SI{83,3}{m} & \SI{97,2}{m} & Seguro en \texttt{segmento}; riesgo moderado en \texttt{punto} $\ge \SI{30}{km/h}$. \\
+15 s & \SI{62,5}{m} & \SI{83,3}{m} & \SI{125,0}{m} & \SI{145,8}{m} & 100\% detectado en \texttt{segmento} (PDCA 1). \\
+30 s & \SI{125,0}{m} & \SI{166,7}{m} & \SI{250,0}{m} & \SI{291,7}{m} & 100\% en \texttt{segmento} a \SI{20}{km/h}; \texttt{punto} falla 22,2\%. \\
+60 s & \SI{250,0}{m} & \SI{333,3}{m} & \SI{500,0}{m} & \SI{583,3}{m} & \texttt{segmento} corta esquinas en giros (33,3\% viajes afectados). \\
+120 s & \SI{500,0}{m} & \SI{666,7}{m} & \SI{1000,0}{m} & \SI{1166,7}{m} & Falla severa incluso con segmento (66,7\% viajes afectados). \\
+300 s (def.) & \SI{1250,0}{m} & \SI{1666,7}{m} & \SI{2500,0}{m} & \SI{2916,7}{m} & Inaceptable para control urbano de paradas (100\% fallos). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Ejecución CLI y Salida Reproducible de \texttt{medir\_deteccion\_paradas.py}}
+
+\begin{lstlisting}[language=Python, caption={Función principal y exportación CSV reproducible en scripts/medir\_deteccion\_paradas.py.}]
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--repeticiones', type=int, default=20,
+                    help='recorridos por ruta e intervalo')
+    ap.add_argument('--velocidad-kmh', type=float, default=20.0,
+                    help='velocidad constante del bus (20 km/h promedio urbano)')
+    ap.add_argument('--csv', help='ruta del CSV de salida')
+    args = ap.parse_args()
+    filas = medir(args.repeticiones, args.velocidad_kmh)
+    print('Velocidad simulada: %.0f km/h - %d recorridos por ruta e intervalo\n' % (
+        args.velocidad_kmh, args.repeticiones))
+    for f in filas:
+        print('| %(intervalo_s)s | %(modo)s | %(viajes)s | %(paradas)s | '
+              '%(paradas_no_detectadas)s | %(deteccion_paradas_pct)s | '
+              '%(viajes_con_falsa_omision_pct)s |' % f)
+    if args.csv:
+        with open(args.csv, 'w', newline='', encoding='utf-8') as fh:
+            w = csv.DictWriter(fh, fieldnames=list(filas[0]))
+            w.writeheader()
+            w.writerows(filas)
+\end{lstlisting}
+
+\subsubsection{Controles de Permanencia del Ciclo PDCA 1}
+
+Para evitar que futuras modificaciones reintroduzcan regresiones en la detección de paradas, la fase \textbf{ACT} fijó tres controles permanentes:
+\begin{itemize}
+    \item \textbf{Parámetro por defecto en BD:} \texttt{transporte\_gps.geocerca\_modo} inicializado en \texttt{segmento}.
+    \item \textbf{Prueba automatizada \texttt{CP-12}:} \texttt{test\_cp12\_geocerca\_punto\_vs\_segmento} falla inmediatamente si el modo \texttt{segmento} deja de detectar pasos intermedios o pierde la hora interpolada.
+    \item \textbf{KPI de vigilancia en vivo:} el indicador \textit{Detección correcta de incidencias} y el filtro \textit{Detección incorrecta} permanecen visibles en el Dashboard de Calidad.
+\end{itemize}
+
+\subsubsection{Análisis Detallado de Resultados por Intervalo en el Experimento PDCA 1}
+
+Desglosando fila por fila la evidencia experimental de \texttt{docs/evidencias/pdca\_deteccion\_paradas.csv} (360 paradas evaluadas en 60 viajes por cada intervalo y modo), se observan cuatro regímenes operativos claramente diferenciados:
+\begin{itemize}
+    \item \textbf{Régimen óptimo ($\Delta t \in \{10, 15, 30\}\text{ s}$):}
+    en modo \texttt{segmento}, la tasa de detección alcanza el \textbf{100,0\%} (0 paradas omitidas de 360) y el \textbf{0,0\%} de viajes con falsa omisión. En contraste, el modo \texttt{punto} tradicional ya perdía el 8,89\% de las paradas a \SI{15}{s} (33,33\% de viajes afectados) y el 22,22\% a \SI{30}{s} (66,67\% de viajes afectados).
+    \item \textbf{Régimen de transición ($\Delta t = \SI{60}{s}$):}
+    la mejora por segmento eleva la detección de 72,22\% a 94,44\% (reduciendo las fallas de 100 a 20 paradas), pero aún persiste un 33,33\% de viajes afectados por el efecto de corte en giros cerrados.
+    \item \textbf{Régimen degradado ($\Delta t \in \{90, 120\}\text{ s}$):}
+    aunque \texttt{segmento} mejora significativamente respecto a \texttt{punto} ($38{,}89\% \rightarrow 77{,}78\%$ a \SI{90}{s}; $50{,}0\% \rightarrow 61{,}11\%$ a \SI{120}{s}), más de dos tercios de los recorridos siguen presentando falsas omisiones en curvas urbanas.
+    \item \textbf{Régimen crítico por defecto ($\Delta t \in \{180, 300\}\text{ s}$):}
+    con el intervalo de fábrica de Traccar Client (\SI{300}{s}), el modo \texttt{punto} falla en el 61,11\% de las paradas y el 100\% de los viajes sufre al menos una omisión falsa; incluso con interpolación por segmento, el 100\% de los viajes sigue fallando por pérdida geométrica de trayectoria.
+\end{itemize}
+
+Esta demostración cuantitativa justifica por qué la solución exigió simultáneamente modificar el software (geocerca por tramo) y estandarizar el parámetro del teléfono ($\le \SI{30}{s}$).
+
+\subsection{Ciclo PDCA 1 — Detección de Paradas en Intervalos GPS Largos}
+
+\begin{enumerate}
+    \item \textbf{PLAN:} definir como meta alcanzar el \textbf{100\% de paradas detectadas} y \textbf{0\% de falsas omisiones} bajo la configuración estándar del sistema. Línea base experimental medida mediante \texttt{scripts/medir\_deteccion\_paradas.py} (60 recorridos por intervalo sobre las 3 rutas DEMO a \SI{20}{km/h} sin detenerse): a \SI{300}{s} solo se detectaba el 38,9\% (100\% viajes con falsa omisión); a \SI{30}{s} se detectaba el 77,8\% (66,7\% viajes afectados); y la detección correcta del plan de 10 escenarios era del 90\% (54/60).
+    \item \textbf{DO:} implementar \texttt{geo\_utils.proyeccion\_en\_segmento()} y \texttt{paso\_por\_radio()} en modo \texttt{segmento} con interpolación de hora en el punto más cercano, bloqueo de interpolación sobre huecos $> \SI{360}{s}$, parámetro configurable en Ajustes y 8 pruebas nuevas (\texttt{CP-12} + 6 pytest).
+    \item \textbf{CHECK:} los resultados empíricos guardados en \texttt{docs/evidencias/pdca\_deteccion\_paradas.csv} demuestran que a $\le \SI{30}{s}$ el algoritmo alcanza el \textbf{100,0\%} de detección y \textbf{0,0\%} de viajes con falsa omisión (Tabla~\ref{tab:pdca1_resultados}), mientras que la detección correcta de los 10 escenarios $\times$ 6 días subió del \textbf{90\% al 100\%} (60/60). Asimismo, se comprobó que para intervalos $\ge \SI{60}{s}$ el software por sí solo no basta en giros cerrados porque la cuerda recta «corta la esquina».
+    \item \textbf{ACT (Estandarización):} fijar \texttt{segmento} como valor por defecto en Odoo, estandarizar \textit{Traccar Client} a \SI{30}{s} (o \SI{15}{s}) en las guías de campo, ampliar a \SI{50}{m} el radio en paradas ubicadas en giros de avenidas rápidas y mantener \texttt{test\_cp12} como prueba de no regresión.
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\caption{Resultados experimentales Antes vs. Después del PDCA 1 (\texttt{pdca\_deteccion\_paradas.csv}, 60 viajes / 360 paradas por fila).}
+\label{tab:pdca1_resultados}
+\small
+\begin{tabularx}{\textwidth}{r r r r r}
+\toprule
+Intervalo (s) & Detección Antes (\texttt{punto}) & Detección Después (\texttt{segmento}) & Viajes con falsa omisión Antes & Viajes con falsa omisión Después \\
+\midrule
+10 & 100,00\% & 100,00\% & 0,00\% & 0,00\% \\
+15 & 91,11\% & \textbf{100,00\%} & 33,33\% & \textbf{0,00\%} \\
+30 & 77,78\% & \textbf{100,00\%} & 66,67\% & \textbf{0,00\%} \\
+60 & 72,22\% & 94,44\% & 100,00\% & 33,33\% \\
+90 & 38,89\% & 77,78\% & 100,00\% & 66,67\% \\
+120 & 50,00\% & 61,11\% & 100,00\% & 66,67\% \\
+180 & 38,89\% & 70,83\% & 100,00\% & 100,00\% \\
+300 & 38,89\% & 61,11\% & 100,00\% & 100,00\% \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Código de Algoritmo Solución en \texttt{geo\_utils.py} y \texttt{reglas.py}}
+
+Para demostrar la materialización técnica del Ciclo PDCA 1, se documentan las funciones puras implementadas en \texttt{geo\_utils.py} y \texttt{reglas.py} que reemplazaron la evaluación estrictamente puntual por la evaluación geométrica por tramo interpolado:
+
+\begin{lstlisting}[language=Python, caption={Implementación de proyección en segmento e interpolación de paso en geo\_utils.py y reglas.py.}]
+def proyeccion_en_segmento(lat, lon, a_lat, a_lon, b_lat, b_lon):
+    k = math.pi / 180.0 * RADIO_TIERRA_M
+    cos0 = math.cos(math.radians(lat))
+    ax, ay = (a_lon - lon) * cos0 * k, (a_lat - lat) * k
+    bx, by = (b_lon - lon) * cos0 * k, (b_lat - lat) * k
+    dx, dy = bx - ax, by - ay
+    largo2 = dx * dx + dy * dy
+    t = 0.0 if largo2 == 0 else max(0.0, min(1.0, -(ax * dx + ay * dy) / largo2))
+    cx, cy = ax + t * dx, ay + t * dy
+    return math.hypot(cx, cy), t
+
+def paso_por_radio(parada_lat, parada_lon, radio_m, previa, actual, modo='segmento'):
+    dist = haversine_m(actual[0], actual[1], parada_lat, parada_lon)
+    if dist <= radio_m:
+        return True, dist, 1.0
+    if modo != 'segmento' or previa is None:
+        return False, dist, 1.0
+    d_seg, t = proyeccion_en_segmento(
+        parada_lat, parada_lon, previa[0], previa[1], actual[0], actual[1])
+    if d_seg <= radio_m:
+        return True, d_seg, t
+    return False, dist, 1.0
+
+def detectar_paradas(puntos, paradas, modo='segmento', max_s=360):
+    llegadas = [None] * len(paradas)
+    previa = None
+    for fecha, lat, lon in puntos:
+        usar = previa is not None and (fecha - previa[0]).total_seconds() <= max_s
+        for i, p in enumerate(paradas):
+            if llegadas[i] is not None:
+                continue
+            ok, _dist, t = geo_utils.paso_por_radio(
+                p['lat'], p['lon'], p['radio'],
+                (previa[1], previa[2]) if usar else None, (lat, lon), modo)
+            if ok:
+                llegadas[i] = (previa[0] + (fecha - previa[0]) * t) if t < 1.0 else fecha
+        previa = (fecha, lat, lon)
+    return llegadas
+\end{lstlisting}
+
+\subsubsection{Análisis Detallado de Acciones de Remediación de Defectos (\texttt{D-02} a \texttt{D-10})}
+
+Además de los tres ciclos PDCA mayores, los defectos puntuales del análisis de Pareto fueron corregidos de raíz con pruebas de no regresión asociadas:
+\begin{itemize}
+    \item \textbf{D-02 (ACL en buses):} se añadió permiso de lectura sobre \texttt{fleet.vehicle} para \texttt{group\_transporte\_user}, validado por \texttt{CP-18}.
+    \item \textbf{D-03 (Posición real vs. simulada):} se restringió \texttt{ultima\_posicion\_id} a \texttt{('simulado', '=', False)} en \texttt{fleet\_vehicle.py}.
+    \item \textbf{D-04 (Retorno RPC):} \texttt{TransporteCalidadMedicion.registrar()} devuelve el entero \texttt{id} para compatibilidad con \texttt{prueba\_rendimiento.py}.
+    \item \textbf{D-05 (Configuración de addons):} se reconstruyó \texttt{config/odoo.conf} desde \texttt{odoo.conf.example} garantizando el montaje de \texttt{/mnt/extra-addons}.
+    \item \textbf{D-06 (Regla de pérdida de señal):} se corrigió la especificación y código para que \texttt{perdida\_senal} no vuelva incumplido un recorrido puntual.
+    \item \textbf{D-07 (Pruebas UI saltadas):} se instaló \texttt{python3-websocket} en el contenedor y se añadió validación explícita en \texttt{ejecutar\_pruebas.sh}.
+    \item \textbf{D-08 (Mapas offline):} se embebió Leaflet 1.9.4 localmente verificando checksum npm.
+    \item \textbf{D-09 (Contenedor Mapa de rutas):} se corrigió la disposición CSS flex horizontal en \texttt{.o\_cmr\_cuerpo}.
+    \item \textbf{D-10 (Decorador perdido):} se restauró \texttt{@api.depends('trazado\_referencia')} sobre \texttt{\_compute\_trazado\_puntos}.
+\end{itemize}
+
+\subsection{Ciclo PDCA 2 — Confiabilidad de Pruebas y Mantenibilidad (20/11/2026)}
+
+Al detectar que 4 pruebas de navegador se omitían silenciosamente por ausencia de \texttt{python3-websocket} (\texttt{D-07}), que los mapas fallaban sin CDN (\texttt{D-08}), que el Mapa de rutas tenía diseño roto (\texttt{D-09}) y que \texttt{evaluar\_viaje} tenía complejidad cognitiva 46, se ejecutó un segundo ciclo PDCA completo:
+
+\begin{table}[H]
+\centering
+\caption{Indicadores Antes vs. Después del Ciclo PDCA 2.}
+\label{tab:pdca2_resultados}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{6.2cm} c c}
+\toprule
+Indicador de calidad del proceso y código & Antes & Después \\
+\midrule
+Pruebas de interfaz realmente ejecutadas & 1 de 5 (4 saltadas) & \textbf{5 de 5} (luego 7/7) \\
+Pruebas de integración contra Traccar 6.17 real & 0 (solo mocks) & \textbf{2} (exactitud 100\%) \\
+Mapas operativos sin conexión a Internet & 0 de 3 & \textbf{3 de 3} (Leaflet local) \\
+Complejidad cognitiva \texttt{evaluar\_viaje} / \texttt{generar\_recorrido} & 46 / 31 & \textbf{$\le 15$} (ambas) \\
+Deuda técnica en SonarQube & \SI{399}{min} & \SI{312}{min} \\
+Bugs / Vulnerabilidades en SonarQube & 3 / 3 & \textbf{0 / 0} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Verificación de No Regresión del Ciclo PDCA 2 Mediante Huella SHA-256}
+
+Al refactorizar funciones centrales del motor de calidad (\texttt{reglas.evaluar\_viaje} de complejidad 46 $\rightarrow \le 15$) y del simulador (\texttt{simulador.generar\_recorrido} de complejidad 31 $\rightarrow \le 15$), existía el riesgo de alterar sutilmente alguna frontera matemática o secuencia pseudoaleatoria. Para demostrar equivalencia funcional estricta en la fase \textbf{CHECK} del PDCA 2:
+\begin{itemize}
+    \item Se ejecutó el generador de trazas sobre \textbf{72 combinaciones} ($\text{escenario} \times \text{intervalo} \times \text{semilla}$) antes y después de dividir las funciones.
+    \item Se calculó la huella criptográfica \textbf{SHA-256} de las coordenadas, marcas temporales y velocidades generadas, verificando coincidencia exacta byte a byte.
+    \item Se re-ejecutaron las 74 pruebas \texttt{pytest} de calidad, las 102 pruebas Odoo y las pruebas de navegador confirmando 0 fallos y 0 saltadas.
+\end{itemize}
+
+\subsubsection{Estándares Permanentes Derivados de los Ciclos PDCA 1 y 2}
+
+\begin{enumerate}
+    \item \textbf{Estándar móvil Traccar Client:} frecuencia fija de \SI{30}{s}, distancia \texttt{0}, ángulo \texttt{0}, precisión alta y exclusión de ahorro de batería.
+    \item \textbf{Estándar geodésico:} geocerca en modo \texttt{segmento} activada por defecto con límite de interpolación de \SI{360}{s}, y radio de \SI{50}{m} en giros cerrados o avenidas rápidas.
+    \item \textbf{Estándar de calidad de pruebas:} fallo automático en \texttt{ejecutar\_pruebas.sh} ante cualquier prueba de navegador omitida (\texttt{skipped}) y ejecución obligatoria de integración en vivo contra Traccar 6.17.
+    \item \textbf{Estándar de mantenibilidad:} tope de complejidad cognitiva $\le 15$ en funciones nuevas de \texttt{lib/}.
+\end{enumerate}
+
+\subsubsection{Reglas Arquitectónicas de Experiencia de Usuario Derivadas del PDCA 3}
+
+Como resultado de la estandarización (**ACT**) del tercer ciclo PDCA, se fijaron cuatro reglas de diseño para toda pantalla orientada a operación o usuario final en \texttt{transporte\_ui}:
+\begin{enumerate}
+    \item \textbf{Una pregunta por pantalla:} la pantalla \textit{En vivo} responde exclusivamente dónde va el bus y cuándo llega; el análisis estadístico histórico y Pareto permanecen en el \textit{Dashboard de Calidad}.
+    \item \textbf{Respuesta en la primera vista:} los 4 KPIs principales en \textit{Inicio} y las líneas activas en \textit{En vivo} se muestran sin exigir desplazamiento vertical excesivo ni lectura de tablas complejas.
+    \item \textbf{Detalle bajo demanda:} las fórmulas matemáticas del dashboard y la configuración avanzada de tolerancias permanecen ocultas tras controles explícitos para no abrumar al operador diario.
+    \item \textbf{Honestidad de telemetría:} cualquier estimación de arribo exhibe explícitamente su grado de confianza (\texttt{alta}, \texttt{media}, \texttt{baja}) según la frescura real de la señal en Traccar.
+\end{enumerate}
+
+\subsection{Ciclo PDCA 3 — Usabilidad por \textit{Benchmarking} con Moovit (21/11/2026)}
+
+Ante la retroalimentación del equipo señalando saturación visual e incapacidad de responder rápidamente dónde viene el bus, se aplicó \textit{benchmarking} contra \textbf{Moovit} (app referente de movilidad urbana):
+
+\begin{itemize}
+    \item \textbf{PLAN:} adoptar 6 buenas prácticas (color por línea, diagrama esquemático tipo metro, cuenta regresiva en minutos, semáforo de confianza verde/ámbar/gris, mapa protagonista y transiciones suaves), rechazando estimar posiciones ficticias en mapa cuando falta GPS. Meta: responder «¿dónde va y cuándo llega?» en $\le 2$ clics.
+    \item \textbf{DO:} desarrollar el módulo \texttt{transporte\_ui} con la pantalla \textit{En vivo} (\texttt{transporte.en.vivo}), refresco cada \SI{15}{s}, cuenta regresiva cada \SI{1}{s} sincronizada con el servidor y compactación de \textit{Inicio} y \textit{Dashboard} en 5 pestañas.
+    \item \textbf{CHECK y ACT:} los clics necesarios bajaron de \textbf{3 + lectura de tabla} a \textbf{2 clics} (\textit{En vivo} $\rightarrow$ línea); las pantallas con ETA por parada y confianza pasaron de 0 a 1; y la tasa de refresco en vivo pasó de \SI{60}{s} a \SI{15}{s} + cuenta regresiva por segundo (\texttt{CP-27}).
+\end{itemize}
+
+\subsubsection{Lecciones Aprendidas de los Ciclos PDCA 1, 2 y 3}
+
+La ejecución secuencial de tres ciclos de mejora continua consolidó cuatro aprendizajes de ingeniería aplicables al proyecto:
+\begin{enumerate}
+    \item \textbf{Límites del software frente al muestreo físico:} el algoritmo de proyección en segmento (\texttt{PDCA 1}) elevó al 100\% la detección a \SI{30}{s}, pero demostró físicamente que intervalos $\ge \SI{60}{s}$ pierden precisión en giros cerrados, validando la necesidad de combinar mejora algorítmica con estandarización operativa en el dispositivo móvil.
+    \item \textbf{Vigilancia sobre pruebas omitidas:} confiar en resúmenes globales como «0 failed» puede ocultar suites enteras saltadas por dependencias faltantes (\texttt{D-07}); el pipeline debe fallar explícitamente ante cualquier \texttt{skipped}.
+    \item \textbf{Autonomía de recursos en mapas:} depender de CDNs externos para librerías críticas como Leaflet introduce fragilidad ante cortes de red (\texttt{D-08}); empaquetar activos locales garantiza resiliencia en pruebas y campo.
+    \item \textbf{Diseño centrado en la pregunta del usuario:} separar la visión ejecutiva (\textit{Inicio}), la operación inmediata del pasajero (\textit{En vivo}) y el análisis gerencial (\textit{Dashboard en 5 pestañas}) elimina la saturación visual sin perder profundidad estadística.
+\end{enumerate}
+
+\subsubsection{Código de Refactorización de Reglas (\texttt{evaluar\_viaje}) en el Ciclo PDCA 2}
+
+Para demostrar cómo el Ciclo PDCA 2 redujo la complejidad cognitiva de \texttt{reglas.evaluar\_viaje} de 46 a $\le 15$ manteniendo intacta la lógica evaluativa, el Listado~\ref{lst:pdca2_refactor} muestra la estructura limpia y secuencial adoptada tras la descomposición:
+
+\begin{lstlisting}[language=Python, caption={Estructura refactorizada de evaluar\_viaje() tras el Ciclo PDCA 2 (complejidad <= 15).}]
+def evaluar_viaje(datos, tol=None):
+    tol = dict(TOLERANCIAS_DEFECTO, **(tol or {}))
+    finalizado = datos['estado'] in ESTADOS_FINALIZADOS
+    filas, incidencias = _evaluar_paradas(datos.get('paradas') or [], finalizado, tol)
+    r, destino_atendido, llegada_efectiva = _resumen_paradas(filas, datos, finalizado)
+
+    incidencias += _regla_retraso_inicio(r, tol)
+    if finalizado:
+        if destino_atendido:
+            incidencias += _regla_retraso_llegada(r, datos, llegada_efectiva, tol)
+        incidencias += _regla_diferencia_tiempo(r, datos, llegada_efectiva, tol)
+        incidencias += _regla_recorrido_incompleto(r, datos)
+    _diferencia_distancia(r, datos)
+    incidencias += _reglas_gps(
+        r, datos, llegada_efectiva if finalizado else datos.get('ahora'), tol)
+    _veredicto(r, finalizado, tol)
+    r['incidencias'] = incidencias
+    return r
+\end{lstlisting}
+
+\subsubsection{Beneficios Operativos Observados Tras el Refactor PDCA 2}
+
+La extracción de nueve subfunciones con responsabilidad única produjo tres beneficios directos sobre la mantenibilidad del sistema:
+\begin{enumerate}
+    \item \textbf{Lectura top-down inmediata:} cualquier nuevo integrante comprende el flujo completo de evaluación de un viaje leyendo apenas 18 líneas ejecutables.
+    \item \textbf{Pruebas unitarias focalizadas:} cada regla (\texttt{\_regla\_retraso\_inicio}, \texttt{\_regla\_diferencia\_tiempo}, etc.) puede validarse aisladamente en \texttt{pytest} sin construir diccionarios gigantes de viaje completo.
+    \item \textbf{Extensibilidad segura:} añadir una décima regla en el futuro requiere agregar una función pequeña e invocarla desde \texttt{evaluar\_viaje()}, sin incrementar el anidamiento de las reglas existentes.
+\end{enumerate}
+
+\subsection{Detalle Técnico de los Ciclos PDCA 2 y PDCA 3}
+
+\subsubsection{Desglose Operativo del Ciclo PDCA 2 (Calidad de Pruebas y Código)}
+
+\begin{enumerate}
+    \item \textbf{PLAN (Diagnóstico y Meta):} durante la auditoría intermedia se descubrió que 4 de 5 pruebas de navegador se marcaban internamente como \texttt{skipped} por ausencia de \texttt{python3-websocket} (\texttt{D-07}), creando una ilusión de «0 fallos». Adicionalmente, Leaflet cargado desde jsDelivr fallaba sin Internet (\texttt{D-08}), el Mapa de rutas presentaba el panel lateral aplastado (\texttt{D-09}) y \texttt{evaluar\_viaje} acumulaba complejidad cognitiva 46. Meta: 0 pruebas UI saltadas, 100\% autonomía offline en mapas y complejidad $\le 15$ en reglas centrales.
+    \item \textbf{DO (Intervenciones):}
+    \begin{itemize}
+        \item Instalación de \texttt{chromium} y \texttt{python3-websocket} en \texttt{odoo16\_web} y modificación de \texttt{scripts/ejecutar\_pruebas.sh} para fallar si aparece la cadena \texttt{" skipped "} en \texttt{odoo\_ui.log}.
+        \item Inclusión local de Leaflet 1.9.4 con verificación de integridad npm en \texttt{transporte\_gps\_traccar/static/lib/leaflet/}.
+        \item Refactorización estructural de \texttt{evaluar\_viaje()} y \texttt{generar\_recorrido()} en helpers atómicos.
+        \item Incorporación de la prueba en vivo \texttt{test\_traccar\_vivo.py} contra un servidor Traccar real efímero.
+    \end{itemize}
+    \item \textbf{CHECK (Verificación):}
+    \begin{itemize}
+        \item Ejecución efectiva de 5/5 (luego 7/7) pruebas de navegador con capturas automatizadas en escritorio y móvil.
+        \item Invariancia demostrada de los 128 tests \texttt{pytest} y 102 tests Odoo antes y después del refactor.
+        \item Descenso de deuda técnica en SonarQube de \SI{399}{min} a \SI{312}{min} y eliminación total de bugs (\texttt{3 -> 0}) y vulnerabilidades (\texttt{3 -> 0}).
+    \end{itemize}
+    \item \textbf{ACT (Estandarización):} toda función nueva en \texttt{lib/} debe mantenerse con complejidad cognitiva $\le 15$, y el paso 5 (Traccar en vivo) queda fijado permanentemente en el script maestro de regresión.
+\end{enumerate}
+
+\subsubsection{Benchmarking Detallado del Ciclo PDCA 3 contra Moovit}
+
+La Tabla~\ref{tab:benchmarking_moovit} documenta las prácticas de referencia evaluadas frente a \textbf{Moovit} y la decisión de diseño adoptada en \texttt{transporte\_ui} (\texttt{transporte.en.vivo}):
+
+\begin{table}[H]
+\centering
+\caption{Matriz de \textit{benchmarking} contra Moovit aplicada en el Ciclo PDCA 3.}
+\label{tab:benchmarking_moovit}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.4cm} p{4.2cm} X}
+\toprule
+Práctica observada en Moovit & Implementación en SGM-TB (\textit{En vivo}) & Criterio de calidad / límite adoptado \\
+\midrule
+Líneas diferenciadas por color e insignia & Paleta de 8 colores de alto contraste asignada por índice de ruta en \texttt{COLORES\_LINEA}. & Mejora identificación visual inmediata en móvil y escritorio. \\
+\addlinespace
+Diagrama de recorrido tipo metro & Lista vertical de paradas con estado pasado, omitido, próximo y bus intercalado en su tramo. & Responde en 2 clics dónde se ubica el bus respecto a cada parada. \\
+\addlinespace
+Cuenta regresiva de arribo & ETA = $\text{hora\_plan} + \max(0, \text{retraso\_acumulado})$ con actualización cada \SI{1}{s}. & Sincronizada con el reloj UTC del servidor para evitar desfase local. \\
+\addlinespace
+Semáforo de precisión / confianza & Verde (\texttt{alta} si \texttt{con\_senal}), ámbar (\texttt{media} si \texttt{sin\_senal}), gris (\texttt{baja} sin GPS). & Transparencia ética: nunca muestra posiciones estimadas ficticias sin GPS real. \\
+\addlinespace
+Mapa protagonista con panel lateral / hoja inferior & Layout responsivo en escritorio y dispositivo móvil verificado en \texttt{CP-27}. & Respeta preferencia \textit{reducir movimiento} del sistema operativo. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Plan de Próximo Ciclo PDCA (Validación con Recorridos Reales en Campo)}
+
+De conformidad con \texttt{docs/MEJORA\_CONTINUA.md §4 (ACT)} y \texttt{docs/ESTADO\_PROYECTO.md §6}, el próximo ciclo PDCA contempla:
+\begin{itemize}
+    \item Ejecutar $\ge 10$ recorridos reales sobre las rutas universitarias \texttt{UTA-R1}, \texttt{UTA-R2} y \texttt{UTA-R3} con teléfonos en datos móviles 4G/5G configurados a \SI{30}{s}.
+    \item Contrastar la tasa real de detección de paradas y exactitud Traccar $\leftrightarrow$ Odoo frente a los valores proyectados por \texttt{medir\_deteccion\_paradas.py} (100\%).
+    \item Calibrar el parámetro \texttt{ancho\_corredor\_m} por línea tras capturar los trazados de referencia reales por calles.
+\end{itemize}
+
+\subsubsection{Impacto Cuantitativo del Ciclo PDCA 3 en Experiencia de Usuario}
+
+La Tabla~\ref{tab:pdca3_resultados} cuantifica el salto de usabilidad alcanzado entre el tablero inicial monolítico y la interfaz orientada a tareas desplegada en \texttt{transporte\_ui}:
+
+\begin{table}[H]
+\centering
+\caption{Resultados Antes vs. Después del Ciclo PDCA 3 (Benchmarking Moovit).}
+\label{tab:pdca3_resultados}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{6.2cm} c c}
+\toprule
+Indicador de usabilidad y frescura & Antes & Después \\
+\midrule
+Clics desde Inicio hasta «¿cuándo llega el bus?» & 3 + leer tabla & \textbf{2} (\textit{En vivo} $\rightarrow$ línea) \\
+Pantallas con estimación ETA por parada pendiente & 0 & \textbf{1} (\textit{En vivo}) \\
+Pantallas que comunican nivel de confianza del dato & 0 & \textbf{1} (verde / ámbar / gris) \\
+Frecuencia de refresco en monitoreo vivo & \SI{60}{s} (Inicio) & \textbf{\SI{15}{s}} + cuenta regresiva \SI{1}{s} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Evidencia CSV Cruda del Experimento PDCA 1 (\texttt{pdca\_deteccion\_paradas.csv})}
+
+Para auditoría directa de los datos experimentales producidos por \texttt{scripts/medir\_deteccion\_paradas.py}, se reproduce el contenido íntegro de \texttt{docs/evidencias/pdca\_deteccion\_paradas.csv}:
+
+\begin{lstlisting}[caption={Datos experimentales completos en docs/evidencias/pdca\_deteccion\_paradas.csv.}]
+intervalo_s,modo,viajes,paradas,paradas_no_detectadas,deteccion_paradas_pct,viajes_con_falsa_omision_pct
+10,punto,60,360,0,100.0,0.0
+10,segmento,60,360,0,100.0,0.0
+15,punto,60,360,32,91.11,33.33
+15,segmento,60,360,0,100.0,0.0
+30,punto,60,360,80,77.78,66.67
+30,segmento,60,360,0,100.0,0.0
+60,punto,60,360,100,72.22,100.0
+60,segmento,60,360,20,94.44,33.33
+90,punto,60,360,220,38.89,100.0
+90,segmento,60,360,80,77.78,66.67
+120,punto,60,360,180,50.0,100.0
+120,segmento,60,360,140,61.11,66.67
+180,punto,60,360,220,38.89,100.0
+180,segmento,60,360,105,70.83,100.0
+300,punto,60,360,220,38.89,100.0
+300,segmento,60,360,140,61.11,100.0
+\end{lstlisting}
+
+\subsubsection{Consolidado de Mejoras Implementadas y Verificadas en los Tres Ciclos PDCA}
+
+La Tabla~\ref{tab:resumen_3_pdca} sintetiza la trazabilidad completa desde el problema detectado hasta la métrica verificada tras cada ciclo de mejora continua:
+
+\begin{longtable}{>{\bfseries}p{1.6cm} p{3.2cm} p{4.2cm} p{4.6cm}}
+\caption{Resumen ejecutivo de los tres ciclos PDCA ejecutados en SGM-TB.} \label{tab:resumen_3_pdca} \\
+\toprule
+Ciclo & Problema abordado & Acción principal implementada & Efecto medido verificado \\
+\midrule
+\endfirsthead
+\toprule
+Ciclo & Problema abordado & Acción principal implementada & Efecto medido verificado \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+PDCA 1 & Paradas visitadas marcadas como omitidas (\texttt{D-01}) & Geocerca por segmento interpolado (\texttt{geo\_utils.py}) + estándar \SI{30}{s} en móvil + radio \SI{50}{m} en giros. & Detección a \SI{30}{s}: $77{,}8\% \rightarrow \mathbf{100\%}$; detección correcta escenarios: $90\% \rightarrow \mathbf{100\%}$. \\
+\addlinespace
+PDCA 2 & Pruebas UI saltadas (\texttt{D-07}), mapas CDN (\texttt{D-08}), complejidad 46/31 & \texttt{python3-websocket} + fallo si \texttt{skipped}; Leaflet local; refactor de reglas/simulador; prueba en vivo Traccar. & Pruebas UI: $1/5 \rightarrow \mathbf{7/7}$; mapas offline: $0/3 \rightarrow \mathbf{3/3}$; deuda Sonar: $399 \rightarrow \SI{312}{min}$; 0 bugs. \\
+\addlinespace
+PDCA 3 & Sobrecarga visual y dificultad para consultar próximo arribo & Benchmarking Moovit; pantalla \textit{En vivo} con cuenta regresiva \SI{1}{s} y confianza; dashboard en 5 pestañas. & Clics hasta ETA: $3\text{+tabla} \rightarrow \mathbf{2}$; refresco en vivo: $60\text{ s} \rightarrow \mathbf{15\text{ s}}$. \\
+\end{longtable}
+
+\subsubsection{Protocolo de Cierre del Ciclo PDCA en Trabajo de Campo (A10)}
+
+Para completar la retroalimentación con datos físicos en calle, el protocolo de campo contempla cuatro pasos finales tras ejecutar los 10 recorridos reales con teléfonos por datos móviles:
+\begin{enumerate}
+    \item Ejecutar \textit{Verificar exactitud Traccar} para registrar el porcentaje real de concordancia Traccar $\leftrightarrow$ Odoo.
+    \item Filtrar el Dashboard por \textit{Datos: Solo reales} y registrar los valores reales en \texttt{docs/METRICAS.md §3} sin mezclarlos con simulaciones.
+    \item Evaluar el desempeño del intervalo estandarizado de \SI{30}{s} y radios de \SI{35}{m}--\SI{50}{m} frente a las condiciones reales de señal 4G/5G y tráfico de Ambato.
+    \item Documentar los hallazgos empíricos en la sección «Próximo ciclo» de \texttt{docs/MEJORA\_CONTINUA.md}.
+\end{enumerate}
+
+\subsubsection{Decisiones de Diseño y Límites Éticos del Ciclo PDCA 3}
+
+Un aspecto fundamental del \textit{benchmarking} contra Moovit en el PDCA 3 fue discernir qué características adoptar y qué prácticas rechazar por rigor científico y calidad de datos:
+\begin{itemize}
+    \item \textbf{Prácticas adoptadas en \texttt{transporte\_ui}:}
+    \begin{enumerate}
+        \item Colores distintivos por línea (\texttt{COLORES\_LINEA}) facilitando la lectura rápida en pantalla.
+        \item Diagrama vertical de paradas tipo metro mostrando estaciones pasadas, omitidas, próxima parada y ubicación del bus en su tramo actual.
+        \item Cuenta regresiva dinámica cada segundo sincronizada con la hora UTC del servidor.
+        \item Semáforo explícito de confianza del dato (\texttt{alta}, \texttt{media}, \texttt{baja}) acorde al estado de señal Traccar.
+        \item Transiciones animadas respetando \texttt{prefers-reduced-motion}.
+    \end{enumerate}
+    \item \textbf{Práctica rechazada deliberadamente:}
+    \begin{itemize}
+        \item \textit{Simulación visual de movimiento en mapa sin GPS:} a diferencia de aplicaciones que interpolan la posición gráfica de un autobús cuando no existe telemetría real, SGM-TB prohíbe dibujar marcadores GPS ficticios en el mapa cuando \texttt{ultima\_posicion\_id} es nulo (confianza «Según horario», color gris), manteniendo estricto apego al principio de veracidad de datos (\texttt{RNF-12}).
+    \end{itemize}
+\end{itemize}
+
+\subsubsection{Verificación de Accesibilidad y Fluidez en Navegador (\texttt{transporte\_ui})}
+
+Adicionalmente a los indicadores de clics y frescura, las pruebas automatizadas \texttt{CP-25}, \texttt{CP-26} y \texttt{CP-27} verifican en Chromium headless tres propiedades de calidad de la experiencia mejorada tras los ciclos PDCA 2 y 3:
+\begin{itemize}
+    \item \textbf{Inicio compacto:} confirma que un usuario administrador visualiza exactamente 4 tarjetas KPI principales, 4 datos en la franja de estado operativo y 6 accesos directos esenciales, manteniendo el resto de opciones ordenadas en el menú superior.
+    \item \textbf{Navegación fluida en \textit{En vivo}:} verifica la transición desde la lista general de líneas hacia el detalle tipo metro de una línea, el retorno limpio a la lista y el manejo correcto de búsquedas sin coincidencias.
+    \item \textbf{Sincronización temporal con servidor:} la cuenta regresiva cada segundo utiliza el reloj \texttt{ahora} retornado por \texttt{get\_en\_vivo()} para evitar que relojes desajustados en el teléfono o navegador del usuario muestren tiempos negativos o desfasados.
+\end{itemize}
+
+\subsubsection{Evidencias Visuales de Captura del Sistema Mejorado}
+
+Las capturas generadas tras los ciclos PDCA 2 y 3 residen en \texttt{docs/presentacion/img/} respaldando las pantallas finales en escritorio y móvil:
+\begin{itemize}
+    \item \texttt{02\_inicio\_escritorio.png} y \texttt{02\_inicio\_movil.png}: vista compacta de \textit{Inicio} tras el rediseño.
+    \item \texttt{03\_dashboard\_escritorio.png}: tablero OWL de 5 pestañas con fórmulas bajo demanda.
+    \item \texttt{04\_mapa\_rutas\_escritorio.png}: visor de rutas con layout horizontal corregido (\texttt{D-09}).
+\end{itemize}
+
+\subsubsection{Matriz de Verificación de Efectividad de Acciones Correctivas}
+
+Para auditar objetivamente cada mejora implementada antes de pasar a la defensa técnica, la Tabla~\ref{tab:verificacion_efectividad_pdca} relaciona cada acción ejecutada con su prueba automatizada de respaldo que impide futuras regresiones:
+
+\begin{table}[H]
+\centering
+\caption{Mecanismos permanentes de bloqueo de regresiones tras los ciclos PDCA.}
+\label{tab:verificacion_efectividad_pdca}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{2.2cm} p{4.0cm} X}
+\toprule
+Ciclo / ID & Mejora implementada & Mecanismo de verificación permanente \\
+\midrule
+PDCA 1 (\texttt{D-01}) & Geocerca por segmento interpolado + \SI{30}{s} móvil & Prueba \texttt{CP-12} (\texttt{test\_cp12\_geocerca\_punto\_vs\_segmento}) + script \texttt{medir\_deteccion\_paradas.py}. \\
+\addlinespace
+PDCA 2 (\texttt{D-07}) & Instalación \texttt{python3-websocket} y fallo ante \texttt{skipped} & Condición explícita en paso 4 de \texttt{scripts/ejecutar\_pruebas.sh}. \\
+\addlinespace
+PDCA 2 (\texttt{D-08}) & Empaquetado local de Leaflet 1.9.4 & Pruebas headless \texttt{CP-25} y \texttt{test\_mapa\_rutas\_renderiza} sin salida a CDN. \\
+\addlinespace
+PDCA 2 (Sonar) & Refactor de \texttt{evaluar\_viaje} y \texttt{generar\_recorrido} & Validación SHA-256 en 72 combinaciones + Quality Gate SonarQube \textbf{OK}. \\
+\addlinespace
+PDCA 3 (\texttt{transporte\_ui}) & Pantalla \textit{En vivo} e \textit{Inicio} compacto & 6 pruebas unitarias + prueba navegador \texttt{CP-27} y \texttt{CP-26}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Indicadores de Seguimiento para el Próximo Ciclo de Campo}
+
+Una vez completados los recorridos reales con teléfonos por datos móviles, el equipo medirá cuatro indicadores de cierre para validar en calle los supuestos establecidos: (1) porcentaje real de paradas detectadas a \SI{30}{s} con radio de \SI{35}{m}--\SI{50}{m}; (2) frecuencia real de pérdida de señal 4G/5G; (3) exactitud Traccar $\leftrightarrow$ Odoo ($\ge 99\%$); y (4) desviación máxima respecto al trazado de referencia real por calles.
+
+\subsubsection{Trazabilidad Integral de Herramientas de Calidad en SGM-TB}
+
+La Tabla~\ref{tab:herramientas_mejora} sintetiza el encadenamiento metodológico entre las cuatro herramientas de gestión de calidad aplicadas a lo largo del proyecto y sus resultados verificables:
+
+\begin{table}[H]
+\centering
+\caption{Integración de herramientas de calidad en la mejora continua de SGM-TB.}
+\label{tab:herramientas_mejora}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.0cm} p{3.6cm} X}
+\toprule
+Herramienta & Objeto analizado & Resultado tangible obtenido \\
+\midrule
+Diagrama Ishikawa 6M & Defecto \texttt{D-01} (omisiones falsas de paradas) & Identificación de 12 causas en 6 categorías; priorización de \textit{M1} (método puntual) y \textit{D1/P2} (intervalo móvil \SI{300}{s}). \\
+\addlinespace
+Pareto de defectos & Defectos \texttt{D-01} a \texttt{D-10} + menores & Foco inmediato en el 55\% del impacto (\texttt{D-01}, \texttt{D-07}, \texttt{D-05}) y resolución completa del 100\% de los defectos catalogados. \\
+\addlinespace
+Pareto de incidencias & 22 incidencias en 10 recorridos & Identificación de \textit{Retraso en parada} (50\%) y \textit{Parada omitida} (18\%, 68\% acum.) como ejes operativos prioritarios. \\
+\addlinespace
+Ciclos PDCA 1, 2 y 3 & Geocercas, pruebas/código y UX móvil & Detección 100\%, pruebas UI 7/7, 0 bugs SonarQube, deuda \SI{312}{min} y pantalla \textit{En vivo} en 2 clics. \\
+\addlinespace
+Benchmarking & Comparativa funcional contra Moovit & Adopción de esquema tipo metro, colores por línea, ETA con cuenta regresiva y semáforo ético de confianza GPS. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Auditoría Final de Sostenibilidad de las Mejoras}
+
+Cada mejora introducida en SGM-TB cumple tres condiciones de sostenibilidad: (1) está automatizada en código o configuración por defecto sin depender de pasos manuales olvidables; (2) cuenta con una prueba automatizada de no regresión integrada en \texttt{scripts/ejecutar\_pruebas.sh}; y (3) queda documentada en las guías operativas del repositorio (\texttt{MEJORA\_CONTINUA.md}, \texttt{PASOS\_TRACCAR.md} y \texttt{PLAN\_PRUEBAS.md}).
+
+\subsubsection{Detalle de Cambios de Experiencia de Usuario en \texttt{transporte\_ui} (PDCA 3)}
+
+El tercer ciclo PDCA no se limitó a un cambio cosmético; transformó la arquitectura de presentación de SGM-TB siguiendo cuatro lineamientos concretos:
+\begin{itemize}
+    \item \textbf{Reducción de densidad informativa en la pantalla de entrada (\textit{Inicio}):}
+    se concentraron los cuatro KPIs esenciales de la semana, una franja de estado operativo con cuatro datos en vivo y seis accesos directos filtrados por rol (\texttt{ir.ui.menu.\_visible\_menu\_ids()}), eliminando la sobrecarga inicial que reportaban los usuarios.
+    \item \textbf{Separación en pestañas del Dashboard de Calidad:}
+    el tablero monolítico previo se organizó en cinco pestañas temáticas (\textit{Resumen}, \textit{Flota}, \textit{Rutas}, \textit{Historial}, \textit{Software}), ocultando las fórmulas matemáticas detrás de un interruptor explícito bajo demanda (\texttt{CP-25}).
+    \item \textbf{Monitor \textit{En vivo} con cuenta regresiva y semáforo de confianza:}
+    se implementó \texttt{transporte.en.vivo} con paleta de ocho colores de línea (\texttt{COLORES\_LINEA}), cálculo del tramo actual del bus, proyección de llegada estimada por parada pendiente ($\text{hora\_planificada} + \max(0, \text{retraso\_acumulado})$), refresco automático cada \SI{15}{s} y actualización de cuenta regresiva cada segundo.
+    \item \textbf{Accesibilidad y confort visual:}
+    las transiciones suaves y el pulso visual del indicador «En vivo» respetan la preferencia del sistema operativo \texttt{prefers-reduced-motion: reduce}, garantizando accesibilidad para usuarios sensibles al movimiento.
+\end{itemize}
+
+\subsubsection{Checklist de Cierre de Mejora Continua (Actividad 10)}
+
+\begin{enumerate}
+    \item Problema principal (\texttt{D-01}) diagnosticado mediante diagrama de Ishikawa 6M.
+    \item Priorización cuantitativa de defectos e incidencias mediante análisis de Pareto.
+    \item Ciclo PDCA 1 medido con \texttt{medir\_deteccion\_paradas.py} (evidencia \texttt{pdca\_deteccion\_paradas.csv}).
+    \item Ciclo PDCA 2 verificado con \texttt{ejecutar\_pruebas.sh}, SHA-256 y SonarQube (0 bugs, deuda \SI{312}{min}).
+    \item Ciclo PDCA 3 verificado mediante benchmarking Moovit y pruebas \texttt{CP-25}--\texttt{CP-27}.
+\end{enumerate}
+
+\subsubsection{Comparativa Detallada de Impacto del Ciclo PDCA 1 sobre Escenarios Simulados}
+
+Adicionalmente a los 60 recorridos sintéticos por intervalo de \texttt{medir\_deteccion\_paradas.py}, la efectividad del cambio de algoritmo fue contrastada sobre la matriz completa del simulador (\texttt{PLAN\_DIEZ} ejecutado durante 6 días consecutivos con semillas independientes):
+\begin{itemize}
+    \item \textbf{Antes (modo \texttt{punto} tradicional):}
+    de 60 recorridos evaluados, los 6 correspondientes al escenario \texttt{muestreo\_disperso} (intervalo \SI{120}{s}) fallaban sistemáticamente al marcar falsamente paradas visitadas como \texttt{omitida}. El indicador global \textit{Detección correcta de incidencias} quedaba estancado en \textbf{90,0\%} (54/60).
+    \item \textbf{Después (modo \texttt{segmento} por defecto):}
+    los 6 recorridos de \texttt{muestreo\_disperso} pasaron a detectar todas sus paradas visitadas con hora interpolada fiel y cero falsas omisiones. El indicador \textit{Detección correcta de incidencias} alcanzó el \textbf{100,0\%} (60/60) manteniendo simultáneamente 0 falsos positivos en el resto de escenarios (\texttt{puntual}, \texttt{atrasado}, \texttt{congestion}, \texttt{parada\_omitida}, \texttt{desviacion}, \texttt{incompleto} y \texttt{perdida\_senal}).
+\end{itemize}
+
+\subsubsection{Evidencia de Trazabilidad en el Repositorio}
+
+Los entregables de mejora continua quedan versionados y verificables en:
+\begin{itemize}
+    \item \texttt{docs/MEJORA\_CONTINUA.md}: registro integral de Ishikawa, Pareto y los tres ciclos PDCA.
+    \item \texttt{scripts/medir\_deteccion\_paradas.py}: script reproducible del experimento PDCA 1.
+    \item \texttt{docs/evidencias/pdca\_deteccion\_paradas.csv}: tabla completa de resultados Antes/Después.
+    \item \texttt{docs/evidencias/sonarqube\_20261120.json} y \texttt{sonarqube\_20261120\_simulador.json}: respaldo del PDCA 2.
+    \item \texttt{addons/transporte\_ui/}: implementación completa resultante del Ciclo PDCA 3.
+\end{itemize}
+
+\subsubsection{Beneficios Operativos Consolidados del Programa de Mejora Continua}
+
+Al integrar Ishikawa, Pareto, \textit{benchmarking} y tres ciclos PDCA iterativos dentro del ciclo de desarrollo de SGM-TB, el equipo logró transformar defectos críticos en estándares verificables:
+\begin{enumerate}
+    \item \textbf{Precisión telemática:} eliminación del 100\% de las falsas omisiones en intervalos de hasta \SI{30}{s} combinando proyección geométrica en segmento y estandarización móvil.
+    \item \textbf{Confiabilidad de verificación:} supresión de falsos verdes en pruebas de navegador, independencia cartográfica offline mediante Leaflet 1.9.4 local y validación real contra Traccar 6.17.0.
+    \item \textbf{Excelencia en mantenibilidad:} reducción de complejidad cognitiva de 46 a $\le 15$, reducción de deuda técnica de \SI{399}{min} a \SI{312}{min} y mantenimiento de 0 bugs y 0 vulnerabilidades en SonarQube.
+    \item \textbf{Experiencia de usuario centrada en el pasajero:} acceso en 2 clics a la ubicación del bus y cuenta regresiva de arribo en \textit{En vivo} con semáforo transparente de confianza del dato GPS.
+\end{enumerate}
+
+\subsubsection{Criterios de Aceptación para Futuros Ciclos PDCA}
+
+Todo nuevo ciclo de mejora sobre SGM-TB deberá documentar:
+\begin{itemize}
+    \item Línea base cuantitativa medida antes del cambio.
+    \item Causa raíz priorizada mediante Ishikawa o Pareto.
+    \item Evidencia empírica posterior al cambio (archivo CSV, JSON o log de pruebas).
+    \item Prueba automatizada agregada a \texttt{scripts/ejecutar\_pruebas.sh} que garantice la no regresión permanente de la mejora.
+\end{itemize}
+
+\subsubsection{Verificación de Parametrización Dinámica para Mejora Continua}
+
+Un factor diferenciador que facilita la mejora continua operativa en campo es que todos los umbrales críticos del sistema son ajustables sin despliegues de código:
+\begin{itemize}
+    \item \textbf{Tolerancias de calidad (\texttt{transporte\_calidad.*}):} retraso (\SI{5}{min}), adelanto (\SI{2}{min}), ancho de corredor (\SI{150}{m}), muestras consecutivas fuera (\texttt{3}), hueco GPS (\SI{3}{min}) y diferencia de duración (\texttt{20\%}), todas reevaluables en lote con \textit{Guardar y reevaluar}.
+    \item \textbf{Parámetros de geocerca y señal (\texttt{transporte\_gps.*}):} modo \texttt{segmento} o \texttt{punto}, límite de interpolación (\SI{360}{s}) y minutos para estado \textit{Sin señal} (\SI{5}{min}).
+    \item \textbf{Radios por parada (\texttt{transporte.parada.radio\_deteccion}):} ajustables individualmente (\SI{30}{m}--\SI{50}{m}) según la geometría vial o velocidad de cada tramo observado en campo.
+\end{itemize}
+
+\subsubsection{Síntesis Cuantitativa de Madurez Tras la Mejora Continua}
+
+Al concluir los tres ciclos PDCA, el sistema SGM-TB consolida los siguientes hitos medibles:
+\begin{itemize}
+    \item \textbf{Efectividad de detección GPS:} 100,0\% de paradas detectadas en intervalos $\le \SI{30}{s}$ (0\% de viajes con falsa omisión).
+    \item \textbf{Calidad de pruebas:} 260 comprobaciones automatizadas (128 pytest, 102 Odoo, 7 UI, 2 vivo, 21 rendimiento) con cero fallos y cero omisiones silenciosas.
+    \item \textbf{Calidad estática:} Quality Gate \texttt{OK}, 0 bugs, 0 vulnerabilidades, 0,2\% de deuda técnica y complejidad cognitiva $\le 15$ en funciones de reglas y simulación.
+    \item \textbf{Usabilidad operativa:} reducción de 3+ pasos con tabla a 2 clics directos en la pantalla \textit{En vivo} con cuenta regresiva por segundo y semáforo de confianza.
+\end{itemize}
+
+\subsection{Alineación con la Rúbrica de Evaluación del Criterio 9}
+
+\begin{table}[H]
+\centering
+\caption{Evidencia de cumplimiento frente a la rúbrica del Criterio 9.}
+\label{tab:rubrica_c9}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{4.0cm} X p{4.2cm}}
+\toprule
+Elemento de la rúbrica & Evidencia verificada en SGM-TB & Estado \\
+\midrule
+Identificación de problemas & Defectos \texttt{D-01}--\texttt{D-10}, pruebas saltadas y fricción de usabilidad documentados con evidencia. & \checkedbox\ Verificado \\
+\addlinespace
+Aplicación de Ishikawa, Pareto y PDCA & Diagrama Ishikawa 6M, Pareto de defectos e incidencias, benchmarking Moovit y 3 ciclos PDCA completos. & \checkedbox\ Verificado \\
+\addlinespace
+Implementación y verificación de efectividad & Datos empíricos Antes/Después (\texttt{pdca\_deteccion\_paradas.csv}, SonarQube y \texttt{CP-25}--\texttt{CP-27}) mostrando 100\% detección y 0 bugs. & \checkedbox\ Verificado \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%------------------------------------------------
+
+\section{Conclusiones}
+
+\begin{itemize}
+    \item La combinación de Ishikawa (6M) y Pareto permitió enfocar los esfuerzos de ingeniería en los defectos de mayor impacto (\texttt{D-01}, \texttt{D-07}, \texttt{D-05}), los cuales representaban el 55\% del riesgo de calidad del sistema.
+    \item El Ciclo PDCA 1 demostró cuantitativamente que cambiar la geocerca al modo \texttt{segmento} y estandarizar el cliente móvil a $\le \SI{30}{s}$ elevó la detección de paradas de 77,8\% a 100\% y eliminó por completo las falsas omisiones en los 60 recorridos experimentales por intervalo.
+    \item El Ciclo PDCA 2 consolidó la integridad del proceso de pruebas y la mantenibilidad del código, logrando 7/7 pruebas de navegador efectivas, 3/3 mapas independientes de CDN, 0 bugs/vulnerabilidades en SonarQube y reducción de complejidad cognitiva de 46 a $\le 15$.
+    \item El Ciclo PDCA 3 tradujo las mejores prácticas de \textit{benchmarking} de transporte público en la pantalla \textit{En vivo}, reduciendo el esfuerzo cognitivo a 2 clics e introduciendo transparencia sobre la frescura del dato GPS mediante un semáforo de confianza.
+    \item Todos los cambios implementados quedaron blindados mediante pruebas de no regresión (\texttt{CP-12}, \texttt{CP-25}--\texttt{CP-27}) y herramientas automatizadas (\texttt{ejecutar\_pruebas.sh}, \texttt{medir\_deteccion\_paradas.py}), garantizando sostenibilidad en futuros ciclos de mejora en campo.
+\end{itemize}
+
+\bibliographystyle{IEEEtran}
+\bibliography{biblio}
+\nocite{*}
+
+\end{document}
