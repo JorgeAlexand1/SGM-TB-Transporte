@@ -1,0 +1,1029 @@
+\documentclass{article}
+
+\usepackage[spanish]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[letterpaper,top=2cm,bottom=5cm,left=3cm,right=3cm,marginparwidth=1.75cm]{geometry}
+
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{placeins}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[colorlinks=true, allcolors=blue]{hyperref}
+\usepackage{amssymb,stackengine}
+\usepackage{fancyhdr}
+\usepackage{multicol}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    keywordstyle=\color{blue!70!black},
+    commentstyle=\color{green!45!black},
+    stringstyle=\color{orange!65!black},
+    showstringspaces=false,
+    literate=
+        {á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+        {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+        {ñ}{{\~n}}1 {Ñ}{{\~N}}1 {ü}{{\"u}}1 {Ü}{{\"U}}1
+        {¿}{{?`}}1 {¡}{{!`}}1 {–}{{--}}1 {—}{{---}}1
+}
+
+\pagestyle{fancy}
+\setlength{\parindent}{0pt}
+\newcommand{\checkedbox}{\stackinset{c}{0pt}{c}{0pt}{\checkmark}{$\square$}}
+
+\fancyhf{}
+\setlength{\headheight}{70pt}
+
+\fancyhead[C]{%
+    \begin{minipage}[c]{2.5cm}
+        \centering
+        \includegraphics[width=2.2cm]{imagenes/uta.png}
+    \end{minipage}%
+    \hfill
+    \begin{minipage}[c]{8cm}
+        \centering
+        \small {\textbf{UNIVERSIDAD TÉCNICA DE AMBATO}} \\[0.1cm]
+        \scriptsize \textit{FACULTAD DE INGENIERÍA EN SISTEMAS, ELECTRÓNICA E INDUSTRIAL} \\[0.1cm]
+        \scriptsize \textbf{PERIODO ACADÉMICO: ENERO - JULIO 2026}
+    \end{minipage}%
+    \hfill
+    \begin{minipage}[c]{2.5cm}
+        \centering
+        \includegraphics[width=2.2cm]{imagenes/fisei.png}
+    \end{minipage}%
+}
+
+\begin{document}
+
+\begin{center}
+    {\large \textbf{TAREA DE INVESTIGACIÓN — INFORME 03}} \\
+\end{center}
+
+\section{Portada}
+
+\begin{flushleft}
+\begin{tabular}{ l l }
+    \textbf{Alumnos participantes:} & Aguilar Erick \\
+    & Falcon Alejandro \\
+    & Mariño Jaim \\
+    & Sailema Jorge \\
+    \textbf{Carrera:} & Software \\
+    \textbf{Nivel y Paralelo:} & 7mo - A \\
+    \textbf{Asignatura:} & Gestión de Calidad del Software \\
+    \textbf{Docente:} & Ing. Alex Maigua Mg. \\
+    \textbf{Tema:} & Integración Odoo--Traccar y monitoreo GPS en tiempo real (\texttt{transporte\_gps\_traccar}) \\
+\end{tabular}
+\end{flushleft}
+
+%------------------------------------------------
+
+\section{Objetivos}
+
+\subsection{Objetivo General}
+
+Implementar, validar y documentar la integración bidireccional de telemetría GPS entre Traccar Server (v6.17.0), \textit{Traccar Client} y Odoo 16 Community mediante el módulo \texttt{transporte\_gps\_traccar}, garantizando la vinculación inequívoca entre buses y dispositivos, la ingesta sin duplicados, la detección geodésica automática de paradas, el monitoreo de señal y la visualización cartográfica en tiempo real.
+
+\subsection{Objetivos Específicos}
+
+\begin{itemize}
+    \item Vincular cada unidad vehicular en \texttt{fleet.vehicle} con su identificador numérico interno de Traccar (\texttt{traccar\_device\_id}), asegurando unicidad mediante restricciones de exclusión en PostgreSQL 15.
+    \item Desarrollar la capa de comunicación y normalización (\texttt{TraccarClient}, \texttt{traccar\_parser} y \texttt{TraccarWebhook}) soportando sincronización incremental programada (\texttt{ir.cron} cada \SI{1}{min}), sincronización manual y recepción push autenticada por Token Bearer.
+    \item Implementar el modelo de almacenamiento \texttt{transporte.gps.posicion} con deduplicación atómica mediante clave única y \textit{savepoints}, filtrando tramas inválidas o coordenadas nulas $(0,0)$ sin interrumpir la transacción.
+    \item Formular y verificar las funciones geodésicas puras en \texttt{lib/geo\_utils.py} (distancia Haversine, proyección equirectangular en segmento, detección de parada por radio o tramo y umbral de señal desactualizada).
+    \item Desplegar la visualización cartográfica local mediante Leaflet 1.9.4 y validar de extremo a extremo la cadena \textit{Traccar Client} (OsmAnd) $\rightarrow$ Cloudflare Tunnel $\rightarrow$ Traccar Server $\rightarrow$ API REST $\rightarrow$ Odoo 16 con exactitud del 100\%.
+\end{itemize}
+
+%------------------------------------------------
+
+\section{Introducción}
+
+La captura de posiciones geográficas en tiempo real constituye la columna vertebral del monitoreo operativo del transporte universitario. Sin embargo, integrar un servidor especializado de rastreo GPS como \textbf{Traccar} \cite{traccar2024} con un sistema ERP modular como \textbf{Odoo 16 Community} \cite{odoo16docs} implica resolver desafíos técnicos críticos que trascienden una simple consulta HTTP: manejo de zonas horarias UTC frente a hora local, conversión de unidades náuticas (nudos) a kilómetros por hora, protección frente a duplicados cuando concurren un planificador periódico y un webhook, filtrado de lecturas inválidas $(0,0)$ de receptores sin \textit{fix} satelital, y detección confiable de arribos a paradas aun cuando el intervalo entre reportes es amplio \cite{sinnott1984, rfc6750}.
+
+En el sistema SGM-TB, toda la responsabilidad telemática recae sobre el módulo \texttt{transporte\_gps\_traccar}, construido por capas sobre \texttt{transporte\_core} manteniendo un acoplamiento estrictamente unidireccional. Conforme al Criterio 3 de la rúbrica de evaluación (\textit{Integración Odoo--Traccar y monitoreo GPS}, ponderación 15/100 puntos), el sistema debe integrar correctamente dispositivos y vehículos, consultar ubicaciones, mostrar mapas y recuperar información GPS actualizada. Este informe detalla el diseño, los algoritmos matemáticos, los contratos de comunicación, la configuración en campo con \textit{Traccar Client} y las pruebas ejecutadas tanto con mocks como contra una instancia real de Traccar 6.17.0.
+
+%------------------------------------------------
+
+\section{Desarrollo}
+
+\subsection{Arquitectura Interna del Módulo \texttt{transporte\_gps\_traccar}}
+
+El módulo se organiza siguiendo el principio de separación entre lógica matemática/HTTP pura (sin dependencias del framework Odoo, alojada en \texttt{lib/}) y modelos/controladores del ORM (\texttt{models/}, \texttt{controllers/}):
+
+\begin{table}[H]
+\centering
+\caption{Componentes de software de \texttt{addons/transporte\_gps\_traccar}.}
+\label{tab:componentes_gps}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{4.4cm} p{2.8cm} X}
+\toprule
+Archivo & Tipo / Capa & Responsabilidad técnica \\
+\midrule
+\texttt{lib/geo\_utils.py} & Lógica pura & Distancia Haversine, proyección en segmento, geocerca punto/segmento, validación WGS84, conversión nudos $\rightarrow$ km/h y frescura de señal. \\
+\texttt{lib/traccar\_parser.py} & Lógica pura & Conversión ISO 8601 a UTC ingenuo, parseo de \texttt{/api/positions} y payload \texttt{forward.json}. \\
+\texttt{lib/traccar\_client.py} & Cliente REST & Consumo de \texttt{/api/devices} y \texttt{/api/positions} con Bearer o Basic Auth y manejo de \texttt{TraccarError}. \\
+\texttt{models/fleet\_vehicle.py} & Extensión ORM & Asociación única \texttt{traccar\_device\_id}, sincronización pull incremental, webhook y actualización de \texttt{estado\_senal}. \\
+\texttt{models/gps\_posicion.py} & Modelo ORM & Persistencia de tramas con \texttt{UNIQUE(traccar\_position\_id)} e inserción resiliente mediante \textit{savepoint}. \\
+\texttt{models/gps\_sync\_log.py} & Modelo ORM & Bitácora de auditoría por cada ejecución (\texttt{cron}, \texttt{manual}, \texttt{webhook}), conteos y latencia en ms. \\
+\texttt{models/transporte\_viaje.py} & Extensión ORM & Cálculo de distancia/velocidades del viaje, motor de geocercas y apertura del Mapa GPS. \\
+\texttt{models/res\_config\_settings.py} & Configuración & Parámetros \texttt{transporte\_gps.*} persistidos en \texttt{ir.config\_parameter}. \\
+\texttt{controllers/main.py} & Controlador HTTP & Endpoint \texttt{/api/v1/traccar/webhook} con verificación \texttt{hmac.compare\_digest}. \\
+\texttt{static/src/js/gps\_map.js} & Frontend OWL & Visor cartográfico sobre Leaflet 1.9.4 embebido localmente. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Vinculación Bus $\leftrightarrow$ Dispositivo Traccar (\texttt{fleet.vehicle})}
+
+Una distinción crítica de Traccar Server es la diferencia entre el \textbf{identificador textual} (\texttt{uniqueId}, por ejemplo \texttt{sgmtb-bus01}, que se configura en el teléfono móvil) y el \textbf{identificador numérico interno} (\texttt{id}, por ejemplo \texttt{1}, asignado secuencialmente por Traccar). Dado que la API REST \texttt{/api/positions} consulta por \texttt{deviceId} numérico entero, \texttt{fleet.vehicle} almacena el campo \texttt{traccar\_device\_id} de tipo \texttt{Integer}.
+
+\begin{itemize}
+    \item \textbf{Restricción de exclusión SQL:}
+    \begin{verbatim}
+_sql_constraints = [
+    ('traccar_device_unique',
+     'EXCLUDE (traccar_device_id WITH =) WHERE (traccar_device_id > 0)',
+     'Ese dispositivo Traccar ya está asociado a otro vehículo.'),
+]
+    \end{verbatim}
+    Permite que múltiples buses sin GPS conserven \texttt{traccar\_device\_id = 0}, pero prohíbe a nivel de PostgreSQL que dos buses apunten al mismo dispositivo activo.
+    \item \textbf{Campos telemáticos en tiempo real:} el bus mantiene \texttt{ultima\_posicion\_id} (solo posiciones válidas y \textbf{reales}, excluyendo \texttt{simulado=True}), junto con los campos relacionados \texttt{ultima\_posicion\_fecha}, \texttt{ultima\_latitud}, \texttt{ultima\_longitud}, \texttt{ultima\_velocidad\_kmh} y el semáforo \texttt{estado\_senal} (\texttt{sin\_datos}, \texttt{con\_senal}, \texttt{sin\_senal}).
+\end{itemize}
+
+\subsection{Cliente REST y Normalización de Tramas (\texttt{traccar\_client.py} y \texttt{traccar\_parser.py})}
+
+\subsubsection{Cliente HTTP de Traccar}
+
+La clase \texttt{TraccarClient} encapsula la comunicación contra \texttt{http://traccar:8082} (dentro de la red interna de Docker) soportando autenticación por Token Bearer (prioritario) o por usuario y contraseña (\texttt{HTTP Basic Auth}), con un tiempo de espera máximo de \SI{15}{s}. Toda falla de conectividad, rechazo HTTP 401/403, código distinto de 200 o respuesta no JSON se convierte en \texttt{TraccarError} para ser registrada en el log de sincronización sin interrumpir el planificador de Odoo (\texttt{RNF-05}).
+
+\begin{lstlisting}[language=Python, caption={Implementación del cliente REST hacia Traccar en lib/traccar\_client.py.}]
+class TraccarClient(object):
+    def __init__(self, base_url, token=None, user=None, password=None, timeout=15):
+        if not base_url:
+            raise TraccarError("URL de Traccar no configurada")
+        self.base_url = base_url.rstrip('/')
+        self.timeout = timeout
+        self.headers = {'Accept': 'application/json'}
+        self.auth = None
+        if token:
+            self.headers['Authorization'] = 'Bearer %s' % token
+        elif user:
+            self.auth = (user, password or '')
+
+    def get_positions(self, device_id, desde, hasta):
+        return self._get('/api/positions',
+                         {'deviceId': device_id, 'from': desde, 'to': hasta})
+\end{lstlisting}
+
+\subsubsection{Normalización, Conversión de Unidades y Validación de Coordenadas}
+
+Las posiciones reportadas por Traccar llegan con fechas ISO 8601 en UTC (o con desplazamiento explícito) y con la velocidad expresada en \textbf{nudos} (herencia del estándar marítimo/aeronáutico NMEA). La función \texttt{traccar\_parser.parse\_posicion()} normaliza cada trama:
+\begin{enumerate}
+    \item Verifica presencia de los campos obligatorios \texttt{id}, \texttt{deviceId}, \texttt{latitude} y \texttt{longitude}.
+    \item Convierte \texttt{fixTime} (o \texttt{deviceTime} como respaldo) a \texttt{datetime} ingenuo en UTC, estándar requerido por los campos \texttt{Datetime} de Odoo.
+    \item Transforma la velocidad mediante el factor exacto $\text{KNOTS\_A\_KMH} = 1{,}852$:
+    \begin{equation}
+        v_{\text{km/h}} = \text{round}\big(\text{speed}_{\text{kn}} \times 1{,}852,\; 2\big)
+    \end{equation}
+    \item Evalúa la validez combinada: \texttt{valida = bool(raw.get('valid', True)) and coordenadas\_validas(lat, lon)}.
+    \item \texttt{coordenadas\_validas(lat, lon)} exige $\text{lat} \in [-90, 90]$, $\text{lon} \in [-180, 180]$ y descarta el punto nulo $(0,0)$ usando la tolerancia $\text{CERO\_GPS} = 10^{-7}$ grados ($\sim \SI{1}{cm}$), evitando comparar números en coma flotante con \texttt{==} (corrección verificada en SonarQube para la regla \texttt{python:S1244}).
+\end{enumerate}
+
+\subsection{Sincronización Incremental, Webhook y Deduplicación Atómica}
+
+\subsubsection{Estrategia Pull con Ventana Solapada}
+
+El cron \texttt{\_cron\_sincronizar\_traccar()} se ejecuta cada \SI{1}{min}. Para cada bus con \texttt{traccar\_device\_id > 0}, el método \texttt{\_fecha\_desde\_sync()} busca la última posición real (\texttt{simulado=False}) registrada para ese bus (o 24 horas atrás si es la primera sincronización) y resta \SI{1}{min} de solape:
+\[
+    \text{ventana} = \big[\text{base} - 1\text{ min},\; \text{ahora} + 1\text{ min}\big]
+\]
+Este solape de \SI{1}{min} resuelve un problema clásico de las redes móviles: si una trama GPS tomada a las 08:00:50 llega tarde al servidor Traccar a las 08:01:10 después de haber corrido la sincronización de las 08:01:00, el siguiente ciclo volverá a solicitar desde 07:59:50, recuperando la trama tardía sin generar duplicados.
+
+\subsubsection{Estrategia Push mediante Webhook Autenticado}
+
+De forma complementaria, el controlador \texttt{TraccarWebhook} expone \texttt{POST /api/v1/traccar/webhook?db=<bd>}. La autenticación emplea comparación en tiempo constante mediante \texttt{hmac.compare\_digest()} \cite{rfc2104} sobre la cabecera \texttt{Authorization: Bearer <secreto>}, mitigando ataques de temporización (\textit{timing attacks}). La Tabla~\ref{tab:comparativa_sync} contrasta ambos mecanismos.
+
+\begin{table}[H]
+\centering
+\caption{Comparativa de los canales de sincronización Pull (Cron) y Push (Webhook) en Odoo.}
+\label{tab:comparativa_sync}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.0cm} X X}
+\toprule
+Atributo & Sincronización Pull (Cron / Manual) & Sincronización Push (Webhook) \\
+\midrule
+Mecanismo & Odoo consulta \texttt{GET /api/positions} en \texttt{traccar:8082}. & Traccar envía \texttt{POST /api/v1/traccar/webhook} a \texttt{web:8069}. \\
+Latencia típica & $\le \SI{60}{s}$ (frecuencia del cron) o inmediata (botón \textit{Sincronizar ahora}). & Sub-segundo ($< \SI{1}{s}$ tras recepción en Traccar). \\
+Autenticación & Bearer Token o HTTP Basic hacia Traccar. & Bearer Token en tiempo constante (\texttt{hmac.compare\_digest}). \\
+Resiliencia & Recupera lotes perdidos o tardíos mediante solape de \SI{1}{min}. & Requiere reenvío habilitado en \texttt{traccar.xml} (\texttt{forward.enable}). \\
+Deduplicación & Filtro en memoria + consulta SQL + \textit{savepoint} \texttt{UNIQUE}. & Misma función \texttt{registrar\_posiciones()} idempotente. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Deduplicación Segura con Savepoints en PostgreSQL}
+
+Incluso cuando el cron y el webhook procesan la misma posición de Traccar en milisegundos simultáneos, \texttt{GpsPosicion.registrar\_posiciones()} garantiza consistencia transaccional absoluta:
+
+\begin{lstlisting}[language=Python, caption={Inserción idempotente con savepoints en models/gps\_posicion.py.}]
+for p in pendientes:
+    vals = {
+        'traccar_position_id': p['traccar_position_id'],
+        'vehicle_id': vehicle.id,
+        'latitud': p['latitud'],
+        'longitud': p['longitud'],
+        'velocidad_kmh': p['velocidad_kmh'],
+        'fecha_gps': p['fecha_gps'],
+        'valida': p['valida'],
+        'simulado': simulado,
+    }
+    try:
+        with self.env.cr.savepoint(), mute_logger('odoo.sql_db'):
+            nuevas |= self.sudo().create(vals)
+    except IntegrityError:
+        duplicadas += 1
+\end{lstlisting}
+
+\subsection{Formulación Geodésica y Detección Automática de Paradas}
+
+Todas las operaciones geoespaciales del módulo residen en \texttt{lib/geo\_utils.py} operando sobre el elipsoide esférico de radio medio terrestre $R = \SI{6371008.8}{m}$ y coordenadas WGS84 \cite{wgs84, sinnott1984}.
+
+\subsubsection{Distancia Ortodrómica de Haversine}
+
+Dadas dos coordenadas $(\phi_1, \lambda_1)$ y $(\phi_2, \lambda_2)$ en radianes, con $\Delta\phi = \phi_2 - \phi_1$ y $\Delta\lambda = \lambda_2 - \lambda_1$:
+\begin{equation}
+    a = \sin^2\!\left(\frac{\Delta\phi}{2}\right) + \cos(\phi_1)\cos(\phi_2)\sin^2\!\left(\frac{\Delta\lambda}{2}\right)
+\end{equation}
+\begin{equation}
+    d_{\text{Haversine}} = 2\,R\,\arcsin\!\left(\min\!\big(1,\, \sqrt{a}\big)\right)
+\end{equation}
+Esta distancia se utiliza tanto para la geocerca puntual ($d_{\text{Haversine}} \le r$) como para acumular \texttt{distancia\_recorrida\_km} a lo largo de la secuencia ordenada de posiciones válidas del viaje.
+
+\subsubsection{Geocerca por Segmento e Interpolación Temporal (\texttt{proyeccion\_en\_segmento})}
+
+En transporte urbano real, si un bus circula a \SI{20}{km/h} ($\SI{5,56}{m/s}$) y reporta cada \SI{30}{s}--\SI{120}{s}, la distancia entre muestras consecutivas ($\SI{167}{m}$--$\SI{667}{m}$) supera ampliamente el radio de parada ($\SI{35}{m}$). Para evitar falsas omisiones, \texttt{paso\_por\_radio()} implementa el modo \texttt{segmento}:
+
+\begin{enumerate}
+    \item Si la muestra actual $B$ cae dentro del radio ($d(B, P) \le r$), retorna \texttt{(True, d, 1.0)} y usa la marca temporal exacta de $B$.
+    \item Si el modo es \texttt{segmento}, existe muestra previa $A$ y su separación temporal es $\Delta t \le \text{max\_s}$ (defecto \SI{360}{s}), proyecta el centro de la parada $P=(\text{lat}, \text{lon})$ al plano local equirectangular centrado en $P$:
+    \begin{equation}
+        k = \frac{\pi}{180}\,R, \qquad
+        x_A = (\lambda_A - \lambda_P)\cos(\phi_P)\,k, \qquad
+        y_A = (\phi_A - \phi_P)\,k
+    \end{equation}
+    y análogamente $(x_B, y_B)$ para $B$. Definiendo $\vec{d} = (x_B - x_A,\, y_B - y_A)$, el parámetro óptimo de proyección sobre el segmento $AB$ acotado a $[0, 1]$ es:
+    \begin{equation}
+        t = \text{clamp}\!\left(-\frac{x_A d_x + y_A d_y}{d_x^2 + d_y^2},\; 0{,}0,\; 1{,}0\right)
+    \end{equation}
+    La distancia mínima del segmento a la parada es $d_{\text{seg}} = \sqrt{(x_A + t d_x)^2 + (y_A + t d_y)^2}$. Si $d_{\text{seg}} \le r$, la parada se marca atendida con hora interpolada:
+    \begin{equation}
+        t_{\text{llegada}} = t_A + t\cdot(t_B - t_A)
+    \end{equation}
+\end{enumerate}
+
+De este modo, la hora registrada en \texttt{transporte.viaje.parada.hora\_llegada\_real} corresponde fielmente al instante físico de paso por la parada (y no al momento en que el cron sincronizó la trama), manteniendo intacta la exactitud del cálculo de retrasos.
+
+\subsection{Análisis Detallado del Flujo de Sincronización en \texttt{fleet.vehicle}}
+
+La orquestación completa de la ingesta telemática reside en \texttt{addons/transporte\_gps\_traccar/models/fleet\_vehicle.py}. Cada ciclo de sincronización —disparado automáticamente por el planificador \texttt{ir.cron} cada minuto o manualmente mediante el botón \textit{Sincronizar ahora}— ejecuta una secuencia determinista protegida contra fallos de red y contaminación de datos simulados.
+
+\subsubsection{Cálculo de Ventana Incremental y Control de Errores}
+
+El método \texttt{\_fecha\_desde\_sync()} garantiza que no se reconsulte innecesariamente todo el historial histórico de Traccar, pero tampoco se pierdan tramas que lleguen con ligero retraso por latencia celular:
+
+\begin{lstlisting}[language=Python, caption={Sincronización incremental y registro de auditoría en fleet\_vehicle.py.}]
+def _fecha_desde_sync(self):
+    self.ensure_one()
+    ultima = self.env['transporte.gps.posicion'].sudo().search(
+        [('vehicle_id', '=', self.id), ('simulado', '=', False)],
+        order='fecha_gps desc', limit=1)
+    base = ultima.fecha_gps if ultima else fields.Datetime.now() - timedelta(days=1)
+    return base - timedelta(minutes=1)
+
+def _sincronizar_traccar(self, origen='cron', client=None):
+    self.ensure_one()
+    inicio = time.monotonic()
+    log_vals = {'vehicle_id': self.id, 'origen': origen}
+    try:
+        client = client or self._traccar_client()
+        desde = self._fecha_desde_sync()
+        hasta = fields.Datetime.now() + timedelta(minutes=1)
+        crudas = client.get_positions(
+            self.traccar_device_id,
+            traccar_parser.formato_fecha_api(desde),
+            traccar_parser.formato_fecha_api(hasta))
+        parseadas, malformadas = [], 0
+        for raw in crudas:
+            try:
+                parseadas.append(traccar_parser.parse_posicion(raw))
+            except (ValueError, TypeError):
+                malformadas += 1
+        res = self.env['transporte.gps.posicion'].registrar_posiciones(self, parseadas)
+        self._procesar_posiciones_nuevas(res['nuevas'])
+        log_vals.update(
+            posiciones_traidas=len(crudas),
+            posiciones_nuevas=len(res['nuevas']),
+            duplicados_descartados=res['duplicadas'],
+            posiciones_invalidas=res['invalidas'] + malformadas)
+    except (TraccarError, ValueError) as exc:
+        log_vals['error'] = str(exc)
+        _logger.warning("Sync Traccar del bus %s fallo: %s", self.display_name, exc)
+    log_vals['duracion_ms'] = int((time.monotonic() - inicio) * 1000)
+    return self.env['transporte.gps.sync.log'].sudo().create(log_vals)
+\end{lstlisting}
+
+Aspectos clave de ingeniería presentes en este flujo:
+\begin{enumerate}
+    \item \textbf{Aislamiento por registro ante payloads corruptos:} si Traccar devolviera un objeto individual malformado dentro del arreglo JSON, el bloque \texttt{try/except} interno incrementa \texttt{malformadas} sin descartar el resto de posiciones válidas del lote.
+    \item \textbf{Tolerancia a fallos externos (\texttt{RNF-05}):} ante desconexión de Traccar, timeout de \SI{15}{s} o rechazo de credenciales, \texttt{\_sincronizar\_traccar()} captura \texttt{TraccarError}, guarda el mensaje en \texttt{log\_vals['error']} y registra la ejecución en \texttt{transporte.gps.sync.log} (\texttt{ok = False}), permitiendo que el cron continúe normalmente en el siguiente minuto. Cuando el usuario pulsa manualmente \textit{Sincronizar ahora}, \texttt{action\_sincronizar\_traccar()} sí eleva un \texttt{UserError} descriptivo para feedback inmediato.
+    \item \textbf{Medición exacta de latencia:} el uso de \texttt{time.monotonic()} mide el tiempo real de ida y vuelta HTTP más persistencia en milisegundos (\texttt{duracion\_ms}).
+\end{enumerate}
+
+\subsubsection{Procesamiento de Posiciones Nuevas y Estado de Señal}
+
+Una vez almacenadas las tramas inéditas, \texttt{\_procesar\_posiciones\_nuevas()} ejecuta dos tareas críticas:
+\begin{itemize}
+    \item \textbf{Vinculación al viaje activo:} busca si el bus posee un registro en \texttt{transporte.viaje} con \texttt{state = 'in\_progress'}. De existir, filtra las posiciones nuevas con $\text{fecha\_gps} \ge \text{viaje.hora\_salida\_real}$, las asocia al viaje (\texttt{viaje\_id}) e invoca \texttt{viaje.\_procesar\_geocercas()} únicamente sobre las posiciones válidas ordenadas cronológicamente.
+    \item \textbf{Actualización segura de ubicación actual:} consulta la última posición con \texttt{valida=True} y \texttt{simulado=False} ordenada por \texttt{fecha\_gps desc, id desc}. De este modo, si el bus recibió tramas inválidas $(0,0)$ o si existen viajes simulados en el sistema, el puntero \texttt{ultima\_posicion\_id} jamás retrocede ni adopta coordenadas falsas (corrección verificada del defecto \texttt{D-03}).
+    \item \textbf{Máquina de estados de señal (\texttt{\_actualizar\_estado\_senal}):} evalúa la antigüedad de \texttt{ultima\_posicion\_id.fecha\_gps} frente a \texttt{transporte\_gps.minutos\_sin\_senal} (defecto \SI{5}{min}):
+    \begin{itemize}
+        \item Sin \texttt{ultima\_posicion\_id} $\rightarrow$ \texttt{sin\_datos}.
+        \item $(\text{ahora} - \text{fecha\_gps}) > \SI{5}{min}$ (límite estricto; exactamente $\SI{5,00}{min}$ sigue siendo válido) $\rightarrow$ \texttt{sin\_senal}.
+        \item $(\text{ahora} - \text{fecha\_gps}) \le \SI{5}{min}$ $\rightarrow$ \texttt{con\_senal}.
+    \end{itemize}
+\end{itemize}
+
+\subsection{Implementación Detallada del Webhook Tiempo Real (\texttt{controllers/main.py})}
+
+Para escenarios que requieren latencia sub-segundo (complementando al cron de 1 minuto), \texttt{TraccarWebhook} expone el endpoint HTTP \texttt{POST /api/v1/traccar/webhook}. Su diseño sigue las mejores prácticas de seguridad para APIs servidor-a-servidor \cite{rfc6750, rfc2104}:
+
+\begin{lstlisting}[language=Python, caption={Controlador HTTP y verificación Bearer en tiempo constante en controllers/main.py.}]
+def token_valido(cabecera, secreto):
+    """Compara en tiempo constante el Bearer recibido contra el secreto configurado."""
+    if not secreto or not cabecera or not cabecera.startswith('Bearer '):
+        return False
+    return hmac.compare_digest(cabecera[len('Bearer '):].encode(), secreto.encode())
+
+class TraccarWebhook(http.Controller):
+    @http.route('/api/v1/traccar/webhook', type='http', auth='none', methods=['POST'], csrf=False)
+    def webhook(self, db=None, **kwargs):
+        inicio = time.monotonic()
+        db = db or http.db_monodb()
+        if not db:
+            return _json(400, error='Parametro db requerido')
+        try:
+            payload = json.loads(request.httprequest.get_data(as_text=True) or '{}')
+            parsed = traccar_parser.parse_payload_forward(payload)
+        except ValueError as exc:
+            return _json(400, error='Payload invalido: %s' % exc)
+
+        with odoo.registry(db).cursor() as cr:
+            env = api.Environment(cr, SUPERUSER_ID, {})
+            param = env['ir.config_parameter']
+            secreto = (param.get_param('transporte_gps.webhook_secret')
+                       or os.environ.get('TRACCAR_WEBHOOK_SECRET'))
+            if not token_valido(request.httprequest.headers.get('Authorization'), secreto):
+                return _json(401, error='No autorizado')
+            resultado = env['fleet.vehicle'].procesar_webhook(parsed, inicio)
+            if resultado is None:
+                return _json(404, error='Dispositivo %s no asociado a ningun bus' % parsed['traccar_device_id'])
+            cr.commit()
+            return _json(200, **resultado)
+\end{lstlisting}
+
+Para activar el reenvío automático desde Traccar hacia Odoo en despliegues de producción, el archivo de configuración \texttt{traccar.xml} incorpora las directivas:
+\begin{lstlisting}[language=XML, caption={Directivas de position forwarding en traccar.xml para webhook en tiempo real.}]
+<entry key='forward.enable'>true</entry>
+<entry key='forward.json'>true</entry>
+<entry key='forward.url'>http://web:8069/api/v1/traccar/webhook?db=transporte_universitario_gc</entry>
+<entry key='forward.header.Authorization'>Bearer SECRETO_CONFIGURADO</entry>
+\end{lstlisting}
+
+\subsection{Procesamiento de Geocercas y Cálculo de Telemetría en Viajes}
+
+En \texttt{addons/transporte\_gps\_traccar/models/transporte\_viaje.py}, la extensión del viaje agrega los campos calculados almacenados \texttt{cantidad\_posiciones}, \texttt{distancia\_recorrida\_km}, \texttt{velocidad\_maxima\_kmh} y \texttt{velocidad\_media\_kmh}. Todas las métricas excluyen las posiciones marcadas con \texttt{valida = False} y ordenan la secuencia por \texttt{(fecha\_gps, id)} para evitar zigzags artificiales si dos tramas comparten segundo.
+
+Durante \texttt{\_procesar\_geocercas(posiciones)}, cada parada aún \texttt{pendiente} del viaje se evalúa en secuencia. Un aspecto crucial del diseño es que cuando una muestra previa \texttt{previa} y la muestra actual \texttt{pos} tienen una separación superior a \texttt{geocerca\_segmento\_max\_s} (por defecto \SI{360}{s}), la variable \texttt{usar\_previa} se fija en \texttt{False}: esto prohíbe interpolar rectas a través de apagones largos de señal (donde el bus pudo haber dado la vuelta o haberse desviado sin cobertura), manteniendo la coherencia física de los registros.
+
+\subsection{Código Fuente de Extensión de Viajes y Telemetría (\texttt{transporte\_viaje.py})}
+
+Para documentar con precisión cómo las posiciones sincronizadas se transforman en kilómetros recorridos, velocidades operativas y marcas automáticas de paradas atendidas, se presenta la implementación completa de \texttt{addons/transporte\_gps\_traccar/models/transporte\_viaje.py}:
+
+\begin{lstlisting}[language=Python, caption={Cómputo de telemetría y motor de geocercas por tramo en transporte\_gps\_traccar/models/transporte\_viaje.py.}]
+class TransporteViaje(models.Model):
+    _inherit = 'transporte.viaje'
+
+    posicion_ids = fields.One2many(
+        'transporte.gps.posicion', 'viaje_id', string='Posiciones GPS')
+    cantidad_posiciones = fields.Integer(
+        compute='_compute_telemetria', store=True, string='No de posiciones')
+    distancia_recorrida_km = fields.Float(
+        compute='_compute_telemetria', store=True,
+        string='Distancia recorrida (km)', digits=(10, 3))
+    velocidad_maxima_kmh = fields.Float(
+        compute='_compute_telemetria', store=True, string='Velocidad maxima (km/h)')
+    velocidad_media_kmh = fields.Float(
+        compute='_compute_telemetria', store=True, string='Velocidad media (km/h)')
+
+    @api.depends('posicion_ids', 'posicion_ids.latitud', 'posicion_ids.longitud',
+                 'posicion_ids.valida', 'posicion_ids.velocidad_kmh', 'posicion_ids.fecha_gps')
+    def _compute_telemetria(self):
+        for rec in self:
+            validas = rec.posicion_ids.filtered('valida').sorted(
+                lambda p: (p.fecha_gps, p.id))
+            rec.cantidad_posiciones = len(rec.posicion_ids)
+            rec.distancia_recorrida_km = geo_utils.distancia_total_km(
+                [(p.latitud, p.longitud) for p in validas])
+            velocidades = validas.mapped('velocidad_kmh')
+            rec.velocidad_maxima_kmh = max(velocidades) if velocidades else 0.0
+            rec.velocidad_media_kmh = (
+                round(sum(velocidades) / len(velocidades), 2) if velocidades else 0.0
+            )
+
+    def _procesar_geocercas(self, posiciones):
+        self.ensure_one()
+        if not posiciones:
+            return
+        modo, max_s = self._parametros_geocerca()
+        previa = self.env['transporte.gps.posicion'].sudo().search([
+            ('viaje_id', '=', self.id), ('valida', '=', True),
+            ('fecha_gps', '<', posiciones[0].fecha_gps)],
+            order='fecha_gps desc, id desc', limit=1)
+        for pos in posiciones:
+            usar_previa = (
+                bool(previa)
+                and (pos.fecha_gps - previa.fecha_gps).total_seconds() <= max_s
+            )
+            for linea in self.parada_line_ids.filtered(
+                    lambda l: l.estado_parada == 'pendiente'):
+                parada = linea.parada_id
+                detectada, dist, t = geo_utils.paso_por_radio(
+                    parada.latitude, parada.longitude, parada.radio_deteccion,
+                    (previa.latitud, previa.longitud) if usar_previa else None,
+                    (pos.latitud, pos.longitud), modo)
+                if not detectada:
+                    continue
+                if t < 1.0:
+                    hora = previa.fecha_gps + (pos.fecha_gps - previa.fecha_gps) * t
+                    obs = _("Detectada por GPS (tramo interpolado) a %.1f m (radio %.0f m).")
+                else:
+                    hora = pos.fecha_gps
+                    obs = _("Detectada por GPS a %.1f m del punto (radio %.0f m).")
+                linea.write({
+                    'estado_parada': 'atendida',
+                    'hora_llegada_real': hora.replace(microsecond=0),
+                    'metodo_registro': 'gps',
+                    'observaciones': obs % (dist, parada.radio_deteccion),
+                })
+            previa = pos
+\end{lstlisting}
+
+\subsection{Visualización Cartográfica Local con Leaflet 1.9.4}
+
+La visualización geográfica se implementa en el componente OWL \texttt{gps\_map.js} apoyado sobre la librería \textbf{Leaflet 1.9.4} \cite{leafletjs} alojada localmente en \texttt{static/lib/leaflet/}. El método servidor \texttt{fleet.vehicle.get\_datos\_mapa(viaje\_id)} entrega un JSON compacto con dos estructuras:
+
+\begin{itemize}
+    \item \texttt{vehiculos}: arreglo con \texttt{id}, \texttt{nombre}, \texttt{placa}, \texttt{lat}, \texttt{lon}, \texttt{velocidad}, \texttt{fecha} y \texttt{senal} para cada bus con \texttt{traccar\_device\_id > 0} y \texttt{ultima\_posicion\_id} real. Los marcadores se colorean según \texttt{estado\_senal} (verde para \texttt{con\_senal}, gris/rojo para \texttt{sin\_senal}).
+    \item \texttt{trazado} y \texttt{paradas} (cuando se abre desde el botón \textit{Ver mapa GPS} de un viaje): lista ordenada de pares \texttt{[lat, lon]} de posiciones válidas para dibujar la polilínea real, y lista de paradas con \texttt{nombre}, \texttt{lat}, \texttt{lon}, \texttt{radio}, \texttt{estado} (\texttt{atendida}, \texttt{omitida}, \texttt{pendiente}) y \texttt{secuencia} para dibujar círculos de geocerca y popups informativos con cadenas HTML escapadas frente a XSS.
+\end{itemize}
+
+\subsection{Código Fuente Verificado de Librerías Puras y Configuración GPS}
+
+Para respaldar la trazabilidad técnica entre el diseño geodésico y la implementación desplegada, se documentan las implementaciones íntegras de \texttt{geo\_utils.py}, \texttt{traccar\_parser.py}, \texttt{gps\_sync\_log.py} y \texttt{res\_config\_settings.py} pertenecientes al módulo \texttt{transporte\_gps\_traccar}.
+
+\subsubsection{Librería Geodésica Pura (\texttt{lib/geo\_utils.py})}
+
+\begin{lstlisting}[language=Python, caption={Implementación completa de funciones geodésicas y de señal en lib/geo\_utils.py.}]
+# -*- coding: utf-8 -*-
+import math
+from datetime import timedelta
+
+RADIO_TIERRA_M = 6371008.8
+KNOTS_A_KMH = 1.852
+CERO_GPS = 1e-7
+
+def haversine_m(lat1, lon1, lat2, lon2):
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dphi = p2 - p1
+    dlmb = math.radians(lon2 - lon1)
+    a = math.sin(dphi / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dlmb / 2) ** 2
+    return 2 * RADIO_TIERRA_M * math.asin(min(1.0, math.sqrt(a)))
+
+def dentro_de_radio(lat, lon, centro_lat, centro_lon, radio_m):
+    return haversine_m(lat, lon, centro_lat, centro_lon) <= radio_m
+
+def coordenadas_validas(lat, lon):
+    if lat is None or lon is None:
+        return False
+    if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
+        return False
+    return not (abs(lat) < CERO_GPS and abs(lon) < CERO_GPS)
+
+def nudos_a_kmh(nudos):
+    return round((nudos or 0.0) * KNOTS_A_KMH, 2)
+
+def distancia_total_km(puntos):
+    total = 0.0
+    for (la1, lo1), (la2, lo2) in zip(puntos, puntos[1:]):
+        total += haversine_m(la1, lo1, la2, lo2)
+    return round(total / 1000.0, 3)
+
+def senal_desactualizada(ultima_fecha, ahora, minutos_max):
+    if not ultima_fecha:
+        return True
+    return (ahora - ultima_fecha) > timedelta(minutes=minutos_max)
+
+def proyeccion_en_segmento(lat, lon, a_lat, a_lon, b_lat, b_lon):
+    k = math.pi / 180.0 * RADIO_TIERRA_M
+    cos0 = math.cos(math.radians(lat))
+    ax, ay = (a_lon - lon) * cos0 * k, (a_lat - lat) * k
+    bx, by = (b_lon - lon) * cos0 * k, (b_lat - lat) * k
+    dx, dy = bx - ax, by - ay
+    largo2 = dx * dx + dy * dy
+    t = 0.0 if largo2 == 0 else max(0.0, min(1.0, -(ax * dx + ay * dy) / largo2))
+    cx, cy = ax + t * dx, ay + t * dy
+    return math.hypot(cx, cy), t
+
+def paso_por_radio(parada_lat, parada_lon, radio_m, previa, actual, modo='segmento'):
+    dist = haversine_m(actual[0], actual[1], parada_lat, parada_lon)
+    if dist <= radio_m:
+        return True, dist, 1.0
+    if modo != 'segmento' or previa is None:
+        return False, dist, 1.0
+    d_seg, t = proyeccion_en_segmento(
+        parada_lat, parada_lon, previa[0], previa[1], actual[0], actual[1])
+    if d_seg <= radio_m:
+        return True, d_seg, t
+    return False, dist, 1.0
+\end{lstlisting}
+
+\subsubsection{Normalizador de Respuestas Traccar (\texttt{lib/traccar\_parser.py})}
+
+\begin{lstlisting}[language=Python, caption={Normalización de fechas ISO 8601, velocidad y payload forward en lib/traccar\_parser.py.}]
+# -*- coding: utf-8 -*-
+from datetime import datetime, timezone
+from .geo_utils import coordenadas_validas, nudos_a_kmh
+
+def parse_fecha_traccar(texto):
+    if not texto:
+        raise ValueError("Fecha vacia")
+    dt = datetime.fromisoformat(str(texto).replace('Z', '+00:00'))
+    if dt.tzinfo is not None:
+        dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
+    return dt
+
+def formato_fecha_api(dt):
+    return dt.strftime('%Y-%m-%dT%H:%M:%SZ')
+
+def parse_posicion(raw):
+    if not isinstance(raw, dict):
+        raise ValueError("La posicion debe ser un objeto JSON")
+    for campo in ('id', 'deviceId', 'latitude', 'longitude'):
+        if raw.get(campo) is None:
+            raise ValueError("Falta el campo obligatorio '%s'" % campo)
+    fecha = raw.get('fixTime') or raw.get('deviceTime')
+    lat = float(raw['latitude'])
+    lon = float(raw['longitude'])
+    return {
+        'traccar_position_id': int(raw['id']),
+        'traccar_device_id': int(raw['deviceId']),
+        'latitud': lat,
+        'longitud': lon,
+        'velocidad_kmh': nudos_a_kmh(float(raw.get('speed') or 0.0)),
+        'fecha_gps': parse_fecha_traccar(fecha),
+        'valida': bool(raw.get('valid', True)) and coordenadas_validas(lat, lon),
+    }
+
+def parse_payload_forward(payload):
+    if isinstance(payload, dict) and isinstance(payload.get('position'), dict):
+        return parse_posicion(payload['position'])
+    return parse_posicion(payload)
+\end{lstlisting}
+
+\subsubsection{Bitácora de Sincronización (\texttt{gps\_sync\_log.py}) y Ajustes (\texttt{res\_config\_settings.py})}
+
+El modelo \texttt{transporte.gps.sync.log} provee visibilidad operativa inmediata sobre el estado de la integración sin necesidad de revisar logs de servidor Docker: registra fecha UTC, bus involucrado, origen (\texttt{cron}, \texttt{manual}, \texttt{webhook}), posiciones recibidas, nuevas, duplicadas descartadas, inválidas, duración en milisegundos y campo computado almacenado \texttt{ok = not rec.error}. Por su parte, \texttt{res.config.settings} expone en \textit{Telemetría GPS $\blacktriangleright$ Ajustes Traccar} las ocho claves de \texttt{ir.config\_parameter}:
+
+\begin{table}[H]
+\centering
+\caption{Parámetros persistidos en \texttt{ir.config\_parameter} para la integración Traccar.}
+\label{tab:parametros_gps}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{4.6cm} p{2.8cm} X}
+\toprule
+Clave de parámetro & Valor por defecto & Descripción funcional \\
+\midrule
+\texttt{transporte\_gps.traccar\_url} & \texttt{http://traccar:8082} & URL base de la API REST de Traccar dentro de la red Docker. \\
+\texttt{transporte\_gps.traccar\_token} & (opcional) & Token Bearer generado en Traccar; tiene prioridad sobre usuario/clave. \\
+\texttt{transporte\_gps.traccar\_user} & \texttt{admin@sgmtb.local} & Usuario administrador configurado en Traccar Server. \\
+\texttt{transporte\_gps.traccar\_password} & (enmascarado) & Contraseña del administrador Traccar almacenada en BD local. \\
+\texttt{transporte\_gps.minutos\_sin\_senal} & \texttt{5} & Antigüedad límite en minutos antes de marcar un bus como \texttt{sin\_senal}. \\
+\texttt{transporte\_gps.webhook\_secret} & (local en BD/\texttt{.env}) & Secreto Bearer esperado en \texttt{/api/v1/traccar/webhook}. \\
+\texttt{transporte\_gps.geocerca\_modo} & \texttt{segmento} & Modo de detección de paradas: \texttt{segmento} (recomendado) o \texttt{punto}. \\
+\texttt{transporte\_gps.geocerca\_segmento\_max\_s} & \texttt{360} & Límite temporal en segundos para interpolar cruces de tramo entre muestras. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Guía Operativa de Configuración en Campo con \textit{Traccar Client} (iOS / Android)}
+
+Con base en \texttt{docs/PASOS\_TRACCAR.md} y \texttt{docs/GUIA\_TRABAJO\_CAMPO.md}, la operación real desde teléfonos móviles sigue un protocolo estandarizado para garantizar calidad de datos:
+
+\begin{table}[H]
+\centering
+\caption{Parámetros obligatorios de configuración en \textit{Traccar Client} para recorridos reales.}
+\label{tab:config_traccar_client}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{4.2cm} p{3.8cm} X}
+\toprule
+Parámetro en la app & Valor estandarizado & Justificación técnica y operativa \\
+\midrule
+Identificador del dispositivo & \texttt{sgmtb-bus01} o \texttt{sgmtb-bus02} & Coincide con el \texttt{uniqueId} registrado en Traccar (asociados en Odoo a ID 1 y ID 2). \\
+URL del servidor & \texttt{https://<tunel>.trycloudflare.com} & Esquema HTTPS sin especificar puerto (\texttt{:5055}); Cloudflare termina TLS y enruta a \texttt{traccar:5055}. \\
+Precisión de ubicación & Alta (\textit{High}) & Prioriza receptor GNSS sobre triangulación celular/Wi-Fi. \\
+Frecuencia / Intervalo & \SI{30}{s} (o \SI{15}{s}) & Estándar surgido del ciclo PDCA 1; el valor por defecto (\SI{300}{s}) provoca omisiones en giros. \\
+Distancia y Ángulo & \texttt{0} & Evita filtros adaptativos que omitan reportes en rectas o detenciones prolongadas. \\
+Almacenamiento sin conexión & Activado & Retiene tramas en cola local si hay microcortes de 4G/5G (excepto en pruebas de pérdida de señal donde se detiene el servicio). \\
+Permiso de ubicación y batería & «Permitir siempre» + Sin restricciones & Evita que iOS o Android suspendan el envío en segundo plano con la pantalla apagada. \\
+Conectividad de red & Wi-Fi apagado, solo 4G/5G & Verifica conectividad externa real a través de Internet y Cloudflare Tunnel. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Verificación de No Duplicados y Prueba en Vivo Contra Traccar Real (\texttt{CP-24})}
+
+El script \texttt{scripts/prueba\_integracion\_traccar.sh} ejecuta de forma completamente automatizada e independiente la validación en vivo (\texttt{transporte\_calidad/tests/test\_traccar\_vivo.py}):
+\begin{enumerate}
+    \item Levanta un contenedor efímero \texttt{sgmtb\_traccar\_prueba} (\texttt{traccar/traccar:latest}) en la red Docker de Odoo, sin contaminar el servidor principal.
+    \item Espera la disponibilidad de \texttt{GET /api/server} y registra un administrador temporal mediante \texttt{POST /api/users}.
+    \item Ejecuta el runner de Odoo con \texttt{--test-tags traccar\_vivo} sobre la base de datos desechable \texttt{sgmtb\_test}.
+    \item El test crea un dispositivo en el Traccar real, envía 3 reportes OsmAnd reales al puerto \texttt{5055} sobre las coordenadas de las 3 paradas de un viaje en curso, invoca la sincronización desde Odoo, verifica \textbf{0 duplicados} al re-sincronizar, comprueba que las 3 paradas pasaron a \texttt{atendida} con \texttt{metodo\_registro = 'gps'} y hora GPS exacta, y valida una \textbf{exactitud Traccar $\leftrightarrow$ Odoo del 100\%}.
+\end{enumerate}
+
+\subsection{Cobertura de Pruebas del Módulo \texttt{transporte\_gps\_traccar}}
+
+La Tabla~\ref{tab:pruebas_gps} sintetiza las baterías de verificación que respaldan cada componente de integración GPS.
+
+\begin{table}[H]
+\centering
+\caption{Resumen de suites automatizadas que validan la integración Odoo--Traccar.}
+\label{tab:pruebas_gps}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.8cm} c p{2.8cm} X}
+\toprule
+Suite / Archivo & Cantidad & Herramienta & Casos críticos verificados \\
+\midrule
+Tests de lógica pura (\texttt{tests/pytest/}) & 54 & \texttt{pytest} + \texttt{pytest-cov} & Cobertura 99\% por ramas en \texttt{geo\_utils}, \texttt{traccar\_parser} y \texttt{traccar\_client}: Haversine, proyección en segmento, $(0,0)$, límites de señal, conversiones UTC/nudos y errores HTTP. \\
+\addlinespace
+Tests ORM e integración (\texttt{tests/test\_gps\_*.py}) & 28 & Runner Odoo (\texttt{TransactionCase}) & 3 syncs seguidas $\rightarrow$ 0 duplicados (\texttt{CP-14}), geocerca 30m/80m y tramo (\texttt{CP-12}), webhook 401/404/200, caída de Traccar registrada en log, aislamiento \texttt{simulado=False}. \\
+\addlinespace
+Integración en vivo (\texttt{test\_traccar\_vivo.py}) & 2 & Traccar 6.17 efímero & OsmAnd puerto 5055 $\rightarrow$ Traccar real $\rightarrow$ API REST $\rightarrow$ Odoo $\rightarrow$ geocercas $\rightarrow$ exactitud 100\% (\texttt{CP-24}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Análisis de Casos Límite en Telemetría}
+
+Para asegurar robustez ante anomalías reales de campo, se probaron explícitamente seis casos límite:
+\begin{itemize}
+    \item \textbf{Coordenadas nulas $(0, 0)$:} el receptor GPS sin señal satelital suele reportar latitud $0{,}0$ y longitud $0{,}0$. Gracias a \texttt{CERO\_GPS = 1e-7}, la posición se almacena con \texttt{valida=False} (contando en la métrica de integridad GPS) pero nunca desplaza el marcador del bus al océano Atlántico ni suma kilómetros ficticios.
+    \item \textbf{Posición exactamente en el borde del radio:} a una distancia $d = 50{,}0\text{ m}$ con \texttt{radio\_deteccion = 50 m}, la desigualdad inclusiva \texttt{dist <= radio\_m} marca la parada como atendida; a \SI{50,1}{m} en modo \texttt{punto} la rechaza.
+    \item \textbf{Posición exactamente en el umbral de señal:} con \texttt{minutos\_sin\_senal = 5}, una posición de exactamente \SI{5}{min} de antigüedad mantiene \texttt{con\_senal}; a $5\text{ min } 1\text{ s}$ pasa a \texttt{sin\_senal}.
+    \item \textbf{Duplicados dentro del mismo lote JSON:} si una respuesta de Traccar o reintento incluye dos veces el mismo \texttt{id}, \texttt{registrar\_posiciones()} deduplica primero en memoria (\texttt{vistos = set()}), luego contra BD y finalmente con \textit{savepoint}.
+    \item \textbf{Viaje finalizado frente a posiciones tardías:} una vez ejecutado \texttt{action\_completar()}, el viaje pasa a \texttt{completed}; sincronizaciones futuras continúan guardando posiciones en el historial del vehículo sin alterar retrospectivamente un viaje ya cerrado.
+    \item \textbf{Colisión de IDs simulados vs. reales:} los viajes simulados usan IDs negativos decrecientes en \texttt{traccar\_position\_id}, evitando cualquier colisión con la restricción \texttt{UNIQUE} frente a IDs positivos reales generados por Traccar Server.
+\end{itemize}
+
+\subsection{Protocolo Completo de Verificación Previa a Campo y Diagnóstico}
+
+Siguiendo la lista de verificación estandarizada en \texttt{docs/PASOS\_TRACCAR.md}, antes de iniciar cualquier recorrido real con teléfonos en calle se ejecuta una comprobación sistemática en cuatro fases:
+
+\begin{enumerate}
+    \item \textbf{Fase A — Configuración base (única vez):}
+    \begin{itemize}
+        \item Confirmar en \texttt{http://localhost:8082} la existencia de los dispositivos \texttt{sgmtb-bus01} (ID interno \texttt{1}) y \texttt{sgmtb-bus02} (ID interno \texttt{2}).
+        \item Confirmar en \textit{Ajustes Traccar} de Odoo la URL \texttt{http://traccar:8082} y credenciales válidas.
+        \item Confirmar en \textit{Buses de Pasajeros} la asociación numérica (\texttt{TB-DEMO-01} $\rightarrow$ \texttt{1}, \texttt{TB-DEMO-02} $\rightarrow$ \texttt{2}).
+        \item Verificar que el usuario operador tenga zona horaria \texttt{America/Guayaquil} para evitar desplazamientos de $\pm 5$ horas.
+    \end{itemize}
+
+    \item \textbf{Fase B y C — Arranque diario de servicios y túnel:}
+    \begin{itemize}
+        \item Ejecutar \texttt{docker compose up -d} y \texttt{docker compose --profile tunel up -d cloudflared-gps}.
+        \item Extraer la URL HTTPS generada en los logs de \texttt{cloudflared-gps} y distribuirla a los dispositivos móviles de prueba.
+        \item Mantener la PC servidor encendida, conectada a Internet y con suspensión de energía desactivada durante toda la jornada.
+    \end{itemize}
+
+    \item \textbf{Fase D — Prueba de escritorio externa con \texttt{curl}:}
+    \begin{itemize}
+        \item Desde una red externa (por ejemplo, punto de acceso móvil de otro teléfono), enviar una trama OsmAnd hacia \texttt{https://<tunel>/?id=sgmtb-bus01\&lat=...\&lon=...\&speed=0\&timestamp=...}.
+        \item Verificar respuesta \texttt{HTTP/2 200}. Un código \texttt{400} indica que el túnel llegó a Traccar pero el identificador \texttt{id} no existe; un error \texttt{502/530} indica túnel caído o URL caducada.
+        \item Si la prueba utiliza coordenadas de escritorio, eliminar o aislar dicha posición antes de iniciar un viaje evaluado real.
+    \end{itemize}
+
+    \item \textbf{Fase F — Comprobación en 5 puntos antes de salir:}
+    \begin{itemize}
+        \item \textbf{F1:} Traccar muestra el dispositivo en estado \textbf{Online} (verde) sobre el mapa.
+        \item \textbf{F2:} \textit{Log de sincronización} en Odoo registra filas cada minuto con \texttt{nuevas >= 1} y sin errores.
+        \item \textbf{F3:} \textit{Posiciones GPS} muestra latitud, longitud, velocidad en km/h y hora convertida a \texttt{America/Guayaquil}.
+        \item \textbf{F4:} Ficha del bus en Odoo exhibe \texttt{estado\_senal = Con señal}, última posición y fecha actualizada.
+        \item \textbf{F5:} Pulsar \textit{Sincronizar ahora} dos veces seguidas confirma en la segunda ejecución \texttt{0 nuevas} y \texttt{duplicados\_descartados >= 1}.
+    \end{itemize}
+\end{enumerate}
+
+\subsubsection{Matriz de Diagnóstico Rápido de Fallos en Integración GPS}
+
+\begin{table}[H]
+\centering
+\caption{Diagnóstico y solución de problemas frecuentes en la cadena móvil--Traccar--Odoo.}
+\label{tab:troubleshooting_gps}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.8cm} p{4.2cm} X}
+\toprule
+Síntoma observado & Causa probable & Acción correctiva \\
+\midrule
+La app móvil reporta «error al enviar» & URL vieja tras reinicio de túnel o URL escrita con \texttt{http://} o puerto \texttt{:5055}. & Obtener nueva URL de \texttt{cloudflared-gps} y configurar \texttt{https://...} sin puerto. \\
+\addlinespace
+Traccar recibe posiciones pero Odoo no & El bus en Odoo tiene escrita la cadena \texttt{sgmtb-bus01} o un ID erróneo en lugar del entero interno (\texttt{1}), o credenciales desactualizadas. & Corregir \texttt{traccar\_device\_id} en el bus e inspeccionar \textit{Log de sincronización}. \\
+\addlinespace
+Posiciones llegan a Odoo pero no se ligan al viaje & No se pulsó \textit{Iniciar Recorrido}, o las posiciones tienen fecha anterior a \texttt{hora\_salida\_real}. & Verificar que el viaje esté en estado \texttt{En Ruta} antes de mover la unidad. \\
+\addlinespace
+Todas las paradas aparecen omitidas en ruta & Intervalo de la app en \SI{300}{s}, coordenadas lat/lon invertidas o radio menor al error GNSS. & Fijar intervalo a \SI{30}{s}, verificar signo negativo de latitud/longitud en Ecuador y ajustar radio a \SI{35}{m}--\SI{50}{m}. \\
+\addlinespace
+Horarios y marcas desplazados $\sim 5$ horas & Zona horaria del usuario Odoo distinta de \texttt{America/Guayaquil}. & Actualizar preferencia de zona horaria del usuario en Odoo. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Auditoría Directa en PostgreSQL sobre Tablas de Telemetría}
+
+Para verificar cuantitativamente la integridad y ausencia de duplicados directamente en motor relacional (\texttt{odoo16\_db}), se utilizan las siguientes consultas SQL de auditoría:
+
+\begin{lstlisting}[language=SQL, caption={Consultas SQL de verificación de integridad y logs de sincronización GPS.}]
+-- Integridad de posiciones almacenadas vs invalidas y simuladas
+SELECT count(*) AS total_posiciones,
+       count(*) FILTER (WHERE valida) AS validas,
+       count(*) FILTER (WHERE NOT valida) AS invalidas,
+       count(*) FILTER (WHERE simulado) AS simuladas,
+       round(count(*) FILTER (WHERE valida) * 100.0 / NULLIF(count(*), 0), 2) AS integridad_pct
+FROM transporte_gps_posicion;
+
+-- Resumen de sincronizaciones recientes (cron vs manual vs webhook)
+SELECT origen,
+       count(*) AS ejecuciones,
+       sum(posiciones_traidas) AS traidas,
+       sum(posiciones_nuevas) AS nuevas,
+       sum(duplicados_descartados) AS duplicados,
+       round(avg(duracion_ms), 1) AS promedio_ms,
+       count(*) FILTER (WHERE NOT ok) AS fallidas
+FROM transporte_gps_sync_log
+GROUP BY origen
+ORDER BY ejecuciones DESC;
+\end{lstlisting}
+
+\subsection{Automatización de la Prueba en Vivo y Flujo Operativo de Recorrido}
+
+\subsubsection{Análisis Técnico del Script \texttt{scripts/prueba\_integracion\_traccar.sh}}
+
+Para validar la integración real contra un servidor Traccar auténtico sin depender de mocks ni alterar la base de datos productiva, el proyecto implementa el script reproducible \texttt{scripts/prueba\_integracion\_traccar.sh}. Sus fases internas ejecutan:
+
+\begin{enumerate}
+    \item \textbf{Aprovisionamiento de red y contenedor efímero:} inspecciona la red Docker a la que pertenece \texttt{odoo16\_web} e inicia un contenedor nuevo \texttt{sgmtb\_traccar\_prueba} (\texttt{traccar/traccar:latest}) con alias de red \texttt{traccar-prueba}, sin exponer puertos innecesarios y con limpieza garantizada mediante \texttt{trap}.
+    \item \textbf{Inicialización dinámica de credenciales:} genera una contraseña aleatoria de 20 caracteres, espera a que \texttt{GET http://traccar-prueba:8082/api/server} responda HTTP 200 y registra al primer usuario administrador mediante \texttt{POST /api/users}.
+    \item \textbf{Ejecución de \texttt{test\_traccar\_vivo.py}:} invoca el runner de Odoo con \texttt{--test-tags traccar\_vivo} sobre la base de datos desechable \texttt{sgmtb\_test}, inyectando las variables de entorno \texttt{TRACCAR\_VIVO\_URL}, \texttt{TRACCAR\_VIVO\_OSMAND}, \texttt{TRACCAR\_VIVO\_USER} y \texttt{TRACCAR\_VIVO\_PASSWORD}.
+    \item \textbf{Criterio estricto de aprobación:} inspecciona \texttt{backups/odoo\_traccar\_vivo.log} y falla automáticamente si detecta cualquier prueba saltada (\texttt{skipped}) o si no aparece exactamente \texttt{0 failed, 0 error(s) of 2 tests}.
+\end{enumerate}
+
+\begin{lstlisting}[language=bash, caption={Fragmento normativo de scripts/prueba\_integracion\_traccar.sh.}]
+docker run -d --rm --name "$NOMBRE" --network "$RED" --network-alias "$ALIAS" traccar/traccar:latest >/dev/null
+docker exec \
+  -e TRACCAR_VIVO_URL="http://$ALIAS:8082" -e TRACCAR_VIVO_OSMAND="http://$ALIAS:5055" \
+  -e TRACCAR_VIVO_USER="$USUARIO" -e TRACCAR_VIVO_PASSWORD="$PASS" \
+  odoo16_web bash -c "odoo --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
+  --db_host=\$HOST --db_user=\$USER --db_password=\$PASSWORD --http-port=8099 --stop-after-init \
+  -d $BD -u transporte_calidad --test-enable --test-tags traccar_vivo" > "$SALIDA/odoo_traccar_vivo.log" 2>&1 || true
+
+if grep -q " skipped " "$SALIDA/odoo_traccar_vivo.log" || ! grep -q "0 failed, 0 error(s) of 2 tests" "$SALIDA/odoo_traccar_vivo.log"; then
+  echo "RESULTADO: FALLO (ver $SALIDA/odoo_traccar_vivo.log)"; exit 1
+fi
+\end{lstlisting}
+
+\subsubsection{Procedimiento Operativo Durante un Recorrido Real con Teléfono}
+
+Durante las pruebas de campo o demostraciones en vivo con dispositivos iOS/Android, el operador sigue la secuencia cronológica de seis pasos documentada en \texttt{docs/PASOS\_TRACCAR.md §G}:
+
+\begin{enumerate}
+    \item \textbf{Programación del despacho:} en \textit{Operación de Viajes $\blacktriangleright$ Viajes y Despachos $\blacktriangleright$ Nuevo}, selecciona ruta, bus (\texttt{TB-DEMO-01} o \texttt{TB-DEMO-02}), conductor habilitado, fecha y hora de salida igual a la hora real de partida, y pulsa \textit{Programar Despacho}.
+    \item \textbf{Activación del transmisor móvil:} estando físicamente en la parada 1, activa el servicio en \textit{Traccar Client} verificando el mensaje «Servicio iniciado» y la conexión por datos móviles (Wi-Fi apagado).
+    \item \textbf{Inicio oficial en Odoo:} pulsa \textit{Iniciar Recorrido}. Únicamente las posiciones cuya marca temporal UTC sea mayor o igual a \texttt{hora\_salida\_real} se asociarán al viaje.
+    \item \textbf{Monitoreo en ruta:} en la PC servidor se visualiza la pantalla \textit{En vivo} (con indicador de confianza en verde para GPS activo y cuenta regresiva en segundos) o \textit{Telemetría GPS $\blacktriangleright$ Mapa de Buses}. Las paradas van cambiando automáticamente a \textit{Atendida (GPS)}.
+    \item \textbf{Cierre del viaje:} al alcanzar la última parada, pulsa \textit{Finalizar Viaje} en Odoo; el motor evalúa automáticamente cumplimiento, puntualidad, distancias, desviación y genera incidencias idempotentes.
+    \item \textbf{Detención y auditoría post-recorrido:} detiene el servicio en \textit{Traccar Client} y ejecuta \textit{Calidad del Servicio $\blacktriangleright$ Verificar exactitud Traccar} para auditar la concordancia campo a campo contra Traccar Server.
+\end{enumerate}
+
+\subsubsection{Desglose de Pruebas Unitarias en \texttt{addons/transporte\_gps\_traccar/tests/pytest/}}
+
+Las 54 pruebas unitarias puras ejecutadas con \texttt{pytest} validan con el 99\% de cobertura por ramas las siguientes categorías funcionales:
+\begin{itemize}
+    \item \textbf{Geodesia y geocercas (\texttt{geo\_utils.py}):} simetría e identidad de Haversine, distancia conocida entre puntos reales de Ambato, inclusión estricta en radio ($d = r$ frente a $d = r + 0{,}1\text{ m}$), rechazo de $(0,0)$, latitudes $> 90^\circ$, longitudes $< -180^\circ$, proyección ortogonal en el interior y extremos del segmento ($t=0$, $t \in (0,1)$, $t=1$), y detección de paso en modo \texttt{segmento} frente a omisión en modo \texttt{punto}.
+    \item \textbf{Normalización de tramas (\texttt{traccar\_parser.py}):} parseo de fechas con sufijo \texttt{Z} y desplazamientos \texttt{+00:00} o \texttt{-05:00} hacia UTC ingenuo, prioridad de \texttt{fixTime} sobre \texttt{deviceTime}, conversión exacta de nudos a km/h, descarte por campos faltantes o tipos no diccionario, y extracción desde envoltorio \texttt{\{"position": \{...\}\}}.
+    \item \textbf{Cliente REST (\texttt{traccar\_client.py}):} inicialización con Bearer Token frente a Basic Auth, error ante URL vacía, manejo de errores de red (\texttt{RequestException}), códigos HTTP 401/403/500, JSON inválido y consulta de última posición vacía o poblada.
+\end{itemize}
+
+\subsection{Especificación de Evidencias de Integración y Verificación de Exactitud}
+
+Para demostrar de manera auditable el cumplimiento de la integración Odoo--Traccar en las actividades A2 y A3, se recopilan seis evidencias operativas específicas junto con la función automatizada \texttt{verificar\_exactitud\_sync()}:
+
+\begin{table}[H]
+\centering
+\caption{Catálogo de evidencias técnicas de integración Odoo--Traccar.}
+\label{tab:evidencias_traccar}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{1.6cm} p{3.6cm} X}
+\toprule
+Código & Vista / Origen & Qué demuestra objetivamente \\
+\midrule
+A2-03 & Traccar Web (\texttt{:8082}) & Dispositivos \texttt{sgmtb-bus01} y \texttt{sgmtb-bus02} en estado \textit{Online} reportando por túnel. \\
+A3-01 & Odoo $\blacktriangleright$ Ajustes Traccar & Configuración de URL interna \texttt{http://traccar:8082}, modo \texttt{segmento} y umbral de señal. \\
+A3-02 & Ficha de Bus (\textit{GPS / Traccar}) & Asociación numérica (\texttt{1}, \texttt{2}), última lat/lon, velocidad km/h y estado \textit{Con señal}. \\
+A3-03 & Log de sincronización & Ejecuciones exitosas de cron/manual con \texttt{nuevas >= 1} y luego \texttt{duplicados\_descartados >= 1}. \\
+A3-04 & Posiciones GPS & Historial cronológico con coordenadas reales, fecha local y estado \texttt{valida=True}. \\
+A3-05 & Bus en \textit{Sin señal} & Transición automática a \texttt{sin\_senal} tras superar \SI{5}{min} sin reportes nuevos. \\
+A3-06 & Verificar exactitud Traccar & Medición en \texttt{transporte.calidad.medicion} comparando Odoo vs. Traccar ($\ge 99\%$ / $100\%$). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Algoritmo de Verificación de Exactitud Traccar $\leftrightarrow$ Odoo}
+
+La acción \textit{Calidad del Servicio $\blacktriangleright$ Verificar exactitud Traccar} ejecuta una auditoría cruzada entre las últimas posiciones almacenadas en PostgreSQL y la respuesta directa de \texttt{GET /api/positions} en Traccar Server:
+\begin{enumerate}
+    \item Selecciona una muestra reciente de posiciones reales (\texttt{simulado=False}) en \texttt{transporte.gps.posicion} por cada bus con \texttt{traccar\_device\_id > 0}.
+    \item Consulta a Traccar el mismo rango temporal y empareja cada registro por \texttt{traccar\_position\_id}.
+    \item Compara cuatro atributos físicos: latitud ($|\Delta\text{lat}| \le 10^{-6}$), longitud ($|\Delta\text{lon}| \le 10^{-6}$), fecha GPS exacta en UTC y velocidad convertida a km/h.
+    \item Registra en \texttt{transporte.calidad.medicion} el porcentaje $\frac{\text{idénticas}}{\text{verificadas}}\times 100$ y el indicador booleano \texttt{ok} (verificado tanto en escenario de fallo simulado al 50\% en \texttt{CP-19} como en vivo al 100\% en \texttt{CP-24}).
+\end{enumerate}
+
+\subsubsection{Seguridad y Validación de Popups Cartográficos}
+
+En la capa frontend (\texttt{gps\_map.js} y \texttt{mapa\_rutas.js}), cualquier cadena textual introducida por usuarios (nombres de paradas, códigos de rutas, placas de buses) se sanitiza mediante escape HTML antes de inyectarse en \texttt{bindPopup()} de Leaflet. Esto previene ataques de \textit{Cross-Site Scripting} (XSS) almacenado y forma parte de las verificaciones manuales de seguridad documentadas en \texttt{docs/CALIDAD\_SOFTWARE.md}.
+
+\subsection{Especificación de Pruebas de Integración en Odoo (\texttt{transporte\_gps\_traccar/tests})}
+
+Adicionalmente a los 54 tests unitarios \texttt{pytest} sobre \texttt{lib/}, el módulo ejecuta 28 pruebas de integración dentro del entorno transaccional de Odoo 16 (\texttt{TransactionCase}), empleando rangos altos de \texttt{ID\_BASE} en \texttt{traccar\_position\_id} para no colisionar con posiciones reales almacenadas en PostgreSQL:
+
+\begin{enumerate}
+    \item \textbf{Sincronización sin duplicados (\texttt{CP-14}):}
+    \begin{itemize}
+        \item Simula una respuesta REST con 5 posiciones y ejecuta \texttt{action\_sincronizar\_traccar()} tres veces consecutivas.
+        \item Verifica en \texttt{transporte.gps.sync.log} que la primera ejecución reporte \texttt{posiciones\_nuevas = 5, duplicados\_descartados = 0}, y las dos siguientes reporten \texttt{posiciones\_nuevas = 0, duplicados\_descartados = 5}.
+    \end{itemize}
+
+    \item \textbf{Geocercas por distancia exacta y tramo interpolado (\texttt{CP-12}):}
+    \begin{itemize}
+        \item Evalúa una muestra situada a \SI{30}{m} y otra a \SI{80}{m} frente a una parada de radio \SI{50}{m}.
+        \item Comprueba en modo \texttt{segmento} que un par de muestras situadas antes y después de la parada ($< \SI{360}{s}$) la marcan como \texttt{atendida} por \texttt{gps} con hora interpolada proporcional al parámetro $t$.
+        \item Comprueba que si el intervalo entre muestras supera \SI{360}{s}, la interpolación se inhibe para evitar falsas detecciones tras pérdida de señal.
+    \end{itemize}
+
+    \item \textbf{Webhook Bearer autenticado y concurrencia:}
+    \begin{itemize}
+        \item Envía peticiones sin cabecera \texttt{Authorization} o con token incorrecto y verifica código HTTP \texttt{401}.
+        \item Envía payload válido \texttt{\{"position": \{...\}\}} con dispositivo no asignado y verifica HTTP \texttt{404}.
+        \item Envía dos veces la misma posición por webhook y verifica HTTP \texttt{200} con \texttt{\{"nuevas": 1, "duplicadas": 0\}} en la primera y \texttt{\{"nuevas": 0, "duplicadas": 1\}} en la segunda.
+    \end{itemize}
+
+    \item \textbf{Resiliencia ante fallos de Traccar y frescura de señal:}
+    \begin{itemize}
+        \item Simula excepción de red (\texttt{ConnectionError}) en \texttt{TraccarClient}; comprueba que \texttt{\_cron\_sincronizar\_traccar()} no lanza excepción no capturada y guarda el error en \texttt{transporte.gps.sync.log}.
+        \item Verifica la frontera estricta de \texttt{minutos\_sin\_senal = 5}: a $5\text{ min } 00\text{ s}$ el bus permanece \texttt{con\_senal}; a $5\text{ min } 01\text{ s}$ transiciona a \texttt{sin\_senal}.
+        \item Verifica que un viaje en estado \texttt{completed} conserva intactas sus posiciones y métricas al llegar nuevas tramas posteriores para el mismo vehículo.
+    \end{itemize}
+\end{enumerate}
+
+\subsubsection{Resumen de Parámetros Geodésicos y de Rendimiento}
+
+\begin{table}[H]
+\centering
+\caption{Constantes físicas y umbrales telemáticos verificados en \texttt{transporte\_gps\_traccar}.}
+\label{tab:constantes_gps}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{4.2cm} p{3.0cm} X}
+\toprule
+Constante / Parámetro & Valor & Justificación técnica \\
+\midrule
+\texttt{RADIO\_TIERRA\_M} & \SI{6371008,8}{m} & Radio medio volumétrico del elipsoide terrestre WGS84. \\
+\texttt{KNOTS\_A\_KMH} & \texttt{1.852} & Factor exacto de conversión de milla náutica/hora a km/h. \\
+\texttt{CERO\_GPS} & \texttt{1e-7} ($\sim \SI{1}{cm}$) & Tolerancia para detectar $(0,0)$ evitando igualdad flotante. \\
+Timeout HTTP REST & \SI{15}{s} & Evita bloqueo de workers cron de Odoo ante cortes de red. \\
+Solape cron pull & \SI{1}{min} & Recupera tramas retrasadas en redes 4G/5G sin duplicar. \\
+Límite interpolación & \SI{360}{s} & Impide trazar rectas falsas a través de huecos de señal. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Código de Sincronización Cron y Manejo de Configuración en \texttt{fleet\_vehicle.py}}
+
+\begin{lstlisting}[language=Python, caption={Cron de sincronización, actualización de señal y cliente Traccar en fleet\_vehicle.py.}]
+@api.model
+def _traccar_client(self):
+    url = self._gps_param('traccar_url') or os.environ.get('TRACCAR_URL')
+    if not url:
+        raise TraccarError(_("Configure la URL de Traccar en Ajustes > Transporte GPS."))
+    return TraccarClient(
+        url,
+        token=self._gps_param('traccar_token'),
+        user=self._gps_param('traccar_user'),
+        password=self._gps_param('traccar_password'),
+    )
+
+@api.model
+def _cron_sincronizar_traccar(self):
+    buses = self.search([('traccar_device_id', '>', 0)])
+    if not buses:
+        return
+    try:
+        client = self._traccar_client()
+    except TraccarError as exc:
+        _logger.info("Sync Traccar omitida: %s", exc)
+        return
+    for bus in buses:
+        bus._sincronizar_traccar('cron', client)
+    self._cron_actualizar_senal()
+
+def _actualizar_estado_senal(self):
+    ahora = fields.Datetime.now()
+    limite = self._minutos_sin_senal()
+    for rec in self:
+        if not rec.ultima_posicion_id:
+            nuevo = 'sin_datos'
+        elif geo_utils.senal_desactualizada(
+                rec.ultima_posicion_id.fecha_gps, ahora, limite):
+            nuevo = 'sin_senal'
+        else:
+            nuevo = 'con_senal'
+        if rec.estado_senal != nuevo:
+            rec.sudo().write({'estado_senal': nuevo})
+
+@api.model
+def _cron_actualizar_senal(self):
+    self.search([('traccar_device_id', '>', 0)])._actualizar_estado_senal()
+\end{lstlisting}
+
+\subsubsection{Resumen de Puertos y Protocolos en la Cadena GPS}
+
+\begin{itemize}
+    \item \textbf{Teléfono móvil $\rightarrow$ Cloudflare Edge:} protocolo HTTPS sobre puerto \texttt{443} (cuerpo/query OsmAnd).
+    \item \textbf{Cloudflare Edge $\rightarrow$ \texttt{cloudflared\_gps}:} túnel saliente cifrado QUIC/HTTP2 sin apertura de puertos en router.
+    \item \textbf{\texttt{cloudflared\_gps} $\rightarrow$ \texttt{traccar\_server}:} HTTP plano OsmAnd al puerto interno \texttt{5055}.
+    \item \textbf{\texttt{odoo16\_web} $\rightarrow$ \texttt{traccar\_server}:} REST JSON sobre HTTP interno al puerto \texttt{8082}.
+    \item \textbf{\texttt{traccar\_server} $\rightarrow$ \texttt{odoo16\_web} (opcional):} webhook JSON \texttt{POST /api/v1/traccar/webhook} al puerto \texttt{8069}.
+\end{itemize}
+
+\subsection{Alineación con la Rúbrica de Evaluación del Criterio 3}
+
+\begin{table}[H]
+\centering
+\caption{Evidencia de cumplimiento frente a la rúbrica del Criterio 3.}
+\label{tab:rubrica_c3}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{4.0cm} X p{4.2cm}}
+\toprule
+Elemento de la rúbrica & Evidencia verificada en SGM-TB & Estado \\
+\midrule
+Integración correcta de dispositivos y vehículos & Campo \texttt{traccar\_device\_id} en \texttt{fleet.vehicle} con restricción SQL \texttt{EXCLUDE}; dispositivos \texttt{sgmtb-bus01} (1) y \texttt{sgmtb-bus02} (2) enlazados a \texttt{TB-DEMO-01/02}. & \checkedbox\ Verificado \\
+\addlinespace
+Consulta de ubicaciones y recuperación GPS actualizada & Cron cada \SI{1}{min} con solape, botón \textit{Sincronizar ahora}, webhook Bearer, log auditable en \texttt{transporte.gps.sync.log} y detección de señal. & \checkedbox\ Verificado \\
+\addlinespace
+Visualización de mapas & \textit{Mapa de Buses} y \textit{Mapa GPS} por viaje en Leaflet 1.9.4 local mostrando última ubicación, trazado, radio y estado de paradas. & \checkedbox\ Verificado \\
+\addlinespace
+Exactitud verificable contra Traccar & Prueba en vivo contra Traccar 6.17.0 (\texttt{CP-24}) con 100\% de exactitud y 0 duplicados en re-sincronización. & \checkedbox\ Verificado (\texttt{CP-14}, \texttt{CP-24}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%------------------------------------------------
+
+\section{Conclusiones}
+
+\begin{itemize}
+    \item La integración entre Odoo 16 y Traccar Server mediante \texttt{transporte\_gps\_traccar} combina un canal pull incremental con ventana solapada de \SI{1}{min} y un canal push por webhook protegido con \texttt{hmac.compare\_digest}, logrando baja latencia y recuperación garantizada ante tramas móviles tardías.
+    \item La deduplicación en múltiples niveles —restricción \texttt{UNIQUE(traccar\_position\_id)}, filtrado previo en lote e inserción individual dentro de \textit{savepoints}— elimina por completo los registros duplicados ante sincronizaciones repetidas o condiciones de carrera.
+    \item El aislamiento estricto de posiciones inválidas o coordenadas nulas $(0,0)$ mediante \texttt{valida=False} y el filtrado explícito \texttt{simulado=False} protegen la integridad de la última posición real del bus y del cálculo de distancia recorrida.
+    \item La incorporación del algoritmo de geocerca por tramo (\texttt{proyeccion\_en\_segmento}) con interpolación temporal y corte de huecos superiores a \SI{360}{s} resolvió la pérdida de detección de paradas en intervalos largos sin contaminar la medición de puntualidad.
+    \item La validación integral con 54 pruebas unitarias \texttt{pytest} (99\% de cobertura por ramas en \texttt{lib/}), 28 pruebas de integración en Odoo y la prueba en vivo \texttt{CP-24} contra Traccar 6.17.0 demuestra la solidez y exactitud del 100\% de la cadena telemática.
+\end{itemize}
+
+\bibliographystyle{IEEEtran}
+\bibliography{biblio}
+\nocite{*}
+
+\end{document}
