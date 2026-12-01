@@ -1,0 +1,1120 @@
+\documentclass{article}
+
+\usepackage[spanish]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[letterpaper,top=2cm,bottom=5cm,left=3cm,right=3cm,marginparwidth=1.75cm]{geometry}
+
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{placeins}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[colorlinks=true, allcolors=blue]{hyperref}
+\usepackage{amssymb,stackengine}
+\usepackage{fancyhdr}
+\usepackage{multicol}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    keywordstyle=\color{blue!70!black},
+    commentstyle=\color{green!45!black},
+    stringstyle=\color{orange!65!black},
+    showstringspaces=false,
+    literate=
+        {á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+        {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+        {ñ}{{\~n}}1 {Ñ}{{\~N}}1 {ü}{{\"u}}1 {Ü}{{\"U}}1
+        {¿}{{?`}}1 {¡}{{!`}}1 {–}{{--}}1 {—}{{---}}1
+}
+
+\pagestyle{fancy}
+\setlength{\parindent}{0pt}
+\newcommand{\checkedbox}{\stackinset{c}{0pt}{c}{0pt}{\checkmark}{$\square$}}
+
+\fancyhf{}
+\setlength{\headheight}{70pt}
+
+\fancyhead[C]{%
+    \begin{minipage}[c]{2.5cm}
+        \centering
+        \includegraphics[width=2.2cm]{imagenes/uta.png}
+    \end{minipage}%
+    \hfill
+    \begin{minipage}[c]{8cm}
+        \centering
+        \small {\textbf{UNIVERSIDAD TÉCNICA DE AMBATO}} \\[0.1cm]
+        \scriptsize \textit{FACULTAD DE INGENIERÍA EN SISTEMAS, ELECTRÓNICA E INDUSTRIAL} \\[0.1cm]
+        \scriptsize \textbf{PERIODO ACADÉMICO: ENERO - JULIO 2026}
+    \end{minipage}%
+    \hfill
+    \begin{minipage}[c]{2.5cm}
+        \centering
+        \includegraphics[width=2.2cm]{imagenes/fisei.png}
+    \end{minipage}%
+}
+
+\begin{document}
+
+\begin{center}
+    {\large \textbf{TAREA DE INVESTIGACIÓN — INFORME 02}} \\
+\end{center}
+
+\section{Portada}
+
+\begin{flushleft}
+\begin{tabular}{ l l }
+    \textbf{Alumnos participantes:} & Aguilar Erick \\
+    & Falcon Alejandro \\
+    & Mariño Jaim \\
+    & Sailema Jorge \\
+    \textbf{Carrera:} & Software \\
+    \textbf{Nivel y Paralelo:} & 7mo - A \\
+    \textbf{Asignatura:} & Gestión de Calidad del Software \\
+    \textbf{Docente:} & Ing. Alex Maigua Mg. \\
+    \textbf{Tema:} & Arquitectura de software e infraestructura distribuida (Odoo 16, Traccar y Cloudflare Tunnel) \\
+\end{tabular}
+\end{flushleft}
+
+%------------------------------------------------
+
+\section{Objetivos}
+
+\subsection{Objetivo General}
+
+Diseñar, documentar y validar la arquitectura modular de software, el modelo relacional de datos y la infraestructura contenedorizada del sistema SGM-TB sobre Odoo 16 Community, PostgreSQL 15, Traccar y Cloudflare Tunnel, garantizando desacoplamiento unidireccional, comunicación externa segura sin IP pública y despliegue reproducible.
+
+\subsection{Objetivos Específicos}
+
+\begin{itemize}
+    \item Establecer los principios arquitectónicos de capas desacopladas y dependencias acíclicas entre \texttt{transporte\_core}, \texttt{transporte\_gps\_traccar}, \texttt{transporte\_calidad} y \texttt{transporte\_ui}.
+    \item Documentar el modelo entidad-relación completo (diez entidades principales y extensiones mediante herencia \texttt{\_inherit}) junto con las restricciones de integridad en PostgreSQL 15.
+    \item Especificar la topología de contenedores en \texttt{docker-compose.yml}, detallando redes internas, volúmenes persistentes, mapeo de puertos, variables de entorno y perfiles de ejecución.
+    \item Explicar el mecanismo de conectividad externa mediante Cloudflare Tunnel (\texttt{cloudflared\_gps}, \texttt{cloudflared\_odoo} y \texttt{cloudflared\_fijo}) para el tráfico HTTPS/OsmAnd desde redes móviles 4G/5G hacia \texttt{traccar:5055}.
+    \item Definir los protocolos de respaldo, restauración, despliegue replicable para el equipo de trabajo y mitigación de fallos conocidos de infraestructura.
+\end{itemize}
+
+%------------------------------------------------
+
+\section{Introducción}
+
+Un sistema de monitoreo vehicular de calidad requiere una arquitectura capaz de articular dos planos complementarios: por un lado, la \textbf{arquitectura lógica del software}, responsable de mantener la cohesión de cada dominio y prevenir dependencias circulares conforme el proyecto evoluciona; por otro, la \textbf{arquitectura de despliegue e infraestructura}, encargada de ejecutar de forma aislada, segura y reproducible los servidores de aplicaciones, bases de datos, ingesta telemática y túneles de red \cite{sommerville2016, docker_compose}.
+
+En el ecosistema **SGM-TB**, la arquitectura lógica se materializa en cuatro módulos propios de Odoo 16 Community \cite{odoo16docs} organizados en una cadena estrictamente unidireccional: \texttt{transporte\_core} $\rightarrow$ \texttt{transporte\_gps\_traccar} $\rightarrow$ \texttt{transporte\_calidad} $\rightarrow$ \texttt{transporte\_ui}. Paralelamente, la infraestructura de ejecución se orquesta mediante Docker Compose con contenedores dedicados para Odoo (\texttt{odoo16\_web}), PostgreSQL 15 (\texttt{odoo16\_db}), el servidor de rastreo GPS Traccar (\texttt{traccar\_server}) y los conectores salientes de Cloudflare Tunnel (\texttt{cloudflared\_gps}, \texttt{cloudflared\_odoo}, \texttt{cloudflared\_fijo}) \cite{traccar2024, cloudflare_tunnel}.
+
+De acuerdo con la rúbrica del proyecto (Criterio 2: \textit{Arquitectura e infraestructura}, 10/100 puntos), es indispensable que Odoo 16, Traccar y Cloudflare Tunnel estén configurados correctamente y permitan comunicación externa verificada. Este informe presenta los fundamentos de diseño modular, el diccionario arquitectónico de modelos y relaciones, el análisis pormenorizado de \texttt{docker-compose.yml} y \texttt{config/odoo.conf}, el flujo de red extremo a extremo entre datos móviles y la red privada de Docker, la gestión de seguridad en infraestructura y los procedimientos validados de despliegue y respaldo.
+
+%------------------------------------------------
+
+\section{Desarrollo}
+
+\subsection{Principios de Diseño Arquitectónico}
+
+Según \texttt{docs/ARQUITECTURA.md}, la arquitectura lógica de SGM-TB se rige por cuatro principios estructurales pensados para maximizar la mantenibilidad (ISO/IEC 25010 \cite{iso25010}) y la estabilidad operativa:
+
+\begin{enumerate}
+    \item \textbf{Unidireccionalidad de dependencias:} los módulos superiores conocen y extienden a los inferiores, pero ningún módulo base importa ni referencia modelos de capas superiores. Específicamente, \texttt{transporte\_core} depende únicamente de los módulos oficiales \texttt{base}, \texttt{fleet}, \texttt{hr} y \texttt{mail}; \texttt{transporte\_gps\_traccar} depende de \texttt{transporte\_core}; \texttt{transporte\_calidad} depende de \texttt{transporte\_core} y \texttt{transporte\_gps\_traccar}; y \texttt{transporte\_ui} depende de \texttt{transporte\_calidad}. Instalar \texttt{transporte\_ui} arrastra automáticamente toda la pila funcional.
+    \item \textbf{Operatividad manual nativa:} el núcleo operativo (\texttt{transporte\_core}) funciona al 100\% sin Traccar ni conexión GPS. Cualquier parada o despacho puede registrarse manualmente, lo que permite probar reglas de puntualidad, realizar simulaciones o continuar operando ante fallos de telemetría.
+    \item \textbf{Extensión no invasiva mediante herencia (\texttt{\_inherit}):} en lugar de duplicar tablas de vehículos o empleados, los módulos extienden los modelos nativos \texttt{fleet.vehicle} y \texttt{hr.employee}, así como modelos propios (\texttt{transporte.viaje}, \texttt{transporte.ruta}, \texttt{transporte.viaje.parada}) añadiendo campos y métodos sin romper vistas ni lógicas previas.
+    \item \textbf{Separación entre lógica pura (\texttt{lib/}) y capa ORM (\texttt{models/}):} toda la matemática geodésica (\texttt{geo\_utils.py}), el parseo de tramas (\texttt{traccar\_parser.py}), el cliente HTTP (\texttt{traccar\_client.py}), las nueve reglas de evaluación (\texttt{reglas.py}) y el motor de simulación (\texttt{simulador.py}) residen en paquetes Python puros independientes de Odoo, lo que habilita pruebas unitarias de caja blanca ultrarrápidas con \texttt{pytest} \cite{pytestdocs}.
+\end{enumerate}
+
+\subsection{Arquitectura Modular por Capas}
+
+La Tabla~\ref{tab:capas_modulos} detalla la responsabilidad exacta, dependencias, modelos principales y activos estáticos de cada uno de los cuatro módulos que integran el sistema SGM-TB.
+
+\begin{table}[H]
+\centering
+\caption{Descomposición modular en capas de SGM-TB sobre Odoo 16 Community.}
+\label{tab:capas_modulos}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.0cm} p{2.8cm} X p{3.2cm}}
+\toprule
+Módulo & Dependencias & Responsabilidad principal & Artefactos destacados \\
+\midrule
+\texttt{transporte\_core} & \texttt{base}, \texttt{fleet}, \texttt{hr}, \texttt{mail} & Catálogo georreferenciado de paradas, rutas, secuencias, extensión de flota/conductores y máquina de estados de viajes con snapshot inmutable de paradas. & \texttt{transporte.parada}, \texttt{transporte.ruta}, \texttt{transporte.viaje}, RBAC base. \\
+\addlinespace
+\texttt{transporte\_gps\_traccar} & \texttt{transporte\_core} & Cliente REST hacia Traccar, receptor webhook Bearer, sincronización incremental sin duplicados, geocerca por punto/tramo, estado de señal y mapa de buses. & \texttt{gps\_posicion.py}, \texttt{gps\_sync\_log.py}, \texttt{main.py}, Leaflet 1.9.4 local. \\
+\addlinespace
+\texttt{transporte\_calidad} & \texttt{transporte\_core}, \texttt{transporte\_gps\_traccar} & Evaluación automática por 9 reglas, incidencias idempotentes, 8 KPIs de transporte + 4 de calidad SW, dashboard OWL, mapa de rutas, informe PDF y simulador. & \texttt{lib/reglas.py}, \texttt{lib/simulador.py}, \texttt{dashboard.js}, \texttt{informe\_viaje.xml}. \\
+\addlinespace
+\texttt{transporte\_ui} & \texttt{transporte\_calidad} & Identidad visual SGM-TB, pantalla \textit{Inicio} compacta con accesos filtrados por rol, pantalla \textit{En vivo} estilo tránsito urbano y página de login propia. & \texttt{transporte\_inicio.py}, \texttt{transporte\_en\_vivo.py}, tema SCSS. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Aislamiento de Activos Frontend y Eliminación de Dependencias CDN}
+
+Una decisión arquitectónica relevante derivada de las pruebas de interfaz (defecto \texttt{D-08}) fue la inclusión local de la librería cartográfica \textbf{Leaflet 1.9.4} \cite{leafletjs} (licencia BSD-2) dentro de \texttt{addons/transporte\_gps\_traccar/static/lib/leaflet/}. Gracias a ello, los tres visores geográficos del sistema (Mapa de Buses, Mapa GPS del Viaje y Mapa de Rutas) compilan dentro del bundle \texttt{web.assets\_backend} de Odoo sin depender de redes externas como jsDelivr. Si el servidor opera sin salida a Internet durante pruebas automatizadas, las polilíneas, corredores y marcadores renderizan normalmente sobre el lienzo del mapa aunque los mosaicos base de OpenStreetMap no carguen.
+
+\subsection{Modelo de Datos Relacional y Restricciones de Integridad}
+
+El almacenamiento persistente se apoya en \textbf{PostgreSQL 15} \cite{postgresql15}, gestionado a través del ORM de Odoo 16. El esquema combina tablas nuevas con extensiones sobre tablas estándar de Odoo. La Tabla~\ref{tab:diccionario_entidades} resume las diez entidades nucleares del modelo entidad-relación y sus claves de integridad.
+
+\begin{longtable}{>{\bfseries}p{3.4cm} p{2.4cm} p{5.2cm} p{3.0cm}}
+\caption{Diccionario arquitectónico de entidades y restricciones del modelo de datos SGM-TB.} \label{tab:diccionario_entidades} \\
+\toprule
+Modelo ORM & Tabla SQL & Atributos críticos & Integridad / Claves \\
+\midrule
+\endfirsthead
+\toprule
+Modelo ORM & Tabla SQL & Atributos críticos & Integridad / Claves \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+\texttt{transporte.parada} & \texttt{transporte\_parada} & \texttt{codigo}, \texttt{name}, \texttt{latitude}, \texttt{longitude}, \texttt{radio\_deteccion}, \texttt{active} & \texttt{UNIQUE(codigo)}; rango WGS84; \texttt{radio > 0} \\
+\addlinespace
+\texttt{transporte.ruta} & \texttt{transporte\_ruta} & \texttt{codigo}, \texttt{tipo\_ruta}, \texttt{tiempo\_estimado\_min}, \texttt{distancia\_estimada\_km}, \texttt{ancho\_corredor\_m}, \texttt{trazado\_referencia} & \texttt{UNIQUE(codigo)}; \texttt{origen/destino} almacenados \\
+\addlinespace
+\texttt{transporte.ruta.parada} & \texttt{transporte\_ruta\_parada} & \texttt{ruta\_id}, \texttt{parada\_id}, \texttt{secuencia}, \texttt{tiempo\_desde\_origen\_min} & FK \texttt{ondelete='cascade'} hacia ruta \\
+\addlinespace
+\texttt{fleet.vehicle} (ext.) & \texttt{fleet\_vehicle} & \texttt{es\_bus\_pasajeros}, \texttt{tipo\_bus}, \texttt{capacidad\_total}, \texttt{estado\_operativo}, \texttt{traccar\_device\_id}, \texttt{estado\_senal} & \texttt{EXCLUDE (traccar\_device\_id WITH =) WHERE (traccar\_device\_id > 0)} \\
+\addlinespace
+\texttt{hr.employee} (ext.) & \texttt{hr\_employee} & \texttt{es\_conductor}, \texttt{licencia\_nro}, \texttt{licencia\_categoria}, \texttt{licencia\_fecha\_vencimiento}, \texttt{licencia\_habilitada} & Validación vigencia $\ge \text{fecha\_viaje}$ \\
+\addlinespace
+\texttt{transporte.viaje} & \texttt{transporte\_viaje} & \texttt{name}, \texttt{ruta\_id}, \texttt{vehicle\_id}, \texttt{driver\_id}, \texttt{state}, \texttt{resultado}, \texttt{cumple\_ruta}, \texttt{puntual}, \texttt{simulado} & Secuencia única; solape horario bus/chofer prohibido \\
+\addlinespace
+\texttt{transporte.viaje.parada} & \texttt{transporte\_viaje\_parada} & \texttt{viaje\_id}, \texttt{parada\_id}, \texttt{secuencia}, \texttt{hora\_planificada}, \texttt{hora\_llegada\_real}, \texttt{estado\_parada}, \texttt{metodo\_registro}, \texttt{retraso\_min}, \texttt{puntualidad} & Snapshot congelado al programar despacho \\
+\addlinespace
+\texttt{transporte.gps.posicion} & \texttt{transporte\_gps\_posicion} & \texttt{traccar\_position\_id}, \texttt{vehicle\_id}, \texttt{viaje\_id}, \texttt{latitud}, \texttt{longitud}, \texttt{velocidad\_kmh}, \texttt{fecha\_gps}, \texttt{valida}, \texttt{simulado} & \texttt{UNIQUE(traccar\_position\_id)}; índices en \texttt{vehicle\_id}, \texttt{viaje\_id}, \texttt{fecha\_gps} \\
+\addlinespace
+\texttt{transporte.gps.sync.log} & \texttt{transporte\_gps\_sync\_log} & \texttt{fecha}, \texttt{vehicle\_id}, \texttt{origen}, \texttt{posiciones\_traidas}, \texttt{posiciones\_nuevas}, \texttt{duplicados\_descartados}, \texttt{duracion\_ms}, \texttt{error} & Registro de auditoría por cada ejecución cron/manual/webhook \\
+\addlinespace
+\texttt{transporte.incidencia} & \texttt{transporte\_incidencia} & \texttt{name}, \texttt{tipo}, \texttt{severidad}, \texttt{estado}, \texttt{origen}, \texttt{viaje\_id}, \texttt{viaje\_parada\_id}, \texttt{valor}, \texttt{regla}, \texttt{simulado} & Bloqueo \texttt{unlink()} en automáticas; idempotencia por clave \\
+\addlinespace
+\texttt{transporte.calidad.medicion} & \texttt{transporte\_calidad\_medicion} & \texttt{fecha}, \texttt{tipo}, \texttt{duracion\_ms}, \texttt{registros}, \texttt{valor}, \texttt{ok}, \texttt{detalle} & Telemetría interna de rendimiento y exactitud \\
+\end{longtable}
+
+\subsection{Infraestructura Contenedorizada con Docker Compose}
+
+Toda la infraestructura de ejecución está declarada como código (Infrastructure as Code) en el archivo \texttt{docker-compose.yml} de la raíz del repositorio \cite{docker_compose}. Esta arquitectura elimina la necesidad de instalar dependencias nativas de PostgreSQL, Python 3.9/3.10, Java JRE para Traccar o binarios de \texttt{cloudflared} directamente sobre el sistema operativo anfitrión.
+
+\begin{lstlisting}[caption={Definición declarativa de servicios y perfiles de red en docker-compose.yml.}]
+services:
+  web:
+    image: odoo:16.0
+    container_name: odoo16_web
+    depends_on:
+      - db
+    ports:
+      - "${ODOO_HOST_PORT:-8070}:8069"
+    environment:
+      - HOST=db
+      - USER=${POSTGRES_USER:-odoo}
+      - PASSWORD=${POSTGRES_PASSWORD:-odoo_secret_pwd}
+    volumes:
+      - odoo-web-data:/var/lib/odoo
+      - ./config:/etc/odoo
+      - ./addons:/mnt/extra-addons
+    restart: unless-stopped
+
+  db:
+    image: postgres:15
+    container_name: odoo16_db
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB:-postgres}
+      - POSTGRES_USER=${POSTGRES_USER:-odoo}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-odoo_secret_pwd}
+      - PGDATA=/var/lib/postgresql/data/pgdata
+    volumes:
+      - odoo-db-data:/var/lib/postgresql/data/pgdata
+    restart: unless-stopped
+
+  traccar:
+    image: traccar/traccar:latest
+    container_name: traccar_server
+    ports:
+      - "${TRACCAR_API_PORT:-8082}:8082"
+      - "${TRACCAR_GPS_PORT:-5055}:5055"
+    volumes:
+      - traccar-data:/opt/traccar/data
+      - traccar-logs:/opt/traccar/logs
+    restart: unless-stopped
+\end{lstlisting}
+
+\subsubsection{Análisis de Volúmenes, Puertos y Aislamiento}
+
+La Tabla~\ref{tab:servicios_docker} describe el rol operativo de cada contenedor, su mapeo de red y su estrategia de persistencia.
+
+\begin{table}[H]
+\centering
+\caption{Inventario de servicios contenedorizados y recursos asociados en SGM-TB.}
+\label{tab:servicios_docker}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{2.6cm} p{2.8cm} p{2.3cm} p{2.6cm} X}
+\toprule
+Contenedor & Imagen & Puertos host & Volumen persistente & Función dentro de la arquitectura \\
+\midrule
+\texttt{odoo16\_web} & \texttt{odoo:16.0} & \texttt{8070:8069} & \texttt{odoo-web-data}, \texttt{./config}, \texttt{./addons} & Servidor WSGI/HTTP de Odoo 16, ejecuta los 4 módulos propios y el planificador cron. \\
+\addlinespace
+\texttt{odoo16\_db} & \texttt{postgres:15} & Interno (\texttt{5432}) & \texttt{odoo-db-data} & Motor relacional PostgreSQL 15; aloja la BD \texttt{transporte\_universitario\_gc}. No expone puerto al exterior innecesariamente. \\
+\addlinespace
+\texttt{traccar\_server} & \texttt{traccar/traccar:latest} (6.17.0) & \texttt{8082:8082}, \texttt{5055:5055} & \texttt{traccar-data}, \texttt{traccar-logs} & Servidor GPS; recibe protocolo OsmAnd en \texttt{5055} y expone API REST y UI web en \texttt{8082}. \\
+\addlinespace
+\texttt{cloudflared\_gps} & \texttt{cloudflare/cloudflared:latest} & Túnel saliente & Ninguno & Perfil \texttt{tunel}. Publica \texttt{http://traccar:5055} mediante URL HTTPS efímera \texttt{trycloudflare.com}. \\
+\addlinespace
+\texttt{cloudflared\_odoo} & \texttt{cloudflare/cloudflared:latest} & Túnel saliente & Ninguno & Perfil \texttt{tunel}. Expone \texttt{http://web:8069} bajo HTTPS para demostraciones remotas. \\
+\addlinespace
+\texttt{cloudflared\_fijo} & \texttt{cloudflare/cloudflared:latest} & Túnel saliente & Ninguno & Perfil \texttt{tunel-fijo}. Conecta mediante \texttt{CLOUDFLARE\_TUNNEL\_TOKEN} a subdominios permanentes de Zero Trust. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Configuración de Odoo (\texttt{config/odoo.conf}) y Variables (\texttt{.env})}
+
+El archivo \texttt{config/odoo.conf} (derivado de \texttt{config/odoo.conf.example} e ignorado por Git) instruye al binario de Odoo la ruta de carga de módulos personalizados y el directorio de datos (\textit{filestore}):
+
+\begin{lstlisting}[caption={Parámetros esenciales en config/odoo.conf.}]
+[options]
+addons_path = /mnt/extra-addons
+data_dir = /var/lib/odoo
+list_db = True
+admin_passwd = <clave_maestra_local>
+\end{lstlisting}
+
+La omisión o vaciado accidental de \texttt{config/odoo.conf} provoca que Odoo ignore \texttt{/mnt/extra-addons} al iniciar (incidente catalogado como defecto \texttt{D-05}), haciendo imposible localizar los módulos \texttt{transporte\_*}. Asimismo, las contraseñas locales (\texttt{POSTGRES\_PASSWORD}, \texttt{TRACCAR\_WEBHOOK\_SECRET}, \texttt{CLOUDFLARE\_TUNNEL\_TOKEN}) se gestionan estrictamente mediante \texttt{.env} local sin versionar en Git.
+
+\subsection{Conectividad Externa con Cloudflare Tunnel}
+
+Uno de los mayores obstáculos en despliegues locales universitarios o domésticos es la imposibilidad de recibir tráfico entrante desde redes móviles 4G/5G debido a CGNAT del operador o ausencia de IP pública y apertura de puertos en el router. SGM-TB resuelve este desafío mediante \textbf{Cloudflare Tunnel} \cite{cloudflare_tunnel}, implementando dos modalidades configuradas mediante perfiles de Docker Compose:
+
+\begin{enumerate}
+    \item \textbf{Túnel rápido (\textit{Quick Tunnel}, perfil \texttt{tunel}):} ideal para pruebas inmediatas y jornadas de campo sin dominio propio. El contenedor \texttt{cloudflared\_gps} ejecuta:
+    \begin{center}
+        \texttt{tunnel --no-autoupdate --url http://traccar:5055}
+    \end{center}
+    Al arrancar, establece conexiones salientes cifradas (QUIC sobre UDP y HTTP/2 como respaldo) hacia los centros perimetrales de Cloudflare y asigna una URL pública HTTPS única (\texttt{https://<subdominio>.trycloudflare.com}).
+    \item \textbf{Túnel con nombre (\textit{Named Tunnel}, perfil \texttt{tunel-fijo}):} pensado para operación continua o defensa técnica sin tener que reescribir la URL en los teléfonos ante reinicios. Se configura mediante \texttt{CLOUDFLARE\_TUNNEL\_TOKEN} en el panel de Cloudflare Zero Trust enrutando \texttt{gps.<dominio>} $\rightarrow$ \texttt{http://traccar:5055} y \texttt{odoo.<dominio>} $\rightarrow$ \texttt{http://web:8069}.
+\end{enumerate}
+
+\subsubsection{Flujo de Red Extremo a Extremo}
+
+El tráfico sigue dos rutas claramente segregadas para minimizar la superficie de exposición:
+
+\begin{itemize}
+    \item \textbf{Ruta pública (Teléfono $\rightarrow$ Traccar):}
+    \[
+        \text{Teléfono 4G/5G} \xrightarrow{\text{HTTPS :443 (OsmAnd)}} \text{Edge Cloudflare} \xleftarrow{\text{túnel saliente QUIC}} \texttt{cloudflared\_gps} \xrightarrow{\text{HTTP :5055}} \texttt{traccar:5055}
+    \]
+    La terminación TLS ocurre en la red de Cloudflare; por ello, \textit{Traccar Client} debe configurarse con esquema \texttt{https://} y \textbf{sin especificar puerto}, mientras que el servidor Traccar local escucha HTTP plano en el puerto interno \texttt{5055}.
+    \item \textbf{Ruta privada interna (Odoo $\leftrightarrow$ Traccar):}
+    \[
+        \texttt{odoo16\_web} \xrightarrow{\text{HTTP interno red Docker}} \texttt{traccar:8082}\ (\text{API REST})
+    \]
+    Dado que \texttt{odoo16\_web} y \texttt{traccar\_server} comparten la red puente creada por Docker Compose, Odoo consulta a Traccar usando el nombre DNS interno \texttt{http://traccar:8082}. En consecuencia, si la URL del túnel \texttt{trycloudflare.com} cambia tras un reinicio, \textbf{no requiere ninguna reconfiguración en Odoo}, solo en la app del teléfono.
+\end{itemize}
+
+\subsection{Validación Empírica de Infraestructura y Conectividad}
+
+Para comprobar la correcta operación de toda la pila antes de salir a trabajo de campo, \texttt{docs/PASOS\_TRACCAR.md} y \texttt{docs/GUIA\_CLOUDFLARE.md} establecen un protocolo de verificación en cuatro comprobaciones objetivas:
+
+\begin{table}[H]
+\centering
+\caption{Comprobaciones verificadas sobre infraestructura y comunicación externa.}
+\label{tab:verificacion_infra}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{1.2cm} p{4.2cm} X p{3.2cm}}
+\toprule
+Paso & Comando / Endpoint & Comportamiento esperado y verificado & Significado técnico \\
+\midrule
+1 & \texttt{docker compose ps} & Los servicios \texttt{odoo16\_web}, \texttt{odoo16\_db}, \texttt{traccar\_server} y \texttt{cloudflared\_gps} en estado \texttt{Up}. & Orquestación sana de contenedores. \\
+\addlinespace
+2 & \texttt{curl -s -o /dev/null -w "\%\{http\_code\}" http://localhost:8070/web/login} & Código \texttt{200} y renderizado del login SGM-TB. & Odoo conectado a PostgreSQL y assets compilados. \\
+\addlinespace
+3 & \texttt{curl -s http://localhost:8082/api/server} & JSON de servidor Traccar con atributo \texttt{"version":"6.17.0"}. & API REST de Traccar activa. \\
+\addlinespace
+4 & \texttt{curl -i "https://<tunel>/?id=sgmtb-bus01\&lat=..."} & Respuesta \texttt{HTTP/2 200} (o \texttt{400} con ID inexistente, p.\,ej. \texttt{sgmtb-ping-check}) con cabecera \texttt{CF-Ray}. & Tráfico externo de Internet atravesando Cloudflare hacia \texttt{traccar:5055}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Seguridad, Respaldo y Despliegue Replicable}
+
+La estrategia de despliegue para el equipo de desarrollo (\texttt{docs/DESPLIEGUE\_EQUIPO.md}) garantiza que cualquier integrante pueda levantar una réplica exacta del servidor oficial:
+
+\begin{itemize}
+    \item \textbf{Aislamiento de secretos:} ninguna credencial o dump se sube al repositorio público en GitHub. Los respaldos (\texttt{pg\_dump -Fc}) se guardan en \texttt{backups/} (ignorado por Git) y las credenciales locales en \texttt{.env}, \texttt{config/odoo.conf} y \texttt{config/*.local}.
+    \item \textbf{Portabilidad de estado completo:} el paquete de réplica combina el volcado lógico de PostgreSQL (\texttt{transporte\_universitario\_gc.dump}) con el archivo comprimido de adjuntos e informes compilados (\texttt{filestore\_transporte\_universitario\_gc.tar.gz}), restaurándose mediante \texttt{pg\_restore --no-owner} y extracción hacia \texttt{/var/lib/odoo/filestore/}.
+    \item \textbf{Mantenimiento de sesiones y activos:} ante síntomas como pantalla en blanco en \texttt{/web} (por cambio de BD en cookies o activos corruptos), la guía documenta el acceso directo mediante \texttt{?db=transporte\_universitario\_gc} o el reinicio del contenedor \texttt{odoo16\_web} para regenerar \texttt{ir\_attachment} de assets.
+\end{itemize}
+
+\subsection{Especificación Arquitectónica de los Módulos y Modelos}
+
+Para comprender cómo la arquitectura desacoplada se traduce en código mantenible, esta sección desglosa la estructura interna de directorios, modelos, controladores y librerías de los cuatro módulos que conforman SGM-TB.
+
+\subsubsection{Estructura de Directorios del Repositorio}
+
+El repositorio \texttt{JorgeAlexand1/SGM-TB-Transporte} (rama principal de integración \texttt{develop}) versiona estrictamente los cuatro módulos del proyecto, los scripts de automatización, la configuración base de SonarQube y la documentación técnica, excluyendo mediante \texttt{.gitignore} cualquier módulo ajeno de otras asignaturas, archivos temporales de cobertura, volcados SQL y credenciales locales.
+
+\begin{lstlisting}[caption={Árbol arquitectónico de módulos y recursos versionados en SGM-TB-Transporte.}]
+SGM-TB-Transporte/
+|-- docker-compose.yml               # Orquestacion web, db, traccar y perfiles tunel/tunel-fijo
+|-- .env.example                     # Plantilla de variables sin secretos
+|-- sonar-project.properties         # Configuracion de analisis estatico y cobertura XML
+|-- config/
+|   `-- odoo.conf.example            # Plantilla de configuracion Odoo (/mnt/extra-addons)
+|-- scripts/
+|   |-- cargar_datos_demo.py         # Carga idempotente de paradas, rutas, flota y choferes
+|   |-- ejecutar_pruebas.sh          # Suite integral (pytest + Odoo + rendimiento + UI + vivo)
+|   |-- prueba_integracion_traccar.sh# Prueba contra contenedor Traccar 6.17 efimero
+|   |-- prueba_rendimiento.py        # Benchmark extremo a extremo via JSON-RPC
+|   `-- medir_deteccion_paradas.py   # Experimento PDCA de intervalos GPS vs geocerca
+`-- addons/
+    |-- transporte_core/             # Capa 1: Nucleo operativo (sin dependencias de GPS/calidad)
+    |-- transporte_gps_traccar/      # Capa 2: Telemetria Traccar, geocercas y Leaflet local
+    |-- transporte_calidad/          # Capa 3: Reglas puras, KPIs, dashboard OWL y PDF
+    `-- transporte_ui/               # Capa 4: Inicio, En vivo (Moovit), login y tema SGM-TB
+\end{lstlisting}
+
+\subsubsection{Detalle Arquitectónico por Capa}
+
+\begin{enumerate}
+    \item \textbf{Capa 1 — \texttt{transporte\_core}:}
+    Define las entidades de negocio independientes de la tecnología de rastreo:
+    \begin{itemize}
+        \item \texttt{transporte.parada}: catálogo maestro georreferenciado con restricciones de rango WGS84 ($\text{lat} \in [-90, 90]$, $\text{lon} \in [-180, 180]$) y radio de detección positivo en metros.
+        \item \texttt{transporte.ruta} y \texttt{transporte.ruta.parada}: modelan líneas urbanas, troncales, alimentadoras e interurbanas; calculan automáticamente origen, destino, total de paradas y distancia lineal Haversine sugerida.
+        \item \texttt{fleet.vehicle} y \texttt{hr.employee}: añaden tipología de bus, capacidades sentados/de pie, estado operativo (\texttt{disponible}, \texttt{en\_servicio}, \texttt{mantenimiento}, \texttt{fuera\_servicio}), categoría de licencia y vigencia dinámica (\texttt{licencia\_habilitada}).
+        \item \texttt{transporte.viaje} y \texttt{transporte.viaje.parada}: gobiernan el ciclo de vida mediante una máquina de estados de cinco estados (\texttt{draft} $\rightarrow$ \texttt{scheduled} $\rightarrow$ \texttt{in\_progress} $\rightarrow$ \texttt{completed} / \texttt{cancelled}). Al programar, congela la instantánea de paradas y valida que no existan solapamientos ni de bus ni de conductor.
+    \end{itemize}
+
+    \item \textbf{Capa 2 — \texttt{transporte\_gps\_traccar}:}
+    Aísla toda interacción externa con Traccar Server:
+    \begin{itemize}
+        \item \texttt{lib/traccar\_client.py}: cliente HTTP síncrono sobre \texttt{requests} con soporte dual de autenticación (\textit{Bearer Token} o HTTP Basic), timeout configurable de \SI{15}{s} y traducción unificada de fallos a \texttt{TraccarError}.
+        \item \texttt{lib/traccar\_parser.py}: normalizador de cargas JSON procedentes tanto de \texttt{GET /api/positions} como de \texttt{forward.json}; transforma velocidades de nudos a km/h y marcas temporales ISO 8601 a UTC ingenuo.
+        \item \texttt{lib/geo\_utils.py}: funciones geodésicas puras (\texttt{haversine\_m}, \texttt{proyeccion\_en\_segmento}, \texttt{paso\_por\_radio}, \texttt{coordenadas\_validas}, \texttt{senal\_desactualizada}).
+        \item \texttt{controllers/main.py}: controlador HTTP en \texttt{/api/v1/traccar/webhook} con \texttt{auth='none'}, \texttt{csrf=False} y verificación criptográfica en tiempo constante (\texttt{hmac.compare\_digest}).
+        \item \texttt{models/gps\_posicion.py} y \texttt{models/gps\_sync\_log.py}: persistencia sin duplicados mediante \texttt{UNIQUE(traccar\_position\_id)} y auditoría completa por sincronización.
+    \end{itemize}
+
+    \item \textbf{Capa 3 — \texttt{transporte\_calidad}:}
+    Implementa la inteligencia analítica y evaluativa:
+    \begin{itemize}
+        \item \texttt{lib/reglas.py}: motor funcional puro con las 9 reglas de detección de incumplimientos, análisis de desviación contra polilínea de referencia, detección de huecos de señal, cálculo de los 8 KPIs de transporte y tabla de Pareto.
+        \item \texttt{lib/simulador.py}: generador determinista de trazas GPS sintéticas para los 8 escenarios de prueba.
+        \item \texttt{models/transporte\_incidencia.py}: gestión del ciclo de vida de incidencias (\texttt{abierta}, \texttt{en\_atencion}, \texttt{resuelta}, \texttt{descartada}) con protección contra borrado físico en registros automáticos.
+        \item \texttt{models/transporte\_calidad\_dashboard.py}: modelo abstracto que agrega los datos directamente desde PostgreSQL sin valores estáticos y sirve los datos JSON al frontend OWL.
+        \item \texttt{static/src/js/dashboard.js} y \texttt{mapa\_rutas.js}: componentes OWL 2 integrados con Chart.js y Leaflet 1.9.4 local.
+    \end{itemize}
+
+    \item \textbf{Capa 4 — \texttt{transporte\_ui}:}
+    Capa de presentación y experiencia de usuario:
+    \begin{itemize}
+        \item \texttt{transporte.inicio}: tablero de bienvenida con 4 KPIs principales, franja de estado operativo y accesos filtrados por permisos reales de menú.
+        \item \texttt{transporte.en.vivo}: monitor orientado al pasajero con líneas por color, vista esquemática tipo metro, estimación de arribo y semáforo de confianza del dato.
+        \item Personalización de marca: variables SCSS primarias (\texttt{\#0F4C81} azul institucional y \texttt{\#F5A623} ámbar), página de login propia y ocultamiento de enlaces externos de Odoo.
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Arquitectura de Seguridad y Control de Acceso (RBAC)}
+
+El sistema implementa defensa en profundidad separando los privilegios en tres planos complementarios: acceso funcional en Odoo (RBAC), autenticación en la capa de transporte HTTP y aislamiento de red en Docker.
+
+\begin{table}[H]
+\centering
+\caption{Matriz resumida de permisos RBAC por grupo de seguridad en los módulos SGM-TB.}
+\label{tab:rbac_resumen}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.6cm} p{3.2cm} c c c c}
+\toprule
+Modelo ORM & Grupo de seguridad & Lectura & Escritura & Creación & Borrado \\
+\midrule
+\texttt{transporte.parada} & \texttt{group\_transporte\_user} & \checkedbox & -- & -- & -- \\
+\texttt{transporte.parada} & \texttt{group\_transporte\_manager} & \checkedbox & \checkedbox & \checkedbox & \checkedbox \\
+\texttt{transporte.ruta} & \texttt{group\_transporte\_user} & \checkedbox & -- & -- & -- \\
+\texttt{transporte.ruta} & \texttt{group\_transporte\_manager} & \checkedbox & \checkedbox & \checkedbox & \checkedbox \\
+\texttt{transporte.viaje} & \texttt{group\_transporte\_user} & \checkedbox & -- & -- & -- \\
+\texttt{transporte.viaje} & \texttt{group\_transporte\_manager} & \checkedbox & \checkedbox & \checkedbox & \checkedbox \\
+\texttt{transporte.viaje.parada} & \texttt{group\_transporte\_user} & \checkedbox & \checkedbox & -- & -- \\
+\texttt{transporte.gps.posicion} & \texttt{group\_transporte\_user} & \checkedbox & -- & -- & -- \\
+\texttt{transporte.gps.sync.log} & \texttt{group\_transporte\_user} & \checkedbox & -- & -- & -- \\
+\texttt{transporte.incidencia} & \texttt{group\_transporte\_user} & \checkedbox & -- & -- & -- \\
+\texttt{transporte.incidencia} & \texttt{group\_transporte\_manager} & \checkedbox & \checkedbox & \checkedbox & \checkedbox* \\
+\texttt{transporte.calidad.medicion} & \texttt{group\_transporte\_user} & \checkedbox & -- & -- & -- \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textit{*Nota:} Aunque el permiso ACL de \texttt{group\_transporte\_manager} incluye borrado sobre \texttt{transporte.incidencia}, el método \texttt{unlink()} del modelo impide eliminar incidencias cuyo origen sea \texttt{automatica} salvo bajo el contexto interno \texttt{reevaluacion=True}, garantizando la trazabilidad de auditoría.
+
+\subsection{Configuración Detallada de Redes, Puertos y Túneles}
+
+\subsubsection{Red Interna Docker Compose (\texttt{sgm-tb-transporte\_default})}
+
+Al ejecutar \texttt{docker compose up -d}, Docker Engine crea una red puente dedicada donde cada servicio es resoluble por su nombre de servicio mediante el DNS embebido de Docker (\texttt{127.0.0.11}):
+\begin{itemize}
+    \item \texttt{web} resuelve a \texttt{db:5432} para todas las consultas ORM y sesiones de PostgreSQL.
+    \item \texttt{web} resuelve a \texttt{traccar:8082} para el consumo de \texttt{/api/devices} y \texttt{/api/positions}.
+    \item \texttt{cloudflared-gps} resuelve a \texttt{traccar:5055} para entregar los reportes OsmAnd recibidos desde Internet.
+    \item \texttt{cloudflared-odoo} resuelve a \texttt{web:8069} (puerto interno de Odoo, mapeado al \texttt{8070} en el host Windows/Linux).
+\end{itemize}
+
+\subsubsection{Comparativa entre Modalidades de Exposición Externa}
+
+Para el trabajo de campo y la defensa técnica, \texttt{docker-compose.yml} provee dos perfiles de túnel Cloudflare (\texttt{tunel} y \texttt{tunel-fijo}). La Tabla~\ref{tab:comparativa_tuneles} resume sus características operativas.
+
+\begin{table}[H]
+\centering
+\caption{Comparativa técnica entre los perfiles de conectividad externa en SGM-TB.}
+\label{tab:comparativa_tuneles}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.4cm} X X}
+\toprule
+Criterio & Perfil \texttt{tunel} (Quick Tunnel) & Perfil \texttt{tunel-fijo} (Named Tunnel) \\
+\midrule
+Contenedor(es) & \texttt{cloudflared\_gps} y \texttt{cloudflared\_odoo} & \texttt{cloudflared\_fijo} \\
+Comando de arranque & \texttt{docker compose --profile tunel up -d} & \texttt{docker compose --profile tunel-fijo up -d} \\
+URL asignada & Aleatoria (\texttt{https://<palabras>.trycloudflare.com}), cambia en cada reinicio. & Fija en dominio propio (\texttt{gps.<dominio>}, \texttt{odoo.<dominio>}). \\
+Requisitos previos & Ninguno (no requiere cuenta ni token en \texttt{.env}). & Cuenta Cloudflare Zero Trust, dominio y \texttt{CLOUDFLARE\_TUNNEL\_TOKEN} en \texttt{.env}. \\
+Protocolo túnel & QUIC (UDP) con fallback automático a HTTP/2 (TCP 443). & QUIC / HTTP/2 autenticado contra túnel registrado. \\
+Impacto en Odoo & Ninguno: Odoo sigue usando \texttt{http://traccar:8082}. & Ninguno: Odoo sigue usando \texttt{http://traccar:8082}. \\
+Uso recomendado & Pruebas rápidas, sesiones de campo puntuales. & Operación continua y demostración de defensa final. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Listado Completo de Perfil Túnel en \texttt{docker-compose.yml}}
+
+\begin{lstlisting}[caption={Definición de los tres servicios de túnel Cloudflare en docker-compose.yml.}]
+  cloudflared-gps:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared_gps
+    command: tunnel --no-autoupdate --url http://traccar:5055
+    depends_on:
+      - traccar
+    profiles: ["tunel"]
+    restart: unless-stopped
+
+  cloudflared-odoo:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared_odoo
+    command: tunnel --no-autoupdate --url http://web:8069
+    depends_on:
+      - web
+    profiles: ["tunel"]
+    restart: unless-stopped
+
+  cloudflared-fijo:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared_fijo
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:-sin_token}
+    depends_on:
+      - traccar
+      - web
+    profiles: ["tunel-fijo"]
+    restart: unless-stopped
+\end{lstlisting}
+
+\subsection{Procedimientos Operativos de Despliegue, Respaldo y Recuperación}
+
+\subsubsection{Instalación Limpia y Carga de Datos Demostrativos}
+
+Cuando se aprovisiona una estación nueva desde cero (sin paquete de respaldo), la secuencia reproducible de despliegue es:
+\begin{enumerate}
+    \item Copiar \texttt{.env.example} a \texttt{.env} y \texttt{config/odoo.conf.example} a \texttt{config/odoo.conf}, definiendo contraseñas locales seguras.
+    \item Levantar la infraestructura base con \texttt{docker compose up -d}.
+    \item Inicializar la base de datos e instalar la pila completa mediante el módulo raíz superior:
+    \begin{verbatim}
+docker exec odoo16_web /entrypoint.sh odoo -d transporte_universitario_gc \
+  -i transporte_ui --load-language=es_EC --no-http --stop-after-init
+docker restart odoo16_web
+    \end{verbatim}
+    \item Ejecutar el script idempotente \texttt{scripts/cargar\_datos\_demo.py} para poblar 12 paradas, 3 rutas, 4 buses, 4 empleados/conductores y 2 viajes iniciales sin duplicar registros existentes.
+    \item Registrar el usuario administrador inicial en Traccar (\texttt{http://localhost:8082}) y dar de alta los dispositivos \texttt{sgmtb-bus01} (ID interno 1) y \texttt{sgmtb-bus02} (ID interno 2), vinculando sus IDs numéricos en \textit{Flota y Personal $\blacktriangleright$ Buses de Pasajeros}.
+\end{enumerate}
+
+\subsubsection{Protocolo de Respaldo y Restauración de Estado Completo}
+
+Para clonar de manera idéntica el servidor hacia las máquinas del equipo o resguardar la BD antes de actualizaciones de módulos (\texttt{-u}), el sistema utiliza volcados binarios comprimidos de PostgreSQL y empaquetado del \textit{filestore} de Odoo:
+
+\begin{lstlisting}[language=bash, caption={Comandos de respaldo y restauración exacta del entorno SGM-TB.}]
+# Respaldo previo a cualquier cambio estructural
+docker exec odoo16_db pg_dump -U odoo -Fc transporte_universitario_gc \
+  > backups/transporte_universitario_gc_$(date +%Y%m%d_%H%M).dump
+docker exec odoo16_web tar czf - -C /var/lib/odoo/filestore transporte_universitario_gc \
+  > backups/filestore_transporte_universitario_gc.tar.gz
+
+# Restauracion en equipo destino
+docker exec odoo16_db createdb -U odoo transporte_universitario_gc
+docker exec -i odoo16_db pg_restore -U odoo -d transporte_universitario_gc --no-owner \
+  < transporte_universitario_gc.dump
+docker restart odoo16_web
+\end{lstlisting}
+
+\subsubsection{Catálogo de Incidencias de Infraestructura y Resolución}
+
+La Tabla~\ref{tab:troubleshooting_infra} documenta los fallos de infraestructura diagnosticados durante el proyecto y su procedimiento exacto de recuperación.
+
+\begin{table}[H]
+\centering
+\caption{Diagnóstico y solución de incidencias conocidas de infraestructura.}
+\label{tab:troubleshooting_infra}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.4cm} p{4.2cm} X}
+\toprule
+Síntoma observado & Causa raíz & Solución verificada \\
+\midrule
+Odoo no encuentra los módulos \texttt{transporte\_*} al iniciar & \texttt{config/odoo.conf} vacío o montaje de volumen perdido tras reiniciar Windows/WSL & Verificar \texttt{addons\_path = /mnt/extra-addons} en \texttt{config/odoo.conf} y ejecutar \texttt{docker restart odoo16\_web}. \\
+\addlinespace
+Ruta \texttt{/web} muestra página en blanco en una BD & Adjuntos de bundles SCSS/JS corruptos o cookie de sesión apuntando a otra BD & Acceder con \texttt{?db=transporte\_universitario\_gc}; si persiste, respaldar y depurar \texttt{ir\_attachment} de \texttt{/web/assets/\%}. \\
+\addlinespace
+El teléfono reporta error al enviar a \texttt{trycloudflare.com} & Reinicio del contenedor \texttt{cloudflared\_gps} generó nueva URL pública o teléfono usa puerto \texttt{:5055} & Consultar nueva URL en logs de \texttt{cloudflared-gps} y configurar \texttt{https://<url>} sin puerto en \textit{Traccar Client}. \\
+\addlinespace
+Pruebas de navegador UI omitidas silenciosamente & Contenedor recreado perdió \texttt{chromium} y \texttt{python3-websocket} instalados en caliente & Reinstalar ambos paquetes desde \texttt{archive.debian.org} dentro de \texttt{odoo16\_web} antes de correr \texttt{ejecutar\_pruebas.sh}. \\
+\addlinespace
+Horas de parada desplazadas $\sim 5$ horas en la UI & Zona horaria del usuario distinta de \texttt{America/Guayaquil} & Establecer \texttt{tz = America/Guayaquil} en las preferencias del usuario Odoo. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Especificación Técnica Detallada de Modelos y Campos por Módulo}
+
+Con el fin de ofrecer una referencia arquitectónica completa a nivel de esquema de datos, las Tablas~\ref{tab:campos_core}, \ref{tab:campos_gps} y \ref{tab:campos_calidad} detallan los campos críticos, tipos ORM, propiedades de almacenamiento e índices SQL implementados en los tres módulos de lógica y persistencia.
+
+\begin{longtable}{>{\bfseries}p{3.0cm} p{2.8cm} p{2.4cm} p{5.6cm}}
+\caption{Campos críticos e invariantes del módulo núcleo \texttt{transporte\_core}.} \label{tab:campos_core} \\
+\toprule
+Modelo & Campo & Tipo / Atributos & Propósito arquitectónico e invariantes \\
+\midrule
+\endfirsthead
+\toprule
+Modelo & Campo & Tipo / Atributos & Propósito arquitectónico e invariantes \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+\texttt{transporte.parada} & \texttt{codigo} & \texttt{Char}, index, req & Identificador único de parada (\texttt{UNIQUE(codigo)}). \\
+\texttt{transporte.parada} & \texttt{latitude} & \texttt{Float(10,6)} & Latitud WGS84 validada en $[-90, 90]$. \\
+\texttt{transporte.parada} & \texttt{longitude} & \texttt{Float(10,6)} & Longitud WGS84 validada en $[-180, 180]$. \\
+\texttt{transporte.parada} & \texttt{radio\_deteccion} & \texttt{Integer}, def 50 & Radio circular de geocerca en metros ($> 0$). \\
+\addlinespace
+\texttt{transporte.ruta} & \texttt{codigo} & \texttt{Char}, index, req & Código único de línea validado con \texttt{=ilike}. \\
+\texttt{transporte.ruta} & \texttt{tipo\_ruta} & \texttt{Selection} & \texttt{urbana}, \texttt{troncal}, \texttt{alimentadora}, \texttt{interurbana}. \\
+\texttt{transporte.ruta} & \texttt{origen\_parada\_id} & \texttt{Many2one}, store & Primera parada ordenada por secuencia (computada). \\
+\texttt{transporte.ruta} & \texttt{destino\_parada\_id} & \texttt{Many2one}, store & Última parada ordenada por secuencia (computada). \\
+\texttt{transporte.ruta} & \texttt{distancia\_estimada\_km} & \texttt{Float(10,3)} & Longitud esperada por calles ($\ge 0$). \\
+\addlinespace
+\texttt{fleet.vehicle} & \texttt{es\_bus\_pasajeros} & \texttt{Boolean} & Habilita al vehículo de flota como unidad SGM-TB. \\
+\texttt{fleet.vehicle} & \texttt{capacidad\_total} & \texttt{Integer}, store & Suma computada de \texttt{capacidad\_sentados + capacidad\_pie} ($> 0$). \\
+\texttt{fleet.vehicle} & \texttt{estado\_operativo} & \texttt{Selection} & \texttt{disponible}, \texttt{en\_servicio}, \texttt{mantenimiento}, \texttt{fuera\_servicio}. \\
+\addlinespace
+\texttt{hr.employee} & \texttt{es\_conductor} & \texttt{Boolean} & Marca empleados elegibles para conducción de buses. \\
+\texttt{hr.employee} & \texttt{licencia\_habilitada} & \texttt{Boolean} & Verdadero si posee número y fecha de vencimiento $\ge \text{hoy}$. \\
+\addlinespace
+\texttt{transporte.viaje} & \texttt{name} & \texttt{Char}, readonly & Código secuencial único (\texttt{VJ/YYYY/XXXXX}). \\
+\texttt{transporte.viaje} & \texttt{state} & \texttt{Selection}, track & \texttt{draft}, \texttt{scheduled}, \texttt{in\_progress}, \texttt{completed}, \texttt{cancelled}. \\
+\texttt{transporte.viaje} & \texttt{hora\_salida\_real} & \texttt{Datetime}, ro & Marca UTC del inicio efectivo de recorrido. \\
+\texttt{transporte.viaje} & \texttt{hora\_llegada\_real} & \texttt{Datetime}, ro & Marca UTC de finalización del recorrido. \\
+\addlinespace
+\texttt{transporte.viaje.parada} & \texttt{hora\_planificada} & \texttt{Datetime} & Hora congelada al ejecutar \texttt{action\_programar()}. \\
+\texttt{transporte.viaje.parada} & \texttt{estado\_parada} & \texttt{Selection} & \texttt{pendiente}, \texttt{atendida}, \texttt{omitida}. \\
+\texttt{transporte.viaje.parada} & \texttt{metodo\_registro} & \texttt{Selection} & \texttt{manual} o \texttt{gps} (asignado por geocerca). \\
+\end{longtable}
+
+\begin{longtable}{>{\bfseries}p{3.2cm} p{2.8cm} p{2.4cm} p{5.4cm}}
+\caption{Campos críticos de telemetría en \texttt{transporte\_gps\_traccar}.} \label{tab:campos_gps} \\
+\toprule
+Modelo & Campo & Tipo / Atributos & Propósito arquitectónico e invariantes \\
+\midrule
+\endfirsthead
+\toprule
+Modelo & Campo & Tipo / Atributos & Propósito arquitectónico e invariantes \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+\texttt{fleet.vehicle} & \texttt{traccar\_device\_id} & \texttt{Integer}, index & ID interno de Traccar; unicidad con \texttt{EXCLUDE}. \\
+\texttt{fleet.vehicle} & \texttt{ultima\_posicion\_id} & \texttt{Many2one}, ro & Referencia exclusivamente a última posición válida real. \\
+\texttt{fleet.vehicle} & \texttt{estado\_senal} & \texttt{Selection}, ro & \texttt{sin\_datos}, \texttt{con\_senal}, \texttt{sin\_senal}. \\
+\addlinespace
+\texttt{transporte.gps.posicion} & \texttt{traccar\_position\_id} & \texttt{Integer}, index & Clave única \texttt{UNIQUE}; positiva en reales, negativa en simuladas. \\
+\texttt{transporte.gps.posicion} & \texttt{vehicle\_id} & \texttt{Many2one}, index & Bus propietario de la posición (\texttt{ondelete='cascade'}). \\
+\texttt{transporte.gps.posicion} & \texttt{viaje\_id} & \texttt{Many2one}, index & Viaje activo asociado si $\text{fecha\_gps} \ge \text{salida\_real}$. \\
+\texttt{transporte.gps.posicion} & \texttt{velocidad\_kmh} & \texttt{Float(6,2)} & Velocidad convertida desde nudos ($1{,}852$). \\
+\texttt{transporte.gps.posicion} & \texttt{fecha\_gps} & \texttt{Datetime}, index & Timestamp UTC de captura en dispositivo. \\
+\texttt{transporte.gps.posicion} & \texttt{valida} & \texttt{Boolean} & \texttt{False} si GPS inválido o $(0,0)$; excluye de mapa/distancia. \\
+\texttt{transporte.gps.posicion} & \texttt{simulado} & \texttt{Boolean} & Aislamiento estricto de datos sintéticos. \\
+\addlinespace
+\texttt{transporte.gps.sync.log} & \texttt{origen} & \texttt{Selection} & \texttt{cron}, \texttt{manual} o \texttt{webhook}. \\
+\texttt{transporte.gps.sync.log} & \texttt{duplicados\_descartados} & \texttt{Integer} & Conteo de tramas omitidas por solape o repetición. \\
+\texttt{transporte.gps.sync.log} & \texttt{duracion\_ms} & \texttt{Integer} & Tiempo de respuesta de la sincronización en ms. \\
+\texttt{transporte.gps.sync.log} & \texttt{error} & \texttt{Text} & Traza de fallo ante caídas de red o credenciales. \\
+\end{longtable}
+
+\begin{longtable}{>{\bfseries}p{3.2cm} p{2.8cm} p{2.4cm} p{5.4cm}}
+\caption{Campos analíticos y evaluativos en \texttt{transporte\_calidad}.} \label{tab:campos_calidad} \\
+\toprule
+Modelo & Campo & Tipo / Atributos & Propósito arquitectónico e invariantes \\
+\midrule
+\endfirsthead
+\toprule
+Modelo & Campo & Tipo / Atributos & Propósito arquitectónico e invariantes \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+\texttt{transporte.ruta} & \texttt{ancho\_corredor\_m} & \texttt{Float} & Semiancho permitido alrededor del trazado (defecto \SI{150}{m}). \\
+\texttt{transporte.ruta} & \texttt{trazado\_referencia} & \texttt{Text} & Lista JSON de pares \texttt{[lat, lon]} fijada desde viaje real. \\
+\texttt{transporte.viaje} & \texttt{resultado} & \texttt{Selection}, store & \texttt{en\_curso}, \texttt{cumple}, \texttt{incumple}, \texttt{sin\_evaluar}. \\
+\texttt{transporte.viaje} & \texttt{cumple\_ruta} & \texttt{Boolean}, store & Verdadero si completo, 0 omitidas y 0 desvíos. \\
+\texttt{transporte.viaje} & \texttt{puntual} & \texttt{Boolean}, store & Verdadero si completo y todas las paradas/llegada en ventana. \\
+\texttt{transporte.viaje} & \texttt{max\_desviacion\_m} & \texttt{Float}, store & Alejamiento máximo medido al corredor en metros. \\
+\texttt{transporte.viaje} & \texttt{porcentaje\_fuera\_corredor} & \texttt{Float}, store & Proporción de posiciones válidas fuera del corredor. \\
+\texttt{transporte.viaje} & \texttt{simulado} & \texttt{Boolean}, store & Identifica viajes del asistente de simulación. \\
+\texttt{transporte.incidencia} & \texttt{origen} & \texttt{Selection}, ro & \texttt{automatica} (no borrable) o \texttt{manual}. \\
+\texttt{transporte.incidencia} & \texttt{estado} & \texttt{Selection}, track & \texttt{abierta}, \texttt{en\_atencion}, \texttt{resuelta}, \texttt{descartada}. \\
+\texttt{transporte.calidad.medicion} & \texttt{tipo} & \texttt{Selection}, index & \texttt{dashboard}, \texttt{mapa}, \texttt{consulta\_viajes}, \texttt{exactitud\_sync}, \texttt{prueba\_rendimiento}. \\
+\end{longtable}
+
+\subsection{Arquitectura de Frontend, Activos Web y Comunicación RPC}
+
+El cliente web de Odoo 16 utiliza la arquitectura reactiva **OWL 2 (Odoo Web Library)** junto con el bus de servicios JSON-RPC de Odoo \cite{odoo16docs}. La organización de los activos estáticos asegura modularidad y ausencia de colisiones entre las vistas operativas:
+
+\begin{itemize}
+    \item \textbf{Empaquetado en \texttt{web.assets\_backend}:}
+    \begin{itemize}
+        \item \texttt{transporte\_gps\_traccar}: inyecta \texttt{leaflet.css} y \texttt{leaflet.js} (v1.9.4 local), junto con \texttt{gps\_map.js} y su plantilla XML para la acción cliente \texttt{transporte\_gps\_map}.
+        \item \texttt{transporte\_calidad}: carga las vistas analíticas OWL \texttt{dashboard.js}/\texttt{dashboard.xml}/\texttt{dashboard.scss} y \texttt{mapa\_rutas.js}/\texttt{mapa\_rutas.xml}/\texttt{mapa\_rutas.scss}, consumiendo el modelo abstracto \texttt{transporte.calidad.dashboard} y los métodos de lectura sobre \texttt{transporte.ruta}.
+        \item \texttt{transporte\_ui}: agrega las variables SCSS primarias antes de \texttt{primary\_variables.scss} en \texttt{web.\_assets\_primary\_variables}, sobreescribe estilos en \texttt{backend.scss}, registra \texttt{branding.js} para ocultar enlaces externos a \texttt{odoo.com}, e implementa \texttt{inicio.js} y \texttt{en\_vivo.js}.
+    \end{itemize}
+    \item \textbf{Empaquetado en \texttt{web.assets\_frontend}:}
+    \begin{itemize}
+        \item \texttt{transporte\_ui}: inyecta \texttt{login.scss} y extiende las plantillas QWeb \texttt{web.login\_layout} y \texttt{web.login} para renderizar la pantalla de autenticación institucional SGM-TB.
+    \end{itemize}
+    \item \textbf{Patrón de consulta sin estado:} tanto el Dashboard como \textit{Inicio} y \textit{En vivo} invocan métodos \texttt{@api.model} vía \texttt{rpc('/web/dataset/call\_kw/...')} o el servicio \texttt{orm.call} de OWL. Esto garantiza que los cálculos siempre reflejen el estado vivo de PostgreSQL y permite medir su latencia de ejecución dentro del servidor (\texttt{transporte.calidad.medicion}) y extremo a extremo desde el exterior (\texttt{scripts/prueba\_rendimiento.py}).
+\end{itemize}
+
+\subsection{Arquitectura de Trabajo Colaborativo y Flujo de Integración Git}
+
+La infraestructura de desarrollo contempla la colaboración paralela de los cuatro integrantes del equipo sobre ramas dedicadas de Git (\texttt{feature/*} y \texttt{docs/*}) derivadas de \texttt{develop}, con integración secuencial verificada mediante Pull Requests (documentado en \texttt{docs/GUIA\_GIT.md} y \texttt{docs/PLAN\_INTEGRACION.md}):
+
+\begin{enumerate}
+    \item \textbf{Rama \texttt{main}:} reservada para versiones estables de entrega y demostración final.
+    \item \textbf{Rama \texttt{develop}:} rama principal de integración donde convergen los cuatro módulos tras superar pruebas unitarias, de integración y revisión cruzada.
+    \item \textbf{Ramas temáticas de funcionalidad:} \texttt{feature/gps-traccar}, \texttt{feature/calidad-kpis}, \texttt{feature/interfaz-sgmtb}, \texttt{feature/mapa-rutas}, \texttt{feature/rediseno-visual}, \texttt{feature/en-vivo}, entre otras, manteniendo aislado cada incremento hasta aprobar \texttt{scripts/ejecutar\_pruebas.sh}.
+    \item \textbf{Separación estricta de entornos:} cada desarrollador trabaja con su copia local de \texttt{.env} y \texttt{config/odoo.conf}, mientras que una única PC actúa como servidor oficial de recorridos reales enlazado al túnel de Cloudflare de campo.
+\end{enumerate}
+
+\subsection{Planificación Automática, Parametrización y Protocolos de Comunicación}
+
+El funcionamiento autónomo de SGM-TB descansa sobre tareas planificadas (\texttt{ir.cron}), parámetros del sistema (\texttt{ir.config\_parameter}) y protocolos HTTP/JSON claramente delimitados entre componentes.
+
+\subsubsection{Tareas Programadas (\texttt{ir.cron}) y Parámetros Globales}
+
+La Tabla~\ref{tab:crons_parametros} documenta los trabajos automáticos y parámetros de configuración persistidos en PostgreSQL (nunca en el repositorio Git cuando contienen secretos).
+
+\begin{table}[H]
+\centering
+\caption{Tareas programadas (\texttt{ir.cron}) y parámetros de infraestructura en Odoo 16.}
+\label{tab:crons_parametros}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.6cm} p{2.4cm} X}
+\toprule
+Identificador / Clave & Frecuencia / Defecto & Comportamiento arquitectónico \\
+\midrule
+\texttt{\_cron\_sincronizar\_traccar} & Cada \SI{1}{min} & Itera buses con \texttt{traccar\_device\_id > 0}, solicita posiciones incrementales vía \texttt{http://traccar:8082}, inserta sin duplicados y actualiza estado de señal. \\
+\addlinespace
+\texttt{\_cron\_actualizar\_senal} & Cada \SI{1}{min} & Recalcula \texttt{estado\_senal} de todos los buses con GPS comparando su última posición válida real contra el umbral de minutos sin señal. \\
+\addlinespace
+\texttt{\_cron\_evaluar\_viajes} & Cada \SI{5}{min} & Reevalúa todos los viajes en estado \texttt{in\_progress} para reflejar retrasos, desvíos y pérdidas de señal en tiempo real sobre el dashboard. \\
+\addlinespace
+\texttt{transporte\_gps.traccar\_url} & \texttt{http://traccar:8082} & URL interna de la red Docker para consumo de la API REST de Traccar. \\
+\addlinespace
+\texttt{transporte\_gps.traccar\_user} / \texttt{password} / \texttt{token} & Local en BD & Credenciales de autenticación contra Traccar; el token Bearer tiene prioridad sobre usuario/contraseña. \\
+\addlinespace
+\texttt{transporte\_gps.webhook\_secret} & Variable \texttt{.env} & Secreto compartido para validar peticiones push en \texttt{/api/v1/traccar/webhook}. \\
+\addlinespace
+\texttt{transporte\_gps.geocerca\_modo} & \texttt{segmento} & Selector entre detección por punto (\texttt{punto}) o tramo interpolado (\texttt{segmento}). \\
+\addlinespace
+\texttt{transporte\_gps.geocerca\_segmento\_max\_s} & \SI{360}{s} & Máxima separación temporal permitida para interpolar cruces de parada. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Arquitectura Interna de Traccar Server y Protocolo OsmAnd}
+
+\textbf{Traccar Server} (\texttt{traccar/traccar:latest}, versión 6.17.0 verificada en ejecución) se despliega como contenedor independiente con dos interfaces de red principales \cite{traccar2024}:
+
+\begin{itemize}
+    \item \textbf{Puerto \texttt{5055} (Protocolo OsmAnd sobre HTTP):} receptor ligero diseñado para aplicaciones móviles como \textit{Traccar Client}. Acepta peticiones \texttt{GET} o \texttt{POST} con parámetros URL (\texttt{id}, \texttt{lat}, \texttt{lon}, \texttt{timestamp}, \texttt{speed}, \texttt{bearing}, \texttt{altitude}, \texttt{accuracy}). El identificador textual (\texttt{sgmtb-bus01}, \texttt{sgmtb-bus02}) se resuelve en Traccar hacia el identificador numérico interno del dispositivo (\texttt{id = 1}, \texttt{id = 2}), que es el entero enlazado en Odoo.
+    \item \textbf{Puerto \texttt{8082} (Interfaz Web y API REST):} sirve la consola administrativa de Traccar en \texttt{http://localhost:8082} y expone los endpoints JSON consumidos por \texttt{TraccarClient}:
+    \begin{itemize}
+        \item \texttt{GET /api/server}: metadatos de versión, estado de inicialización (\texttt{newServer}) y parámetros globales.
+        \item \texttt{POST /api/users}: registro de administrador inicial cuando el servidor arranca limpio.
+        \item \texttt{GET /api/devices} y \texttt{POST /api/devices}: consulta y alta de dispositivos asociados a buses.
+        \item \texttt{GET /api/positions?deviceId=...\&from=...\&to=...}: recuperación histórica y por ventana temporal en formato ISO 8601 UTC.
+    \end{itemize}
+    \item \textbf{Persistencia de Traccar:} los volúmenes Docker \texttt{traccar-data} (\texttt{/opt/traccar/data}) y \texttt{traccar-logs} (\texttt{/opt/traccar/logs}) garantizan que los dispositivos, usuarios y posiciones almacenados en Traccar sobrevivan a reinicios de contenedores o del sistema operativo anfitrión.
+    \item \textbf{Reenvío opcional en tiempo real (\textit{Event/Position Forwarding}):} si se habilita \texttt{forward.enable=true} y \texttt{forward.json=true} en \texttt{traccar.xml}, Traccar envía inmediatamente cada posición recibida hacia \texttt{http://web:8069/api/v1/traccar/webhook?db=transporte\_universitario\_gc} con cabecera \texttt{Authorization: Bearer <secreto>}, reduciendo la latencia de actualización de \SI{60}{s} (cron) a $< \SI{1}{s}$.
+\end{itemize}
+
+\subsubsection{Flujos de Secuencia de Comunicación Entre Componentes}
+
+Para ilustrar la interacción temporal entre capas de infraestructura, se detallan los tres flujos principales de mensajes:
+
+\begin{enumerate}
+    \item \textbf{Flujo A — Ingesta Externa Móvil (Teléfono $\rightarrow$ Cloudflare $\rightarrow$ Traccar):}
+    \begin{enumerate}
+        \item \textit{Traccar Client} en el teléfono (con Wi-Fi apagado y datos móviles 4G/5G activos) captura una coordenada GPS con intervalo de \SI{30}{s}.
+        \item Emite una petición HTTPS al puerto 443 hacia la URL del túnel: \texttt{GET https://<tunel>/?id=sgmtb-bus01\&lat=...\&lon=...\&timestamp=...}.
+        \item El nodo edge de Cloudflare enruta la petición a través del túnel saliente cifrado QUIC/HTTP2 mantenido por el contenedor \texttt{cloudflared\_gps}.
+        \item \texttt{cloudflared\_gps} reenvía la trama en HTTP plano al socket interno \texttt{http://traccar:5055}.
+        \item Traccar valida el parámetro \texttt{id}, persiste la posición con un nuevo \texttt{traccar\_position\_id} y responde \texttt{HTTP 200 OK} de vuelta hasta el teléfono (que confirma «Ubicación enviada»).
+    \end{enumerate}
+
+    \item \textbf{Flujo B — Sincronización Pull Programada (Odoo $\rightarrow$ Traccar):}
+    \begin{enumerate}
+        \item El worker cron de \texttt{odoo16\_web} despierta cada \SI{60}{s} y ejecuta \texttt{fleet.vehicle.\_cron\_sincronizar\_traccar()}.
+        \item Para cada bus con \texttt{traccar\_device\_id > 0}, calcula la ventana $[\text{última\_fecha\_real} - 1\text{ min},\, \text{ahora} + 1\text{ min}]$ en UTC.
+        \item Invoca \texttt{GET http://traccar:8082/api/positions} con autenticación Basic o Bearer.
+        \item \texttt{traccar\_parser} normaliza las tramas y \texttt{registrar\_posiciones()} inserta solo IDs nuevos usando \textit{savepoints}.
+        \item Si el bus tiene un viaje \texttt{in\_progress}, asocia las posiciones posteriores a \texttt{hora\_salida\_real}, ejecuta geocercas por segmento y actualiza la ubicación en el mapa.
+    \end{enumerate}
+
+    \item \textbf{Flujo C — Entrega Push por Webhook (Traccar $\rightarrow$ Odoo):}
+    \begin{enumerate}
+        \item Al recibir una posición, Traccar dispara un HTTP POST JSON a \texttt{/api/v1/traccar/webhook?db=<bd>}.
+        \item \texttt{TraccarWebhook.webhook()} parsea el cuerpo JSON (\texttt{payload['position']}), lee el secreto desde \texttt{ir.config\_parameter} (o variable de entorno \texttt{TRACCAR\_WEBHOOK\_SECRET}) y valida la cabecera \texttt{Authorization} mediante \texttt{hmac.compare\_digest()}.
+        \item Ante token inválido responde \texttt{HTTP 401}; si el dispositivo no pertenece a ningún bus responde \texttt{HTTP 404}; si es válido procesa la posición idempotente y responde \texttt{HTTP 200} con conteo de nuevas y duplicadas.
+    \end{enumerate}
+\end{enumerate}
+
+\subsubsection{Consideraciones de Puertos en el Host y Coexistencia con Otros Servicios}
+
+El mapeo de puertos definido en \texttt{docker-compose.yml} selecciona puertos no conflictivos con instancias estándar de desarrollo en el host anfitrión:
+\begin{itemize}
+    \item Odoo 16 expone su puerto interno \texttt{8069} en el puerto \texttt{8070} del host (\texttt{ODOO\_HOST\_PORT=8070}), evitando colisiones con otras aplicaciones locales en \texttt{8069} u \texttt{8080}.
+    \item PostgreSQL 15 (\texttt{odoo16\_db}) \textbf{no} publica el puerto \texttt{5432} hacia el exterior del host, restringiendo el acceso exclusivamente a la red interna de Docker o mediante \texttt{docker exec}, lo que evita conflictos con servicios PostgreSQL locales (por ejemplo en puertos \texttt{5432} o \texttt{5435}) y reduce la superficie de ataque.
+    \item Traccar publica \texttt{8082} (interfaz web y API REST) y \texttt{5055} (protocolo OsmAnd), permitiendo tanto la administración local como pruebas directas desde la red LAN si fuera necesario.
+    \item Todas las variables de puerto y credenciales son sobreescribibles desde \texttt{.env} sin editar \texttt{docker-compose.yml}.
+\end{itemize}
+
+\subsection{Especificación de la Arquitectura de Despliegue Paso a Paso y Variables}
+
+Para asegurar reproducibilidad total entre la estación servidor oficial y las copias de desarrollo del equipo, esta sección documenta la configuración íntegra de variables de entorno, la estructura de los archivos XML de vistas/menús que articulan los cuatro módulos y el protocolo completo de verificación post-despliegue.
+
+\subsubsection{Variables de Entorno Declaradas en \texttt{.env.example}}
+
+\begin{lstlisting}[caption={Variables de entorno parametrizables para contenedores y túneles (.env.example).}]
+# Conexion PostgreSQL
+POSTGRES_DB=postgres
+POSTGRES_USER=odoo
+POSTGRES_PASSWORD=tu_password_seguro_postgres
+
+# Puerto de Exposicion en el Host
+ODOO_HOST_PORT=8070
+
+# Configuracion Traccar GPS
+TRACCAR_WEBHOOK_SECRET=tu_bearer_token_secreto_aqui
+
+# Puertos del servidor Traccar local
+TRACCAR_API_PORT=8082
+TRACCAR_GPS_PORT=5055
+
+# Cloudflare Tunnel con nombre (opcional, perfil "tunel-fijo")
+CLOUDFLARE_TUNNEL_TOKEN=
+\end{lstlisting}
+
+\subsubsection{Arquitectura de Menús y Navegación Unificada}
+
+Los cuatro módulos componen una jerarquía única de menús en Odoo bajo la aplicación principal \textbf{SGM-TB} (\textit{Transporte en Buses}), cuya pantalla de entrada es la acción cliente \textit{Inicio} (\texttt{transporte\_ui}):
+
+\begin{table}[H]
+\centering
+\caption{Estructura jerárquica de menús y módulo propietario en Odoo 16.}
+\label{tab:menus_arquitectura}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.4cm} p{3.6cm} p{3.0cm} X}
+\toprule
+Sección de menú & Submenú / Acción & Módulo propietario & Propósito funcional \\
+\midrule
+Inicio & Pantalla \textit{Inicio} & \texttt{transporte\_ui} & Resumen en 7 días (4 KPIs, estado, 6 accesos por rol). \\
+En vivo & Monitor \textit{En vivo} & \texttt{transporte\_ui} & Seguimiento estilo metro con cuenta regresiva y confianza. \\
+\addlinespace
+Operación de Viajes & Viajes y Despachos & \texttt{transporte\_core} & Creación, programación, inicio manual/GPS y cierre de viajes. \\
+\addlinespace
+Rutas y Paradas & Líneas y Rutas & \texttt{transporte\_core} & Gestión de rutas, secuencias, corredor y trazado de referencia. \\
+Rutas y Paradas & Paradas & \texttt{transporte\_core} & Catálogo maestro de puntos de control WGS84 y radios. \\
+\addlinespace
+Flota y Personal & Buses de Pasajeros & \texttt{transporte\_core} + \texttt{gps} & Fichas de buses, capacidades, estado operativo e ID Traccar. \\
+Flota y Personal & Conductores & \texttt{transporte\_core} & Empleados habilitados con control de vigencia de licencia. \\
+\addlinespace
+Telemetría GPS & Mapa de Buses & \texttt{transporte\_gps\_traccar} & Visor Leaflet con posición actual y estado de señal. \\
+Telemetría GPS & Posiciones GPS & \texttt{transporte\_gps\_traccar} & Historial completo validado (\texttt{valida}, \texttt{simulado}, velocidad). \\
+Telemetría GPS & Log de sincronización & \texttt{transporte\_gps\_traccar} & Bitácora por minuto de cron, manual y webhook. \\
+Telemetría GPS & Ajustes Traccar & \texttt{transporte\_gps\_traccar} & URL, usuario/token, minutos sin señal, modo de geocerca. \\
+\addlinespace
+Calidad del Servicio & Dashboard de Calidad & \texttt{transporte\_calidad} & 5 pestañas OWL con 8 KPIs transporte + 4 software y Pareto. \\
+Calidad del Servicio & Mapa de rutas & \texttt{transporte\_calidad} & Visor de trazados de referencia y métricas por ruta. \\
+Calidad del Servicio & Incidencias & \texttt{transporte\_calidad} & Gestión de incidencias automáticas y manuales. \\
+Calidad del Servicio & Análisis de recorridos & \texttt{transporte\_calidad} & Vistas Pivot y Graph para auditoría multidimensional. \\
+Calidad del Servicio & Calidad del software & \texttt{transporte\_calidad} & Mediciones históricas de latencia y exactitud Traccar. \\
+Calidad del Servicio & Verificar exactitud Traccar & \texttt{transporte\_calidad} & Acción bajo demanda que audita Odoo vs. Traccar. \\
+Calidad del Servicio & Generar recorridos simulados & \texttt{transporte\_calidad} & Asistente determinista de los 10 recorridos de prueba. \\
+Calidad del Servicio & Ajustes de calidad & \texttt{transporte\_calidad} & Tolerancias de evaluación y botón \textit{Guardar y reevaluar}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Checklist Técnico de Verificación de Infraestructura}
+
+Antes de iniciar pruebas de campo o evaluaciones de rendimiento, se ejecuta el siguiente checklist de seis puntos sobre el entorno Docker:
+
+\begin{enumerate}
+    \item \textbf{Motor de contenedores activo:} Docker Desktop / Docker Engine en estado \textit{running} con suficiente espacio en disco para volúmenes de PostgreSQL, Odoo y Traccar.
+    \item \textbf{Contenedores base arriba:} \texttt{docker compose ps} reporta \texttt{Up} para \texttt{odoo16\_web}, \texttt{odoo16\_db} y \texttt{traccar\_server}.
+    \item \textbf{Base de datos inicializada:} \texttt{transporte\_universitario\_gc} contiene el módulo \texttt{transporte\_ui} instalado (33 módulos en el registro) con idioma \texttt{es\_EC} y usuario administrador configurado en zona horaria \texttt{America/Guayaquil}.
+    \item \textbf{Conectividad interna Odoo $\rightarrow$ Traccar:} parámetro \texttt{transporte\_gps.traccar\_url} fijado en \texttt{http://traccar:8082} con credenciales válidas y dispositivos \texttt{1} (\texttt{sgmtb-bus01}) y \texttt{2} (\texttt{sgmtb-bus02}) asociados a \texttt{TB-DEMO-01} y \texttt{TB-DEMO-02}.
+    \item \textbf{Túnel externo activo:} perfil \texttt{tunel} o \texttt{tunel-fijo} levantado, URL \texttt{https://*.trycloudflare.com} o dominio propio verificado desde una red externa mediante petición HTTP de prueba hacia el puerto OsmAnd (\texttt{5055}).
+    \item \textbf{Sincronización sin errores:} al menos una ejecución en \textit{Log de sincronización} sin texto de error y con duración registrada en milisegundos.
+\end{enumerate}
+
+\subsubsection{Matriz de Riesgos de Infraestructura y Continuidad Operativa}
+
+\begin{table}[H]
+\centering
+\caption{Riesgos operativos de infraestructura y medidas de mitigación implementadas.}
+\label{tab:riesgos_infra}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{1.2cm} p{3.5cm} c X}
+\toprule
+ID & Riesgo de infraestructura & Impacto & Mitigación arquitectónica / operativa \\
+\midrule
+INF-01 & Suspensión del sistema operativo del servidor durante recorridos. & Alto & Configurar plan de energía de Windows en «Nunca suspender» y ejecutar contenedores con \texttt{restart: unless-stopped}. \\
+\addlinespace
+INF-02 & Cambio de URL pública de \textit{Quick Tunnel} tras reinicio de \texttt{cloudflared\_gps}. & Alto & Mantener fija la comunicación interna Odoo $\rightarrow$ \texttt{traccar:8082} y ofrecer perfil \texttt{tunel-fijo} para URL permanente. \\
+\addlinespace
+INF-03 & Pérdida de datos tras recrear contenedores Docker. & Crítico & Alojar BD en volumen \texttt{odoo-db-data}, filestore en \texttt{odoo-web-data} y datos Traccar en \texttt{traccar-data}, respaldados con \texttt{pg\_dump -Fc}. \\
+\addlinespace
+INF-04 & Bloqueo de descargas CDN en pruebas o lugares sin Internet. & Medio & Empaquetado local de Leaflet 1.9.4 en \texttt{static/lib/leaflet} y compilación en bundle local de Odoo. \\
+\addlinespace
+INF-05 & Fuga accidental de credenciales en repositorio público. & Crítico & Exclusión estricta en \texttt{.gitignore} de \texttt{.env}, \texttt{config/odoo.conf}, \texttt{*.local} y \texttt{backups/*.dump}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Listado Técnico de Configuración de SonarQube y Control de Activos}
+
+Como parte integral de la arquitectura de despliegue y aseguramiento de calidad, el archivo \texttt{sonar-project.properties} delimita el perímetro exacto del código analizado, excluyendo explícitamente módulos de otras asignaturas que coexisten en la carpeta local \texttt{addons/} y excluyendo librerías de terceros empaquetadas como Leaflet.
+
+\begin{lstlisting}[caption={Definición del perímetro arquitectónico de análisis en sonar-project.properties.}]
+sonar.projectKey=sgm-tb-transporte
+sonar.projectName=SGM-TB Transporte Universitario (Odoo 16 + Traccar)
+sonar.projectVersion=1.0
+sonar.sourceEncoding=UTF-8
+
+# Modulos propios incluidos en la arquitectura SGM-TB
+sonar.sources=addons/transporte_core,addons/transporte_gps_traccar,addons/transporte_calidad,addons/transporte_ui,scripts
+sonar.tests=addons/transporte_core/tests,addons/transporte_gps_traccar/tests,addons/transporte_calidad/tests,addons/transporte_ui/tests
+sonar.test.inclusions=**/tests/**
+sonar.exclusions=**/tests/**,**/static/lib/**,**/__pycache__/**,**/demo/**,**/*.dump
+sonar.python.version=3.9
+
+# Reportes de cobertura importados desde pytest-cov
+sonar.python.coverage.reportPaths=backups/coverage-transporte_gps_traccar.xml,backups/coverage-transporte_calidad.xml
+sonar.python.xunit.reportPath=backups/junit-*.xml
+\end{lstlisting}
+
+\subsubsection{Justificación Arquitectónica de la Separación de Contenedores de Calidad}
+
+El servidor de análisis estático (\texttt{sgmtb\_sonarqube}, imagen \texttt{sonarqube:community}) se ejecuta como contenedor efímero sobre una red aislada (\texttt{sgmtb\_sonar}) y no dentro de \texttt{docker-compose.yml}. Esta separación persigue tres objetivos de diseño:
+\begin{enumerate}
+    \item \textbf{Consumo acotado de memoria en operación diaria:} SonarQube y su motor Elasticsearch embebido consumen más de \SI{2}{GB} de RAM; mantenerlo fuera del stack operativo diario permite que Odoo 16, PostgreSQL 15, Traccar y Cloudflare operen fluidamente en equipos portátiles convencionales durante los recorridos de campo.
+    \item \textbf{Resolución exacta de rutas de cobertura:} el analizador \texttt{sonarsource/sonar-scanner-cli} se monta conservando la ruta absoluta del workspace (\texttt{-v "\$PWD:\$PWD" -w "\$PWD"}) para que coincidan las rutas absolutas emitidas en los informes Cobertura XML de \texttt{pytest-cov}, evitando el problema clásico de cobertura reportada en 0\%.
+    \item \textbf{Compatibilidad de nombres DNS en Java:} al conectar el escáner con \texttt{sgmtb\_sonarqube}, se resuelve la IP interna del contenedor en la red \texttt{sgmtb\_sonar} debido a que los clientes HTTP estándar de Java rechazan nombres de host que contienen guiones bajos (\texttt{\_}).
+\end{enumerate}
+
+\subsubsection{Especificación de Arranque de Contenedores y Dependencias}
+
+La secuencia de arranque declarada mediante \texttt{depends\_on} en \texttt{docker-compose.yml} ordena el ciclo de vida de la pila de servicios:
+\begin{itemize}
+    \item \texttt{odoo16\_db} (PostgreSQL 15) inicia primero inicializando el clúster en \texttt{/var/lib/postgresql/data/pgdata}.
+    \item \texttt{odoo16\_web} inicia tras \texttt{db} exponiendo \texttt{8070:8069} y cargando los cuatro módulos desde \texttt{/mnt/extra-addons}.
+    \item \texttt{traccar\_server} inicia de forma paralela e independiente exponiendo \texttt{8082} y \texttt{5055}.
+    \item \texttt{cloudflared\_gps} inicia tras \texttt{traccar}, negocia su túnel saliente hacia Cloudflare y redirige las tramas HTTPS entrantes al servicio \texttt{http://traccar:5055}.
+    \item \texttt{cloudflared\_odoo} (opcional dentro del perfil \texttt{tunel}) inicia tras \texttt{web} para habilitar acceso HTTPS externo al cliente web de Odoo durante demostraciones.
+\end{itemize}
+
+\subsection{Especificación de Endpoints, Contratos JSON y Esquema de Integración}
+
+Para completar la vista arquitectónica de la comunicación entre servicios, se documentan los contratos de interfaz expuestos y consumidos entre Odoo 16, Traccar Server y los clientes web/móviles.
+
+\subsubsection{Contrato de Entrada OsmAnd (\textit{Traccar Client} $\rightarrow$ \texttt{traccar:5055})}
+
+El protocolo OsmAnd utilizado por la aplicación móvil en iOS y Android transmite cada muestra GPS como parámetros de consulta HTTP \texttt{GET} o formulario \texttt{POST}:
+\begin{itemize}
+    \item \texttt{id}: identificador alfanumérico del dispositivo registrado en Traccar (por ejemplo \texttt{sgmtb-bus01} o \texttt{sgmtb-bus02}).
+    \item \texttt{lat}, \texttt{lon}: coordenadas geográficas en grados decimales WGS84 (por ejemplo \texttt{-1.238400}, \texttt{-78.621500}).
+    \item \texttt{timestamp}: marca temporal Unix en segundos UTC o cadena ISO 8601.
+    \item \texttt{speed}: velocidad instantánea reportada por el receptor móvil (Traccar la almacena internamente en nudos y Odoo la convierte a km/h multiplicando por $1{,}852$).
+    \item \texttt{bearing}, \texttt{altitude}, \texttt{accuracy}: rumbo, altitud y precisión estimada en metros.
+\end{itemize}
+Cuando la trama es aceptada, Traccar responde \texttt{HTTP 200 OK}; si el identificador \texttt{id} no está registrado en Traccar, responde \texttt{HTTP 400 Bad Request}.
+
+\subsubsection{Contrato de API REST de Consulta (\texttt{odoo16\_web} $\rightarrow$ \texttt{traccar:8082})}
+
+La clase \texttt{TraccarClient} (\texttt{addons/transporte\_gps\_traccar/lib/traccar\_client.py}) consume tres recursos REST JSON estándar \cite{fielding2000}:
+\begin{itemize}
+    \item \texttt{GET /api/devices}: retorna el arreglo de dispositivos configurados con su clave numérica \texttt{id}, nombre descriptivo, \texttt{uniqueId}, estado (\texttt{online}/\texttt{offline}) y \texttt{lastUpdate}.
+    \item \texttt{GET /api/positions?deviceId=\{id\}\&from=\{iso\}\&to=\{iso\}}: retorna las muestras registradas en el rango temporal UTC solicitado (\texttt{\%Y-\%m-\%dT\%H:\%M:\%SZ}). Cada objeto incluye \texttt{id}, \texttt{deviceId}, \texttt{latitude}, \texttt{longitude}, \texttt{speed}, \texttt{fixTime}, \texttt{deviceTime} y \texttt{valid}.
+    \item \texttt{GET /api/positions?deviceId=\{id\}}: devuelve la última posición conocida del dispositivo cuando se requiere inspección puntual.
+\end{itemize}
+
+\subsubsection{Contrato de Webhook Push (\texttt{traccar\_server} $\rightarrow$ \texttt{odoo16\_web:8069})}
+
+El controlador \texttt{TraccarWebhook} (\texttt{addons/transporte\_gps\_traccar/controllers/main.py}) expone el endpoint HTTP:
+\begin{center}
+    \texttt{POST /api/v1/traccar/webhook?db=transporte\_universitario\_gc}
+\end{center}
+Exige cabecera \texttt{Authorization: Bearer <secreto>} verificada en tiempo constante mediante \texttt{hmac.compare\_digest()} \cite{rfc2104, rfc6750} y cuerpo JSON compatible con \texttt{forward.json=true} de Traccar (\texttt{\{"position": \{...\}, "device": \{...\}\}}). La Tabla~\ref{tab:codigos_webhook} detalla las respuestas del contrato.
+
+\begin{table}[H]
+\centering
+\caption{Matriz de códigos de respuesta HTTP del endpoint webhook en Odoo 16.}
+\label{tab:codigos_webhook}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{2.0cm} p{4.2cm} X}
+\toprule
+Código HTTP & Condición de disparo & Cuerpo JSON de respuesta \\
+\midrule
+200 OK & Token válido, payload válido y dispositivo asociado a un bus en Odoo & \texttt{\{"nuevas": <int>, "duplicadas": <int>\}} \\
+400 Bad Request & Falta parámetro \texttt{db} en entorno multi-BD o JSON inválido & \texttt{\{"error": "Parametro db requerido"\}} o detalle de parseo \\
+401 Unauthorized & Cabecera \texttt{Authorization} ausente, sin prefijo \texttt{Bearer} o secreto no coincidente & \texttt{\{"error": "No autorizado"\}} \\
+404 Not Found & \texttt{traccar\_device\_id} válido pero ningún registro en \texttt{fleet.vehicle} lo tiene asignado & \texttt{\{"error": "Dispositivo <id> no asociado a ningun bus"\}} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Contrato JSON-RPC del Dashboard Analítico}
+
+Los componentes OWL del frontend consumen el método \texttt{transporte.calidad.dashboard.get\_dashboard\_data(filtros)} retornando una estructura JSON unificada compuesta por siete bloques principales: \texttt{kpis\_transporte} (8 indicadores + tabla de Pareto), \texttt{kpis\_software} (4 indicadores de calidad), \texttt{vehiculos} (estado actual de la flota en mapa y tabla), \texttt{por\_ruta} (comparativa agregada por línea), \texttt{evolucion} (serie temporal diaria), \texttt{viajes} (listado evaluado para la pestaña \textit{Historial}) y \texttt{metadatos} (conteo real vs. simulado y tolerancias vigentes).
+
+\subsection{Análisis de Escalabilidad, Rendimiento y Concurrencia en la Arquitectura}
+
+El diseño arquitectónico de SGM-TB contempla explícitamente el crecimiento progresivo del volumen de telemetría GPS (a razón de 1 muestra cada \SI{30}{s} por unidad activa, equivalente a 120 posiciones por hora por bus) sin degradar el tiempo de respuesta del cliente web ni bloquear el planificador cron:
+
+\begin{enumerate}
+    \item \textbf{Materialización de métricas en campos \texttt{store=True}:} en lugar de recalcular iterativamente las distancias, desviaciones y porcentajes de puntualidad de todos los viajes históricos cada vez que un usuario abre el Dashboard, \texttt{transporte.viaje} almacena sus métricas calculadas en PostgreSQL al finalizar el recorrido o al recibir nuevas posiciones. Como resultado, el dashboard escala linealmente con el número de viajes del periodo (\SI{15}{ms}--\SI{48}{ms} medidos) y no con las decenas de miles de puntos GPS crudos.
+    \item \textbf{Indexación selectiva en PostgreSQL 15:} las columnas de filtrado frecuente (\texttt{traccar\_position\_id}, \texttt{vehicle\_id}, \texttt{viaje\_id}, \texttt{fecha\_gps}, \texttt{fecha\_viaje}, \texttt{tipo}, \texttt{estado}, \texttt{fecha\_dia}) cuentan con índices B-Tree dedicados (\texttt{index=True}) en el esquema ORM.
+    \item \textbf{Control de concurrencia optimista mediante \textit{savepoints}:} cuando el cron de \SI{1}{min} y el webhook en tiempo real intentan insertar simultáneamente una misma posición procedente de Traccar, cada inserción se ejecuta dentro de un subbloque \texttt{with self.env.cr.savepoint()}. Si PostgreSQL lanza \texttt{IntegrityError} por la restricción \texttt{UNIQUE(traccar\_position\_id)}, solo se revierte esa fila duplicada y se contabiliza en \texttt{duplicados\_descartados}, evitando abortar el lote completo de posiciones nuevas.
+    \item \textbf{Lectura incremental acotada temporalmente:} el cron solicita a Traccar únicamente la ventana $[\text{última\_fecha\_real} - 1\text{ min},\, \text{ahora} + 1\text{ min}]$, manteniendo constante el tamaño de las respuestas JSON de \texttt{/api/positions} independientemente de cuántos meses de historial acumule el servidor Traccar.
+    \item \textbf{Desacoplamiento de mapas y activos estáticos:} al servir Leaflet 1.9.4 desde el almacenamiento local de Odoo e incluir caché HTTP de assets compilados, las aperturas repetidas del Mapa de Buses, Mapa de Rutas y pantalla En Vivo transfieren únicamente payloads JSON ligeros con coordenadas y estados.
+\end{enumerate}
+
+\subsubsection{Especificación de la Máquina de Estados de Despacho (\texttt{transporte.viaje})}
+
+La integridad operativa de cada recorrido está gobernada por cinco estados mutuamente excluyentes y transiciones validadas en \texttt{addons/transporte\_core/models/transporte\_viaje.py}:
+
+\begin{table}[H]
+\centering
+\caption{Transiciones permitidas y efectos colaterales en \texttt{transporte.viaje}.}
+\label{tab:maquina_estados_viaje}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{2.3cm} p{2.3cm} p{3.1cm} X}
+\toprule
+Estado origen & Estado destino & Método disparador & Validaciones y efectos colaterales \\
+\midrule
+\texttt{draft} & \texttt{scheduled} & \texttt{action\_programar()} & Verifica ruta con paradas, bus disponible con aforo $> 0$, licencia vigente y no solapamientos; congela instantánea de paradas. \\
+\addlinespace
+\texttt{scheduled} & \texttt{in\_progress} & \texttt{action\_iniciar()} & Revalida licencia al día y disponibilidad del bus; fija \texttt{hora\_salida\_real} UTC; cambia bus a \texttt{en\_servicio}. \\
+\addlinespace
+\texttt{in\_progress} & \texttt{completed} & \texttt{action\_completar()} & Marca paradas pendientes como \texttt{omitida}; fija \texttt{hora\_llegada\_real}; libera bus a \texttt{disponible} si estaba \texttt{en\_servicio}; dispara evaluación. \\
+\addlinespace
+\texttt{draft}/\texttt{scheduled}/\texttt{in\_progress} & \texttt{cancelled} & \texttt{action\_cancelar()} & Prohíbe cancelar viajes completados; libera bus si estaba \texttt{en\_servicio}; marca paradas pendientes como \texttt{omitida}. \\
+\addlinespace
+\texttt{cancelled} & \texttt{draft} & \texttt{action\_borrador()} & Elimina instantáneas de paradas previas y limpia marcas horarias reales para permitir reprogramación. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Resumen de Puertos, Redirecciones y Diagnóstico Rápido}
+
+Para consulta rápida del equipo de operaciones y evaluación durante la defensa, la Tabla~\ref{tab:puertos_endpoints} consolida todas las direcciones de acceso internas y externas de la arquitectura desplegada.
+
+\begin{table}[H]
+\centering
+\caption{Mapa integral de URLs y puertos internos/externos en SGM-TB.}
+\label{tab:puertos_endpoints}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.4cm} p{4.2cm} X}
+\toprule
+Componente / Uso & Dirección / URL & Contexto de red \\
+\midrule
+Odoo 16 Web (Local) & \texttt{http://localhost:8070/web/login?db=transporte\_universitario\_gc} & Navegador en la PC servidor hacia contenedor \texttt{odoo16\_web:8069}. \\
+Traccar Web / API (Local) & \texttt{http://localhost:8082} & Navegador o scripts administrativos hacia \texttt{traccar\_server:8082}. \\
+Traccar API desde Odoo & \texttt{http://traccar:8082} & Red interna Docker (\texttt{odoo16\_web} $\rightarrow$ \texttt{traccar\_server}). \\
+Traccar OsmAnd (Local) & \texttt{http://localhost:5055} & Pruebas sintéticas locales mediante \texttt{curl} desde el host. \\
+Traccar OsmAnd (Móvil) & \texttt{https://<tunel>.trycloudflare.com} & Teléfonos 4G/5G vía Cloudflare hacia \texttt{cloudflared\_gps} $\rightarrow$ \texttt{traccar:5055}. \\
+Webhook en Odoo & \texttt{http://web:8069/api/v1/traccar/webhook?db=transporte\_universitario\_gc} & Reenvío push interno desde \texttt{traccar\_server} hacia \texttt{odoo16\_web}. \\
+PostgreSQL 15 & \texttt{db:5432} (BD \texttt{transporte\_universitario\_gc}) & Exclusivo de red interna Docker y consola \texttt{docker exec}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Alineación con la Rúbrica de Evaluación del Criterio 2}
+
+La Tabla~\ref{tab:rubrica_c2} valida el cumplimiento del Criterio 2 (\textit{Arquitectura e infraestructura}, 10/10 puntos).
+
+\begin{table}[H]
+\centering
+\caption{Evidencia de cumplimiento frente a la rúbrica del Criterio 2.}
+\label{tab:rubrica_c2}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{4.0cm} X p{4.2cm}}
+\toprule
+Elemento de la rúbrica & Evidencia verificada en SGM-TB & Estado \\
+\midrule
+Odoo 16 configurado correctamente & Contenedor \texttt{odoo16\_web} conectado a \texttt{odoo16\_db} (PostgreSQL 15), 4 módulos SGM-TB instalados sobre \texttt{transporte\_universitario\_gc}, login en puerto \texttt{8070}. & \checkedbox\ Operativo y verificado \\
+\addlinespace
+Traccar configurado correctamente & Contenedor \texttt{traccar\_server} v6.17.0 en puertos \texttt{8082} (REST) y \texttt{5055} (OsmAnd), usuario administrador y dispositivos \texttt{sgmtb-bus01}/\texttt{02} creados. & \checkedbox\ Operativo y verificado \\
+\addlinespace
+Cloudflare Tunnel operativo con comunicación externa & Servicio \texttt{cloudflared\_gps} conectado por QUIC/HTTP2 a Cloudflare edge, validado con peticiones HTTPS externas llegando a \texttt{traccar:5055}. & \checkedbox\ Operativo y verificado \\
+\addlinespace
+Arquitectura de software documentada & Diagrama modular por capas, modelo entidad-relación de 10 entidades, RBAC y separación \texttt{lib/} vs. ORM en \texttt{docs/ARQUITECTURA.md}. & \checkedbox\ Documentado y trazado \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%------------------------------------------------
+
+\section{Conclusiones}
+
+\begin{itemize}
+    \item La arquitectura en cuatro capas unidireccionales (\texttt{transporte\_core} $\rightarrow$ \texttt{transporte\_gps\_traccar} $\rightarrow$ \texttt{transporte\_calidad} $\rightarrow$ \texttt{transporte\_ui}) garantiza que la operación manual de flota, paradas y despachos permanezca aislada e inmune ante eventuales interrupciones de telemetría o módulos analíticos.
+    \item La extracción de la lógica matemática, geodésica y de reglas hacia módulos Python puros en \texttt{lib/} redujo drásticamente el acoplamiento con el ORM de Odoo y permitió alcanzar coberturas de pruebas unitarias de caja blanca del 97\% al 99\% por ramas.
+    \item El modelo de datos en PostgreSQL 15 incorpora defensas estructurales a nivel de motor de base de datos —restricción \texttt{UNIQUE(traccar\_position\_id)}, restricción de exclusión sobre dispositivos Traccar e instantáneas congeladas de paradas— que preservan la integridad histórica de los recorridos.
+    \item La infraestructura declarativa en \texttt{docker-compose.yml} encapsula Odoo 16, PostgreSQL 15, Traccar 6.17.0 y Cloudflare Tunnel en un entorno reproducible que elimina conflictos de versiones y protege las credenciales fuera del repositorio Git.
+    \item El uso de Cloudflare Tunnel (\texttt{cloudflared\_gps} y perfil \texttt{tunel-fijo}) resuelve de forma segura y sin exposición de puertos en el router la comunicación HTTPS desde teléfonos en redes móviles 4G/5G hacia el protocolo OsmAnd de Traccar, manteniendo la comunicación interna Odoo $\leftrightarrow$ Traccar protegida dentro de la red privada de Docker.
+\end{itemize}
+
+\bibliographystyle{IEEEtran}
+\bibliography{biblio}
+\nocite{*}
+
+\end{document}
