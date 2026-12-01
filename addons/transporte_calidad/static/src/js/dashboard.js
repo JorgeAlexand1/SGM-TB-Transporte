@@ -392,6 +392,16 @@ export class CalidadDashboard extends Component {
         this.action.doAction("transporte_calidad.action_incidencia");
     }
 
+    async medirCompletitud() {
+        try {
+            const accion = await this.orm.call("transporte.calidad.dashboard", "action_medir_completitud", []);
+            await this.action.doAction(accion);
+            await this.refrescar();
+        } catch (e) {
+            this.notification.add(e.data?.message || e.message || String(e), { type: "danger" });
+        }
+    }
+
     async verificarExactitud() {
         try {
             const accion = await this.orm.call("transporte.calidad.dashboard", "action_verificar_exactitud", []);

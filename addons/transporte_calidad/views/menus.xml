@@ -1,20 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <menuitem id="menu_calidad_root" name="Calidad del Servicio" parent="transporte_core.menu_transporte_root" sequence="1"/>
-    <menuitem id="menu_calidad_dashboard" name="Dashboard" parent="menu_calidad_root"
+    <!-- ===================== Seguimiento (administrador; menú creado por transporte_gps_traccar) ===================== -->
+    <record id="action_historial_recorridos" model="ir.actions.act_window">
+        <field name="name">Historial de recorridos</field>
+        <field name="res_model">transporte.viaje</field>
+        <field name="view_mode">tree,form</field>
+        <field name="domain">[('state', 'in', ('completed', 'cancelled'))]</field>
+        <field name="context">{'create': False}</field>
+        <field name="search_view_id" ref="transporte_core.view_transporte_viaje_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_empty_folder">Todavía no hay recorridos finalizados.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_seguimiento_historial" name="Historial de recorridos"
+              parent="transporte_gps_traccar.menu_gps_root" action="action_historial_recorridos" sequence="10"/>
+    <menuitem id="menu_calidad_incidencias" name="Incidencias" parent="transporte_gps_traccar.menu_gps_root"
+              action="action_incidencia" sequence="30"/>
+
+    <!-- ===================== Calidad (administrador) ===================== -->
+    <menuitem id="menu_calidad_root" name="Calidad" parent="transporte_core.menu_transporte_root" sequence="40"
+              groups="transporte_core.group_transporte_manager"/>
+    <menuitem id="menu_calidad_dashboard" name="Dashboard de calidad" parent="menu_calidad_root"
               action="action_dashboard_calidad" sequence="1"/>
-    <menuitem id="menu_calidad_mapa_rutas" name="Mapa de rutas" parent="menu_calidad_root"
+    <menuitem id="menu_calidad_mapa_rutas" name="Cumplimiento por ruta (mapa)" parent="menu_calidad_root"
               action="action_mapa_rutas" sequence="5"/>
-    <menuitem id="menu_calidad_incidencias" name="Incidencias" parent="menu_calidad_root"
-              action="action_incidencia" sequence="10"/>
     <menuitem id="menu_calidad_analisis" name="Análisis de recorridos" parent="menu_calidad_root"
               action="action_analisis_viajes" sequence="20"/>
-    <menuitem id="menu_calidad_mediciones" name="Calidad del software" parent="menu_calidad_root"
+    <menuitem id="menu_calidad_mediciones" name="Mediciones del software" parent="menu_calidad_root"
               action="action_medicion" sequence="30"/>
     <menuitem id="menu_calidad_verificar" name="Verificar exactitud Traccar" parent="menu_calidad_root"
-              action="action_verificar_exactitud" sequence="35" groups="transporte_core.group_transporte_manager"/>
+              action="action_verificar_exactitud" sequence="35"/>
+    <menuitem id="menu_calidad_completitud" name="Medir completitud Traccar" parent="menu_calidad_root"
+              action="action_medir_completitud" sequence="36"/>
     <menuitem id="menu_calidad_simulacion" name="Generar recorridos simulados" parent="menu_calidad_root"
-              action="action_simulacion" sequence="40" groups="transporte_core.group_transporte_manager"/>
-    <menuitem id="menu_calidad_settings" name="Ajustes de calidad" parent="menu_calidad_root"
-              action="action_calidad_settings" sequence="50" groups="transporte_core.group_transporte_manager"/>
+              action="action_simulacion" sequence="40"/>
+
+    <!-- Herramientas técnicas de diagnóstico y ajustes -->
+    <menuitem id="menu_calidad_tecnico" name="Herramientas técnicas" parent="menu_calidad_root" sequence="60"/>
+    <menuitem id="transporte_gps_traccar.menu_gps_map" name="Mapa GPS (diagnóstico)" parent="menu_calidad_tecnico"
+              action="transporte_gps_traccar.action_gps_map" sequence="10"/>
+    <menuitem id="transporte_gps_traccar.menu_gps_sync_log" name="Log de sincronización" parent="menu_calidad_tecnico"
+              action="transporte_gps_traccar.action_gps_sync_log" sequence="20"/>
+    <menuitem id="transporte_gps_traccar.menu_gps_settings" name="Ajustes Traccar" parent="menu_calidad_tecnico"
+              action="transporte_gps_traccar.action_gps_settings" sequence="30"/>
+    <menuitem id="menu_calidad_settings" name="Ajustes de calidad" parent="menu_calidad_tecnico"
+              action="action_calidad_settings" sequence="40"/>
 </odoo>

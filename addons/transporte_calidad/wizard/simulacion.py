@@ -30,8 +30,9 @@ class TransporteCalidadSimulacion(models.TransientModel):
     vehicle_ids = fields.Many2many('fleet.vehicle', string='Buses (2)', required=True,
                                    domain=[('es_bus_pasajeros', '=', True)],
                                    default=lambda self: self.env['fleet.vehicle'].search(
-                                       [('es_bus_pasajeros', '=', True), ('capacidad_total', '>', 0)], limit=2))
-    driver_id = fields.Many2one('hr.employee', string='Conductor', required=True,
+                                       [('es_bus_pasajeros', '=', True)],
+                                       order='traccar_device_id desc nulls last, id', limit=2))
+    driver_id = fields.Many2one('hr.employee', string='Conductor (opcional)', required=False,
                                 domain=[('es_conductor', '=', True)],
                                 default=lambda self: self.env['hr.employee'].search(
                                     [('es_conductor', '=', True), ('licencia_habilitada', '=', True)], limit=1))
@@ -47,7 +48,9 @@ class TransporteCalidadSimulacion(models.TransientModel):
         return self.env.cr.fetchone()[0] - 1
 
     def _a_utc(self, dia, hora_min):
-        zona = pytz.timezone(self.env.user.tz or ZONA_DEFECTO)
+        # H-A05: la hora del plan es la hora local de operación (Ambato), no la zona del usuario que
+        # ejecuta el asistente; con otra zona los recorridos quedaban desplazados (p. ej. 6 h).
+        zona = pytz.timezone(ZONA_DEFECTO)
         local = zona.localize(datetime.combine(dia, dtime(hora_min[0], hora_min[1])))
         return local.astimezone(pytz.utc).replace(tzinfo=None)
 
@@ -73,8 +76,8 @@ class TransporteCalidadSimulacion(models.TransientModel):
                                                            lineas_ruta[-1].tiempo_desde_origen_min))
         descripcion, esperadas = simulador.ESCENARIOS[escenario]
         viaje = Viaje.create({
-            'ruta_id': ruta.id, 'vehicle_id': bus.id, 'driver_id': self.driver_id.id,
-            'fecha_viaje': fields.Date.to_date(fields.Datetime.context_timestamp(self, salida_plan)),
+            'ruta_id': ruta.id, 'vehicle_id': bus.id, 'driver_id': self.driver_id.id or False,
+            'fecha_viaje': pytz.utc.localize(salida_plan).astimezone(pytz.timezone(ZONA_DEFECTO)).date(),
             'hora_salida_planificada': salida_plan, 'hora_llegada_planificada': llegada_plan,
             'notas': _('DATOS SIMULADOS - escenario "%s": %s') % (escenario, descripcion),
         })

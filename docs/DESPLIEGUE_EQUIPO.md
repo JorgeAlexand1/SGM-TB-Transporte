@@ -19,10 +19,10 @@ transporte_ui  ──►  transporte_calidad  ──►  transporte_gps_traccar 
 
 | Módulo | Para qué sirve | Qué se ve en Odoo |
 | :--- | :--- | :--- |
-| `transporte_core` | Buses (sobre **Flota** de Odoo), conductores, rutas (origen, destino, distancia), paradas con coordenadas y radio, horarios y viajes (asignar ruta + bus + fecha/hora). | *Flota y Personal*, *Rutas y Paradas*, *Viajes* |
-| `transporte_gps_traccar` | Conexión con Traccar: trae las posiciones cada minuto sin duplicados, detecta buses sin señal, marca paradas visitadas por geocerca y dibuja el mapa. | *Telemetría GPS* (Mapa de Buses, Posiciones GPS, Log de sincronización, Ajustes Traccar) |
-| `transporte_calidad` | Reglas de incumplimiento (retrasos, paradas omitidas, desviación, recorrido incompleto, pérdida de señal), incidencias, las 12 métricas, dashboard, mapa de rutas, informe PDF y generador de recorridos **simulados**. | *Calidad del Servicio* (Dashboard, Mapa de rutas, Incidencias, Análisis de recorridos, Calidad del software, Verificar exactitud Traccar, Generar recorridos simulados) |
-| `transporte_ui` | La cara del sistema: pantalla **Inicio** con indicadores en vivo, login SGM-TB, colores y menú simplificado. | *Inicio* (primera pantalla al entrar) |
+| `transporte_core` | Buses (sobre **Flota** de Odoo), conductores, rutas (origen, destino, distancia), paradas con coordenadas y radio, horarios y viajes (asignar ruta + bus + fecha/hora). | *Rutas y horarios* (Rutas, Horarios, Paradas) y *Operaciones* (Recorridos, Buses, Conductores opcional) |
+| `transporte_gps_traccar` | Conexión con Traccar: trae las posiciones cada minuto sin duplicados, detecta buses sin señal, marca paradas visitadas por geocerca y dibuja el mapa. | *Seguimiento* (Historial de posiciones GPS); Mapa GPS, Log y Ajustes Traccar en *Calidad ▸ Herramientas técnicas* |
+| `transporte_calidad` | Reglas de incumplimiento (retrasos, paradas omitidas, desviación, recorrido incompleto, pérdida de señal), incidencias, las 12 métricas, dashboard, mapa de rutas, informe PDF y generador de recorridos **simulados**. | *Calidad* (Dashboard, Cumplimiento por ruta, Análisis, Mediciones del software, Verificar exactitud, Simulación, Herramientas técnicas) y *Seguimiento* (Historial de recorridos, Incidencias) |
+| `transporte_ui` | La cara del sistema: pantalla **Inicio** con indicadores en vivo, login SGM-TB, colores y menú simplificado. | *Inicio* y *Buses en vivo* (primeras pantallas al entrar) |
 
 **No instalen** otros addons que tengan en su carpeta `addons/` (`math_operations`, `taller2_gc`,
 `techstore_sonarqube`, `practicaUnidad4`…): son de otras materias y no forman parte del proyecto.
@@ -111,7 +111,7 @@ restaurada). Compruébenlo en `http://localhost:8082/api/devices` con la sesión
 | :--- | :--- |
 | Abrir `http://localhost:8070/web/login?db=transporte_universitario_gc` | Login SGM-TB; entra con el usuario de `CREDENCIALES.txt` |
 | *Rutas*, *Análisis de recorridos* e *Incidencias* | 3 rutas (4 paradas cada una), 12 viajes, 22 incidencias |
-| *Telemetría GPS ▸ Log de sincronización* (esperar 1–2 min) | Registros nuevos de `cron` **sin error** |
+| *Calidad ▸ Herramientas técnicas ▸ Log de sincronización* (esperar 1–2 min) | Registros nuevos de `cron` **sin error** |
 | `bash scripts/ejecutar_pruebas.sh` (opcional, ~5 min) | `RESULTADO: OK` |
 
 ## 5. Instalación limpia (sin el paquete, solo para desarrollar)
@@ -120,7 +120,7 @@ Si no tienen el paquete, pueden partir de una BD vacía (no quedará igual al se
 docker exec odoo16_web /entrypoint.sh odoo -d transporte_universitario_gc -i transporte_ui \
   --no-http --stop-after-init && docker restart odoo16_web
 ```
-Luego creen rutas/paradas/buses a mano o con *Calidad del Servicio ▸ Generar recorridos simulados*.
+Luego creen rutas/paradas/buses a mano o con *Calidad ▸ Generar recorridos simulados*.
 
 ## 6. Problemas frecuentes
 | Síntoma | Causa | Solución |
@@ -128,7 +128,7 @@ Luego creen rutas/paradas/buses a mano o con *Calidad del Servicio ▸ Generar r
 | `localhost:8070/web` en blanco | El navegador quedó con sesión en **otra** BD (por ejemplo, de otra materia) | Entrar con `http://localhost:8070/web/login?db=transporte_universitario_gc` |
 | Aparece el selector de bases de datos | Hay más de una BD en el servidor | Usar el mismo enlace con `?db=` |
 | Odoo no encuentra los módulos tras reiniciar Windows | `/mnt/extra-addons` quedó vacío | `docker restart odoo16_web` |
-| *Log de sincronización* con error de autenticación | La contraseña de Traccar no coincide con la guardada en Odoo | Corregirla en *Telemetría GPS ▸ Ajustes Traccar* |
+| *Log de sincronización* con error de autenticación | La contraseña de Traccar no coincide con la guardada en Odoo | Corregirla en *Calidad ▸ Herramientas técnicas ▸ Ajustes Traccar* |
 | Horas desplazadas ~5 h | Zona horaria del usuario distinta de `America/Guayaquil` | *Preferencias* del usuario ▸ Zona horaria |
 
 ## 7. Qué sigue

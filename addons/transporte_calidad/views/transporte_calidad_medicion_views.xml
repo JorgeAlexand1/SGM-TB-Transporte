@@ -35,7 +35,8 @@
             <search>
                 <field name="tipo"/>
                 <filter string="Exactitud de sincronización" name="exactitud" domain="[('tipo', '=', 'exactitud_sync')]"/>
-                <filter string="Tiempos de respuesta" name="tiempos" domain="[('tipo', '!=', 'exactitud_sync')]"/>
+                <filter string="Completitud de sincronización" name="completitud" domain="[('tipo', '=', 'completitud_sync')]"/>
+                <filter string="Tiempos de respuesta" name="tiempos" domain="[('tipo', 'not in', ('exactitud_sync', 'completitud_sync'))]"/>
                 <group expand="0" string="Agrupar por">
                     <filter string="Tipo" name="g_tipo" context="{'group_by': 'tipo'}"/>
                 </group>
@@ -47,6 +48,13 @@
         <field name="name">Mediciones de calidad del software</field>
         <field name="res_model">transporte.calidad.medicion</field>
         <field name="view_mode">tree,graph</field>
+    </record>
+
+    <record id="action_medir_completitud" model="ir.actions.server">
+        <field name="name">Medir completitud Traccar → Odoo</field>
+        <field name="model_id" ref="model_transporte_calidad_medicion"/>
+        <field name="state">code</field>
+        <field name="code">action = env['transporte.calidad.dashboard'].action_medir_completitud()</field>
     </record>
 
     <record id="action_verificar_exactitud" model="ir.actions.server">

@@ -15,8 +15,8 @@ class TransporteParada(models.Model):
         help='Denominación común de la parada (ej. Terminal Norte, Plaza Central).'
     )
     codigo = fields.Char(
-        string='Código Único',
-        required=True,
+        string='Código (opcional)',
+        required=False,
         index=True,
         copy=False,
         help='Identificador alfanumérico único de la parada (ej. PAR-001).'

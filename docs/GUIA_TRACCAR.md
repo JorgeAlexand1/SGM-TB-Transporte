@@ -14,15 +14,16 @@ Módulo: `addons/transporte_gps_traccar` (depende solo de `transporte_core`; el 
 | Distancia recorrida, velocidad máx./media por viaje | campos calculados en `transporte.viaje` |
 | Estado de señal: `con_senal` / `sin_senal` (> N min) / `sin_datos` | `fleet.vehicle.estado_senal`, cron cada 1 min |
 | Log de cada sincronización (nuevas, duplicados, inválidas, ms, error) | `transporte.gps.sync.log` |
-| Mapa Leaflet + OpenStreetMap (buses, trazado y paradas del viaje) | menú **Telemetría GPS ▸ Mapa de Buses** y botón **Ver mapa GPS** del viaje |
+| Mapa Leaflet + OpenStreetMap (buses, trazado y paradas del viaje) | menú **Buses en vivo** y botón **Ver mapa GPS** del viaje |
 
 Una posición es *inválida* si Traccar la marca `valid=false`, o sus coordenadas están fuera de rango o son (0, 0). Se guarda (cuenta para la métrica de integridad) pero no mueve el bus, ni suma distancia ni dispara paradas.
 
 ## 2. Configuración
 
 1. Instalar el módulo: `docker compose exec web odoo -d <bd> -i transporte_gps_traccar --stop-after-init` (o desde Aplicaciones).
-2. **Transporte ▸ Telemetría GPS ▸ Ajustes Traccar**:
-   - *URL de Traccar*: `http://traccar:8082` (red interna de Docker; Odoo **no** usa el túnel).
+2. **Transporte ▸ Calidad ▸ Herramientas técnicas ▸ Ajustes Traccar**:
+   - *URL de Traccar*: `http://traccar:8082` si Odoo y Traccar corren en el mismo Docker (red interna; Odoo **no** usa el túnel).
+     Si Odoo corre en otra máquina, la URL HTTPS del túnel hacia el puerto **8082** (API/web).
    - *Token de API* (Traccar ▸ Cuenta ▸ Token) o usuario/contraseña.
    - *Minutos para sin señal*: 5 por defecto.
 3. En cada bus, pestaña **GPS / Traccar**, poner el **id interno** del dispositivo (Traccar ▸ Dispositivos; no es el "identificador" que se escribe en el teléfono). Botón **Sincronizar ahora** para probar.
@@ -86,6 +87,6 @@ móviles (A2), que sigue pendiente.
 - **Hecho (20/11/2026)**: Traccar del equipo configurado (administrador + dispositivos `sgmtb-bus01/02`), Odoo
   conectado con sincronización automática sin errores y túnel rápido de Cloudflare probado desde Internet.
 - **Pendiente**: validar con un teléfono físico en datos móviles a través del túnel de Cloudflare (evidencia de A2/A5; requiere Cloudflare y el teléfono). Ver `docs/GUIA_CLOUDFLARE.md`.
-- Leaflet 1.9.4 va incluido en el módulo (`static/lib/leaflet`, licencia BSD-2): los mapas cargan sin CDN. Los mosaicos de OpenStreetMap sí requieren Internet; sin conexión se ven trazados, paradas y buses sobre fondo gris. La acción *Mapa de Buses* no tiene prueba de interfaz propia.
+- Leaflet 1.9.4 va incluido en el módulo (`static/lib/leaflet`, licencia BSD-2): los mapas cargan sin CDN. Los mosaicos de OpenStreetMap sí requieren Internet; sin conexión se ven trazados, paradas y buses sobre fondo gris. La acción *Buses en vivo* no tiene prueba de interfaz propia.
 - Una posición que llegue a Traccar con más de 1 min de retraso respecto a la última sincronizada no se recuperaría por cron (sí por webhook).
 - Las paradas se marcan por proximidad en cualquier orden. Las reglas de retraso e incidencias (A6) están en `transporte_calidad`.

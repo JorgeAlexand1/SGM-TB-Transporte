@@ -52,8 +52,8 @@ class TestTransporteBusesConductores(TransactionCase):
         self.assertEqual(bus.estado_operativo, 'disponible')
         self.assertTrue(bus.es_bus_pasajeros)
 
-    def test_02_rechazo_capacidades_negativas_o_cero(self):
-        """Comprueba que no se acepten capacidades negativas ni capacidad cero para buses de pasajeros."""
+    def test_02_rechazo_capacidades_negativas_y_capacidad_opcional(self):
+        """No se aceptan capacidades negativas; la capacidad es opcional (0 = no registrada)."""
         with self.assertRaises(ValidationError):
             self.env['fleet.vehicle'].create({
                 'model_id': self.modelo_bus.id,
@@ -72,14 +72,13 @@ class TestTransporteBusesConductores(TransactionCase):
                 'capacidad_pie': -1,
             })
 
-        with self.assertRaises(ValidationError):
-            self.env['fleet.vehicle'].create({
-                'model_id': self.modelo_bus.id,
-                'license_plate': 'TB-ERR3',
-                'es_bus_pasajeros': True,
-                'capacidad_sentados': 0,
-                'capacidad_pie': 0,
-            })
+        # Simplificación (actividad 10): la capacidad no interviene en las métricas, ya no es obligatoria
+        sin_aforo = self.env['fleet.vehicle'].create({
+            'model_id': self.modelo_bus.id,
+            'license_plate': 'TB-SIN-AFORO',
+            'es_bus_pasajeros': True,
+        })
+        self.assertEqual(sin_aforo.capacidad_total, 0)
 
     def test_03_cambios_estado_operativo(self):
         """Comprueba las transiciones de estado operativo de la unidad."""

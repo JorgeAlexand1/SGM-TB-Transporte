@@ -16,6 +16,9 @@
                                    decoration-muted="estado_senal == 'sin_datos'"/>
                             <button name="action_sincronizar_traccar" type="object" string="Sincronizar ahora"
                                     class="btn-primary" attrs="{'invisible': [('traccar_device_id', '=', 0)]}"/>
+                            <button name="action_conciliar_traccar" type="object" string="Recuperar posiciones atrasadas"
+                                    class="btn-secondary" groups="transporte_core.group_transporte_manager"
+                                    attrs="{'invisible': [('traccar_device_id', '=', 0)]}"/>
                         </group>
                         <group string="Última posición">
                             <field name="ultima_posicion_fecha"/>
@@ -44,6 +47,58 @@
                        decoration-muted="estado_senal == 'sin_datos'"/>
                 <field name="ultima_posicion_fecha" optional="hide"/>
             </xpath>
+        </field>
+    </record>
+
+    <!-- Formulario corto de bus (transporte_core): el dispositivo GPS y la última ubicación en la cara principal -->
+    <record id="view_transporte_bus_form_gps" model="ir.ui.view">
+        <field name="name">fleet.vehicle.form.transporte.bus.gps</field>
+        <field name="model">fleet.vehicle</field>
+        <field name="inherit_id" ref="transporte_core.view_transporte_bus_form"/>
+        <field name="arch" type="xml">
+            <group name="principal" position="inside">
+                <group string="Seguimiento GPS" name="gps">
+                    <field name="traccar_device_id" string="ID del dispositivo en Traccar"
+                           help="Número interno del dispositivo en Traccar. 0 = sin GPS asociado."/>
+                    <field name="estado_senal" widget="badge"
+                           decoration-success="estado_senal == 'con_senal'"
+                           decoration-warning="estado_senal == 'sin_senal'"
+                           decoration-muted="estado_senal == 'sin_datos'"/>
+                    <button name="action_sincronizar_traccar" type="object" string="Sincronizar ahora"
+                            class="btn-secondary" icon="fa-refresh" colspan="2"
+                            attrs="{'invisible': ['|', ('id', '=', False), ('traccar_device_id', '=', 0)]}"/>
+                    <button name="action_conciliar_traccar" type="object" string="Recuperar posiciones atrasadas"
+                            class="btn-link" icon="fa-history" colspan="2"
+                            groups="transporte_core.group_transporte_manager"
+                            attrs="{'invisible': ['|', ('id', '=', False), ('traccar_device_id', '=', 0)]}"/>
+                </group>
+                <group string="Última ubicación conocida" name="ultima_ubicacion">
+                    <field name="ultima_posicion_fecha" string="Recibida"/>
+                    <field name="ultima_latitud" string="Latitud"/>
+                    <field name="ultima_longitud" string="Longitud"/>
+                    <field name="ultima_velocidad_kmh" string="Velocidad (km/h)"/>
+                    <field name="posicion_count" invisible="1"/>
+                    <button name="action_ver_posiciones" type="object" string="Ver historial de posiciones"
+                            class="btn-link" icon="fa-history" colspan="2"
+                            attrs="{'invisible': [('posicion_count', '=', 0)]}"/>
+                </group>
+            </group>
+        </field>
+    </record>
+
+    <record id="view_transporte_bus_tree_gps" model="ir.ui.view">
+        <field name="name">fleet.vehicle.tree.transporte.bus.gps</field>
+        <field name="model">fleet.vehicle</field>
+        <field name="inherit_id" ref="transporte_core.view_transporte_bus_tree"/>
+        <field name="arch" type="xml">
+            <field name="estado_operativo" position="before">
+                <field name="traccar_device_id" string="Dispositivo GPS"/>
+                <field name="estado_senal" widget="badge"
+                       decoration-success="estado_senal == 'con_senal'"
+                       decoration-warning="estado_senal == 'sin_senal'"
+                       decoration-muted="estado_senal == 'sin_datos'"/>
+                <field name="ultima_posicion_fecha" string="Última posición"/>
+            </field>
         </field>
     </record>
 </odoo>

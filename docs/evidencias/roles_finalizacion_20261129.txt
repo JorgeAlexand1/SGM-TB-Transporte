@@ -1,0 +1,27 @@
+# Roles, consulta pública y finalización automática por GPS — pruebas y ensayo de despliegue (29/11/2026, UTC)
+# Código: rama feature/cierre-presentacion (commit de esta entrega). transporte_dev NO se modificó.
+
+## 1. Suite completa en BD desechable nueva (sgmtb_roles_final) — bash scripts/ejecutar_pruebas.sh
+pytest 175/175 (101 gps + 74 calidad; lib/finalizacion.py 100 % de cobertura, lib de gps 99 %)
+Odoo 165/165 (antes 135: +18 finalización GPS, +3 calidad/equivalencia, +9 consulta pública)
+rendimiento 1/1 (máx. 277 ms) · interfaz 7/7 (0 saltadas) · en vivo 3/3 contra Traccar 6.17.0 efímero
+RESULTADO: OK (log no versionado: backups/pruebas_roles_2026-11-29.log)
+Iteración previa (sgmtb_roles): 162/165; los 3 fallos eran de las propias pruebas (posiciones con hora futura que el
+Traccar simulado, como la API real, no devuelve; lectura del mensaje de seguimiento en lugar del texto). Se corrigieron
+las pruebas, no el código.
+Comprobación adicional: el bundle web.assets_frontend compila el SCSS nuevo sin errores.
+
+## 2. Ensayo de despliegue sobre una copia de transporte_dev (sgmtb_ensayo_roles, pg_dump de solo lectura)
+Antes (código HEAD anterior, 82cc9c8) → -u transporte_core,transporte_gps_traccar,transporte_calidad,transporte_ui → después
+- Actualización: sin ERROR ni WARNING; core/gps/calidad 16.0.1.2.0, ui 16.0.1.1.0.
+- Posiciones 2 800 · incidencias 38 · recorridos completed 11 / cancelled 1 / scheduled 1 / draft 1: IGUALES.
+- Huella md5 de recorridos (estado, resultado, llegada real, retraso de llegada) y de paradas de recorridos: IGUALES.
+- Última posición de cada bus: IGUAL. metodo_finalizacion vacío en los 14 recorridos históricos.
+- 12 indicadores + tiempo de respuesta + completitud (01–30/11; todos 12 / reales 2 / simulados 10 evaluados): 0 diferencias.
+- Servidor temporal sobre la copia (puerto interno, sin crons): GET /transporte/consulta 200 sin sesión;
+  GET /web → 303 a /web/login; POST /transporte/consulta → 405. Captura: consulta_publica_20261129.png (420 px).
+- transporte_dev: sin columna metodo_finalizacion, sin recorridos en curso; servidor principal sin reiniciar.
+
+## 3. No ejecutado
+- Ninguna prueba física con teléfono de la finalización automática ni de la consulta pública desde otro equipo.
+- Despliegue en transporte_dev (pendiente de aprobación; procedimiento en GUIA_LEVANTAR_APLICACION.md §7).

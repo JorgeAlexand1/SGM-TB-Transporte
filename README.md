@@ -4,10 +4,10 @@ Odoo 16 Community + Traccar + Cloudflare Tunnel · Proyecto final de Gestión de
 
 | Módulo | Función |
 | :--- | :--- |
-| `addons/transporte_core` | Buses, conductores, rutas (origen, destino, distancia), paradas, horarios y despacho de viajes |
+| `addons/transporte_core` | Buses (formulario corto), rutas (origen, destino, distancia), paradas, horarios y recorridos; conductores opcionales |
 | `addons/transporte_gps_traccar` | Integración Traccar: posiciones sin duplicados, webhook, geocercas por tramo, señal, mapa |
 | `addons/transporte_calidad` | Detección automática de incumplimientos, incidencias, KPIs, dashboard, mapa de rutas, informe PDF, simulación |
-| `addons/transporte_ui` | Interfaz SGM-TB: pantalla de Inicio con indicadores en vivo, login propio, paleta y navegación |
+| `addons/transporte_ui` | Interfaz SGM-TB: Inicio (estado de buses y próximas salidas), Buses en vivo, menús por perfil, login propio |
 
 El repositorio solo versiona estos cuatro módulos. Otros addons que existan en la carpeta local `addons/`
 (talleres de otras asignaturas) están excluidos en `.gitignore`.
@@ -38,4 +38,7 @@ bash scripts/ejecutar_pruebas.sh          # todas las pruebas
 | — | Guion de la defensa | `docs/GUIA_DEMOSTRACION.md` |
 | — | Presentación de la defensa (15 diapositivas, HTML + PDF) | `docs/presentacion/` |
 | — | **Despliegue para el equipo** (qué módulo instalar, para qué sirve cada cosa, copia idéntica del servidor) | `docs/DESPLIEGUE_EQUIPO.md` |
+| — | **Levantar la aplicación en la PC servidor** y qué probar | `docs/GUIA_LEVANTAR_APLICACION.md` |
+| — | **Configurar y probar el celular** (Traccar Client) | `docs/GUIA_CLIENTE_CELULAR.md` |
+| — | **Verificación de cumplimiento del enunciado y la rúbrica** | `docs/VERIFICACION_ENUNCIADO.md` |
 | — | Instalación y flujo Git | `docs/GUIA_INSTALACION.md`, `docs/GUIA_GIT.md` |

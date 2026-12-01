@@ -27,12 +27,36 @@
                             <div class="o_setting_right_pane">
                                 <label for="gps_minutos_sin_senal"/>
                                 <field name="gps_minutos_sin_senal"/>
+                                <label for="gps_dias_conciliacion"/>
+                                <field name="gps_dias_conciliacion"/>
                                 <label for="gps_webhook_secret"/>
                                 <field name="gps_webhook_secret" password="True"/>
                                 <label for="gps_geocerca_modo"/>
                                 <field name="gps_geocerca_modo"/>
                                 <label for="gps_geocerca_segmento_max_s"/>
                                 <field name="gps_geocerca_segmento_max_s"/>
+                            </div>
+                        </div>
+                    </div>
+                    <h2>Finalización de recorridos</h2>
+                    <div class="row mt16 o_settings_container">
+                        <div class="col-12 col-lg-6 o_setting_box">
+                            <div class="o_setting_left_pane">
+                                <field name="gps_finalizacion_automatica"/>
+                            </div>
+                            <div class="o_setting_right_pane">
+                                <label for="gps_finalizacion_automatica"/>
+                                <div class="text-muted">El administrador inicia el recorrido; el GPS lo finaliza al llegar a la
+                                    última parada, con la hora GPS. Siempre se puede finalizar a mano.</div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-6 o_setting_box"
+                             attrs="{'invisible': [('gps_finalizacion_automatica', '=', False)]}">
+                            <div class="o_setting_right_pane">
+                                <label for="gps_finalizacion_progreso_pct"/>
+                                <field name="gps_finalizacion_progreso_pct"/>
+                                <label for="gps_finalizacion_antiguedad_min"/>
+                                <field name="gps_finalizacion_antiguedad_min"/>
                             </div>
                         </div>
                     </div>

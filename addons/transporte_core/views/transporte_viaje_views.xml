@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Vista Árbol (Lista) de Viajes -->
+    <!-- Lista de recorridos -->
     <record id="view_transporte_viaje_tree" model="ir.ui.view">
         <field name="name">transporte.viaje.tree</field>
         <field name="model">transporte.viaje</field>
         <field name="arch" type="xml">
-            <tree string="Despachos y Viajes de Buses" decoration-info="state == 'draft'" decoration-primary="state == 'scheduled'" decoration-success="state == 'in_progress'" decoration-muted="state in ('completed', 'cancelled')">
+            <tree string="Recorridos" decoration-info="state == 'draft'" decoration-primary="state == 'scheduled'" decoration-success="state == 'in_progress'" decoration-muted="state in ('completed', 'cancelled')">
                 <field name="name"/>
                 <field name="ruta_id"/>
                 <field name="vehicle_id"/>
-                <field name="driver_id"/>
-                <field name="fecha_viaje"/>
+                <field name="driver_id" optional="hide"/>
+                <field name="fecha_viaje" optional="hide"/>
                 <field name="hora_salida_planificada"/>
-                <field name="hora_llegada_planificada"/>
-                <field name="paradas_atendidas" string="Atendidas"/>
-                <field name="total_paradas_viaje" string="Total Paradas"/>
+                <field name="hora_llegada_planificada" optional="show"/>
+                <field name="paradas_atendidas" string="Atendidas" optional="hide"/>
+                <field name="total_paradas_viaje" string="Total Paradas" optional="hide"/>
                 <field name="state" widget="badge"
                        decoration-info="state == 'draft'"
                        decoration-primary="state == 'scheduled'"
@@ -25,69 +25,77 @@
         </field>
     </record>
 
-    <!-- Vista Formulario de Viaje -->
+    <!-- Formulario de recorrido: 1) ruta, 2) bus, 3) salida → llegada estimada automática, 4) Programar, 5) Iniciar/Finalizar -->
     <record id="view_transporte_viaje_form" model="ir.ui.view">
         <field name="name">transporte.viaje.form</field>
         <field name="model">transporte.viaje</field>
         <field name="arch" type="xml">
-            <form string="Despacho de Bus">
+            <form string="Recorrido">
                 <header>
-                    <button name="action_programar" string="Programar Despacho" type="object" class="oe_highlight" states="draft"/>
-                    <button name="action_iniciar" string="Iniciar Recorrido" type="object" class="btn-success" states="scheduled"/>
-                    <button name="action_completar" string="Finalizar Viaje" type="object" class="btn-primary" states="in_progress"/>
-                    <button name="action_cancelar" string="Cancelar Viaje" type="object" states="draft,scheduled,in_progress"/>
-                    <button name="action_borrador" string="Restablecer a Borrador" type="object" states="cancelled"/>
+                    <button name="action_programar" groups="transporte_core.group_transporte_manager" string="Programar recorrido" type="object" class="oe_highlight" states="draft"/>
+                    <button name="action_iniciar" groups="transporte_core.group_transporte_manager" string="Iniciar recorrido" type="object" class="btn-success" states="scheduled"/>
+                    <button name="action_completar" groups="transporte_core.group_transporte_manager" string="Finalizar recorrido" type="object" class="btn-primary" states="in_progress"/>
+                    <button name="action_cancelar" groups="transporte_core.group_transporte_manager" string="Cancelar" type="object" states="draft,scheduled,in_progress"
+                            confirm="¿Cancelar este recorrido?"/>
+                    <button name="action_borrador" groups="transporte_core.group_transporte_manager" string="Volver a borrador" type="object" states="cancelled"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,scheduled,in_progress,completed"/>
                 </header>
                 <sheet>
                     <div class="oe_title">
-                        <label for="name" string="Código de Despacho"/>
                         <h1>
                             <field name="name" readonly="1"/>
                         </h1>
                     </div>
                     <group>
-                        <group string="Asignación Operativa">
-                            <field name="ruta_id" attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                        <group string="Programación" name="programacion">
+                            <field name="ruta_id" attrs="{'readonly': [('state', '!=', 'draft')]}"
+                                   options="{'no_create': True}"/>
                             <field name="vehicle_id" attrs="{'readonly': [('state', '!=', 'draft')]}"
-                                   domain="[('es_bus_pasajeros', '=', True), ('estado_operativo', '=', 'disponible')]"/>
-                            <field name="driver_id" attrs="{'readonly': [('state', '!=', 'draft')]}"
-                                   domain="[('es_conductor', '=', True)]"/>
-                            <field name="fecha_viaje" attrs="{'readonly': [('state', '!=', 'draft')]}"/>
-                        </group>
-                        <group string="Planificación y Ejecución">
+                                   options="{'no_create': True}"
+                                   domain="[('es_bus_pasajeros', '=', True), ('estado_operativo', 'not in', ('mantenimiento', 'fuera_servicio'))]"/>
                             <field name="hora_salida_planificada" attrs="{'readonly': [('state', '!=', 'draft')]}"/>
                             <field name="hora_llegada_planificada" attrs="{'readonly': [('state', '!=', 'draft')]}"/>
-                            <field name="hora_salida_real" attrs="{'invisible': [('state', 'in', ('draft', 'scheduled'))]}"/>
+                            <field name="fecha_viaje" invisible="1"/>
+                        </group>
+                        <group string="Ejecución" name="ejecucion" attrs="{'invisible': [('state', 'in', ('draft', 'scheduled'))]}">
+                            <field name="hora_salida_real"/>
                             <field name="hora_llegada_real" attrs="{'invisible': [('state', '!=', 'completed')]}"/>
+                            <field name="metodo_finalizacion" attrs="{'invisible': [('state', '!=', 'completed')]}"/>
                             <field name="total_paradas_viaje" invisible="1"/>
                             <field name="paradas_atendidas" invisible="1"/>
                         </group>
                     </group>
                     <notebook>
-                        <page string="Control de Paradas del Recorrido" name="paradas_viaje">
-                            <field name="parada_line_ids" readonly="1">
-                                <tree string="Paradas del Viaje" decoration-success="estado_parada == 'atendida'" decoration-danger="estado_parada == 'omitida'" decoration-muted="estado_parada == 'pendiente'">
+                        <page string="Paradas" name="paradas_viaje">
+                            <div class="text-muted" attrs="{'invisible': [('state', '!=', 'draft')]}">
+                                Las paradas y sus horas se generan al pulsar <b>Programar recorrido</b>.
+                            </div>
+                            <field name="parada_line_ids" readonly="1" attrs="{'invisible': [('state', '=', 'draft')]}">
+                                <tree string="Paradas del recorrido" decoration-success="estado_parada == 'atendida'" decoration-danger="estado_parada == 'omitida'" decoration-muted="estado_parada == 'pendiente'">
                                     <field name="secuencia"/>
                                     <field name="parada_id"/>
-                                    <field name="parada_codigo" optional="show"/>
+                                    <field name="parada_codigo" optional="hide"/>
                                     <field name="hora_planificada"/>
                                     <field name="hora_llegada_real"/>
                                     <field name="estado_parada" widget="badge"
                                            decoration-success="estado_parada == 'atendida'"
                                            decoration-danger="estado_parada == 'omitida'"
                                            decoration-muted="estado_parada == 'pendiente'"/>
-                                    <field name="metodo_registro" optional="show"/>
-                                    <field name="observaciones" optional="show"/>
-                                    <button name="action_registrar_llegada_manual" string="Marcar Llegada"
+                                    <field name="metodo_registro" optional="hide"/>
+                                    <field name="observaciones" optional="hide"/>
+                                    <button name="action_registrar_llegada_manual" groups="transporte_core.group_transporte_manager" string="Marcar llegada"
                                             type="object" icon="fa-check-circle"
                                             class="btn-sm btn-outline-success"
                                             attrs="{'invisible': ['|', ('estado_parada', '=', 'atendida'), ('parent.state', '!=', 'in_progress')]}"/>
                                 </tree>
                             </field>
                         </page>
-                        <page string="Observaciones Operativas" name="observaciones">
-                            <field name="notas" placeholder="Anotaciones de despacho, condiciones de tráfico o contingencias..."/>
+                        <page string="Conductor y observaciones (opcional)" name="observaciones">
+                            <group>
+                                <field name="driver_id" attrs="{'readonly': [('state', '!=', 'draft')]}"
+                                       domain="[('es_conductor', '=', True)]" options="{'no_create': True}"/>
+                            </group>
+                            <field name="notas" placeholder="Tráfico, contingencias u otras anotaciones..."/>
                         </page>
                     </notebook>
                 </sheet>
@@ -100,7 +108,7 @@
         </field>
     </record>
 
-    <!-- Vista Kanban de Viajes -->
+    <!-- Kanban de recorridos -->
     <record id="view_transporte_viaje_kanban" model="ir.ui.view">
         <field name="name">transporte.viaje.kanban</field>
         <field name="model">transporte.viaje</field>
@@ -109,7 +117,6 @@
                 <field name="name"/>
                 <field name="ruta_id"/>
                 <field name="vehicle_id"/>
-                <field name="driver_id"/>
                 <field name="hora_salida_planificada"/>
                 <field name="hora_llegada_planificada"/>
                 <field name="state"/>
@@ -128,7 +135,6 @@
                             <div class="text-muted small">
                                 <div><i class="fa fa-map-signs me-1" title="Ruta"/> <field name="ruta_id"/></div>
                                 <div><i class="fa fa-bus me-1" title="Bus"/> <field name="vehicle_id"/></div>
-                                <div><i class="fa fa-user me-1" title="Conductor"/> <field name="driver_id"/></div>
                                 <div><i class="fa fa-clock-o me-1" title="Horario"/> <field name="hora_salida_planificada"/></div>
                             </div>
                         </div>
@@ -138,35 +144,35 @@
         </field>
     </record>
 
-    <!-- Vista Calendario de Viajes -->
+    <!-- Calendario de recorridos -->
     <record id="view_transporte_viaje_calendar" model="ir.ui.view">
         <field name="name">transporte.viaje.calendar</field>
         <field name="model">transporte.viaje</field>
         <field name="arch" type="xml">
-            <calendar string="Despachos de Buses" date_start="hora_salida_planificada" date_stop="hora_llegada_planificada" color="state" mode="week">
+            <calendar string="Recorridos" date_start="hora_salida_planificada" date_stop="hora_llegada_planificada" color="ruta_id" mode="week">
                 <field name="name"/>
                 <field name="ruta_id"/>
                 <field name="vehicle_id"/>
-                <field name="driver_id"/>
                 <field name="state"/>
             </calendar>
         </field>
     </record>
 
-    <!-- Vista Búsqueda y Filtros de Viajes -->
+    <!-- Búsqueda de recorridos -->
     <record id="view_transporte_viaje_search" model="ir.ui.view">
         <field name="name">transporte.viaje.search</field>
         <field name="model">transporte.viaje</field>
         <field name="arch" type="xml">
-            <search string="Buscar Viajes">
+            <search string="Buscar recorridos">
                 <field name="name" string="Código"/>
                 <field name="ruta_id"/>
                 <field name="vehicle_id"/>
                 <field name="driver_id"/>
                 <separator/>
                 <filter string="Hoy" name="filter_hoy" domain="[('fecha_viaje', '=', context_today())]"/>
+                <filter string="Próximos" name="filter_proximos" domain="[('state', 'in', ('scheduled', 'in_progress'))]"/>
                 <filter string="Programados" name="filter_scheduled" domain="[('state', '=', 'scheduled')]"/>
-                <filter string="En Ruta" name="filter_in_progress" domain="[('state', '=', 'in_progress')]"/>
+                <filter string="En curso" name="filter_in_progress" domain="[('state', '=', 'in_progress')]"/>
                 <filter string="Completados" name="filter_completed" domain="[('state', '=', 'completed')]"/>
                 <separator/>
                 <group expand="0" string="Agrupar Por">
@@ -180,20 +186,55 @@
         </field>
     </record>
 
-    <!-- Acción de Ventana para Viajes y Despachos -->
+    <!-- Administración: programar, iniciar y finalizar recorridos -->
     <record id="action_transporte_viaje" model="ir.actions.act_window">
-        <field name="name">Viajes y Despachos</field>
+        <field name="name">Recorridos</field>
         <field name="res_model">transporte.viaje</field>
         <field name="view_mode">tree,kanban,calendar,form</field>
         <field name="search_view_id" ref="view_transporte_viaje_search"/>
         <field name="context">{'search_default_filter_hoy': 1}</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">
-                Crea y despacha un nuevo viaje de bus.
+                Programa un recorrido.
             </p>
             <p>
-                Asigna un bus operativo, un conductor habilitado con licencia vigente y una ruta con paradas para planificar y ejecutar el servicio.
+                Elige la ruta, el bus y la hora de salida; la llegada se estima con el tiempo de la ruta.
+                Luego pulsa <b>Programar recorrido</b> y, en el momento de la salida, <b>Iniciar recorrido</b>.
             </p>
+        </field>
+    </record>
+
+    <!-- Consulta: horarios programados (solo lectura para el usuario de consulta) -->
+    <record id="view_transporte_viaje_tree_horarios" model="ir.ui.view">
+        <field name="name">transporte.viaje.tree.horarios</field>
+        <field name="model">transporte.viaje</field>
+        <field name="priority">100</field>
+        <field name="arch" type="xml">
+            <tree string="Horarios" create="0" edit="0" delete="0" default_order="hora_salida_planificada asc"
+                  decoration-success="state == 'in_progress'">
+                <field name="hora_salida_planificada" string="Salida"/>
+                <field name="hora_llegada_planificada" string="Llegada estimada"/>
+                <field name="ruta_id"/>
+                <field name="vehicle_id"/>
+                <field name="state" widget="badge" decoration-primary="state == 'scheduled'"
+                       decoration-success="state == 'in_progress'"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_transporte_horarios" model="ir.actions.act_window">
+        <field name="name">Horarios</field>
+        <field name="res_model">transporte.viaje</field>
+        <field name="view_mode">tree,calendar,form</field>
+        <field name="domain">[('state', 'in', ('scheduled', 'in_progress'))]</field>
+        <field name="context">{'create': False}</field>
+        <field name="search_view_id" ref="view_transporte_viaje_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'tree', 'view_id': ref('view_transporte_viaje_tree_horarios')}),
+            (0, 0, {'view_mode': 'calendar', 'view_id': ref('view_transporte_viaje_calendar')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_empty_folder">No hay recorridos programados.</p>
+            <p>Aquí aparecen los recorridos programados y en curso con su ruta, bus y horario.</p>
         </field>
     </record>
 </odoo>
