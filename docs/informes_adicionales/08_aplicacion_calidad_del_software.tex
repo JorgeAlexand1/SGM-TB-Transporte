@@ -1,0 +1,1005 @@
+\documentclass{article}
+
+\usepackage[spanish]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[letterpaper,top=2cm,bottom=5cm,left=3cm,right=3cm,marginparwidth=1.75cm]{geometry}
+
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{placeins}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[colorlinks=true, allcolors=blue]{hyperref}
+\usepackage{amssymb,stackengine}
+\usepackage{fancyhdr}
+\usepackage{multicol}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    keywordstyle=\color{blue!70!black},
+    commentstyle=\color{green!45!black},
+    stringstyle=\color{orange!65!black},
+    showstringspaces=false,
+    literate=
+        {á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+        {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+        {ñ}{{\~n}}1 {Ñ}{{\~N}}1 {ü}{{\"u}}1 {Ü}{{\"U}}1
+        {¿}{{?`}}1 {¡}{{!`}}1 {–}{{--}}1 {—}{{---}}1
+}
+
+\pagestyle{fancy}
+\setlength{\parindent}{0pt}
+\newcommand{\checkedbox}{\stackinset{c}{0pt}{c}{0pt}{\checkmark}{$\square$}}
+
+\fancyhf{}
+\setlength{\headheight}{70pt}
+
+\fancyhead[C]{%
+    \begin{minipage}[c]{2.5cm}
+        \centering
+        \includegraphics[width=2.2cm]{imagenes/uta.png}
+    \end{minipage}%
+    \hfill
+    \begin{minipage}[c]{8cm}
+        \centering
+        \small {\textbf{UNIVERSIDAD TÉCNICA DE AMBATO}} \\[0.1cm]
+        \scriptsize \textit{FACULTAD DE INGENIERÍA EN SISTEMAS, ELECTRÓNICA E INDUSTRIAL} \\[0.1cm]
+        \scriptsize \textbf{PERIODO ACADÉMICO: ENERO - JULIO 2026}
+    \end{minipage}%
+    \hfill
+    \begin{minipage}[c]{2.5cm}
+        \centering
+        \includegraphics[width=2.2cm]{imagenes/fisei.png}
+    \end{minipage}%
+}
+
+\begin{document}
+
+\begin{center}
+    {\large \textbf{TAREA DE INVESTIGACIÓN — INFORME 08}} \\
+\end{center}
+
+\section{Portada}
+
+\begin{flushleft}
+\begin{tabular}{ l l }
+    \textbf{Alumnos participantes:} & Aguilar Erick \\
+    & Falcon Alejandro \\
+    & Mariño Jaim \\
+    & Sailema Jorge \\
+    \textbf{Carrera:} & Software \\
+    \textbf{Nivel y Paralelo:} & 7mo - A \\
+    \textbf{Asignatura:} & Gestión de Calidad del Software \\
+    \textbf{Docente:} & Ing. Alex Maigua Mg. \\
+    \textbf{Tema:} & Aplicación de calidad del software: estándar ISO/IEC 25010 y análisis estático con SonarQube \\
+\end{tabular}
+\end{flushleft}
+
+%------------------------------------------------
+
+\section{Objetivos}
+
+\subsection{Objetivo General}
+
+Evaluar e instrumentar la calidad interna y externa del producto software SGM-TB mediante el modelo de calidad ISO/IEC 25010 y el análisis estático automatizado con SonarQube Community 26.8, interpretando rigurosamente cada métrica, resolviendo bugs reales, justificando falsos positivos y reduciendo la deuda técnica y complejidad cognitiva.
+
+\subsection{Objetivos Específicos}
+
+\begin{itemize}
+    \item Mapear las ocho características y subcaracterísticas aplicables de la norma ISO/IEC 25010 hacia evidencias técnicas verificables dentro de SGM-TB.
+    \item Configurar el perímetro exacto de análisis en \texttt{sonar-project.properties} aislando el código propio (6\,722 NCLOC en 89 archivos) e importando reportes XML de cobertura de ramas.
+    \item Ejecutar SonarQube Community 26.8 alcanzando \textit{Quality Gate: OK}, calificación \textbf{A} en fiabilidad, seguridad y mantenibilidad, \textbf{0 bugs} y \textbf{0 vulnerabilidades}.
+    \item Analizar y corregir los hallazgos reales de fiabilidad (\texttt{python:S1244}), reducir la complejidad cognitiva (\texttt{python:S3776}) de \texttt{evaluar\_viaje} (46 $\rightarrow \le 15$) y \texttt{generar\_recorrido} (31 $\rightarrow \le 15$), y documentar los falsos positivos verificados (\texttt{xml:S2068}).
+    \item Realizar una auditoría manual complementaria de seguridad sobre endpoints expuestos (\texttt{auth='none'}), elevación de privilegios (\texttt{sudo()}), SQL directo y prevención de XSS en mapas Leaflet.
+\end{itemize}
+
+%------------------------------------------------
+
+\section{Introducción}
+
+La calidad de un sistema de software no se garantiza únicamente mediante pruebas funcionales exitosas; también requiere inspeccionar su arquitectura interna, mantenibilidad, fiabilidad numérica, higiene de seguridad y portabilidad bajo estándares internacionales reconocidos \cite{iso25010, pressman2020}. De acuerdo con el Criterio 8 de la rúbrica (\textit{Aplicación de calidad del software}, ponderación 10/100 puntos), el equipo debe aplicar el estándar ISO/IEC 25010, analizar el código propio con SonarQube e interpretar correctamente los resultados obtenidos.
+
+En SGM-TB, esta evaluación se materializó combinando una matriz completa de cumplimiento ISO/IEC 25010 con la ejecución de \textbf{SonarQube Community 26.8} sobre los cuatro módulos propios (\texttt{transporte\_core}, \texttt{transporte\_gps\_traccar}, \texttt{transporte\_calidad}, \texttt{transporte\_ui}) y los scripts de operación, dejando evidencia JSON inmutable en \texttt{docs/evidencias/sonarqube\_20261120.json}. El presente informe detalla la evaluación por característica ISO/IEC 25010, la configuración reproducible del analizador, la evolución cuantitativa antes y después de la refactorización, la taxonomía de los code smells restantes, la justificación técnica de falsos positivos y la auditoría manual de seguridad.
+
+%------------------------------------------------
+
+\section{Desarrollo}
+
+\subsection{Fundamentos del Estándar ISO/IEC 25010 Aplicados a SGM-TB}
+
+La norma internacional **ISO/IEC 25010:2011** (SQuaRE) \cite{iso25010} establece dos modelos complementarios de evaluación: el modelo de \textbf{Calidad en Uso} (eficacia, eficiencia, satisfacción, mitigación de riesgos y cobertura de contexto para los usuarios finales) y el modelo de \textbf{Calidad del Producto Software}, compuesto por ocho características y treinta y un subcaracterísticas medibles.
+
+En el contexto del transporte universitario SGM-TB, la calidad en uso se valida frente a los tres perfiles de usuarios reales:
+\begin{itemize}
+    \item \textbf{Pasajero / Usuario Consulta:} requiere respuestas inmediatas y sin ambigüedad sobre ubicación y tiempo estimado de arribo (\textit{En vivo}), con total transparencia sobre la confiabilidad de la señal GPS.
+    \item \textbf{Despachador / Administrador de Operaciones:} exige prevención estricta de errores humanos en despachos (conflictos horarios, licencias vencidas, radios inválidos) y automatización idempotente de incidencias.
+    \item \textbf{Equipo de Desarrollo y Auditoría:} requiere bajo acoplamiento modular, cobertura de pruebas automatizadas verificable, ausencia de deuda técnica crítica y portabilidad reproducible en contenedores.
+\end{itemize}
+
+\subsection{Evaluación Integral Bajo el Modelo ISO/IEC 25010}
+
+La Tabla~\ref{tab:iso25010_matriz} presenta la evaluación detallada de SGM-TB frente a las ocho características del modelo de calidad del producto definidas en ISO/IEC 25010 \cite{iso25010}.
+
+\begin{longtable}{>{\bfseries}p{2.6cm} p{2.6cm} p{5.4cm} p{3.2cm}}
+\caption{Evaluación de cumplimiento de SGM-TB frente a ISO/IEC 25010.} \label{tab:iso25010_matriz} \\
+\toprule
+Característica & Subcaracterística & Evidencia técnica verificada en SGM-TB & Resultado \\
+\midrule
+\endfirsthead
+\toprule
+Característica & Subcaracterística & Evidencia técnica verificada en SGM-TB & Resultado \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+Adecuación funcional & Completitud & 22 requisitos funcionales trazados de extremo a extremo en \texttt{REQUISITOS.md} hacia pruebas automatizadas. & 28 casos aprobados (\texttt{CP-01}--\texttt{CP-27}) \\
+Adecuación funcional & Corrección & Fórmulas de 8 KPIs verificadas contra registros (\texttt{CP-11}) y oráculo 08:15$\rightarrow$08:23 (\texttt{CP-05}). & Exactitud 100\% \\
+Adecuación funcional & Pertinencia & Pantallas \textit{Inicio}, \textit{En vivo} y \textit{Dashboard} responden las 11 preguntas operativas del dominio. & Validado (\texttt{CP-22}, \texttt{CP-27}) \\
+\addlinespace
+Eficiencia de desempeño & Comportamiento temporal & Dashboard \SI{15}{ms}--\SI{48,8}{ms}; reevaluación de 60 viajes / 8\,664 pos. en \SI{347}{ms} (\texttt{CP-16}). & Cumple \texttt{RNF-03} ($< \SI{3}{s}$) \\
+Eficiencia de desempeño & Utilización de recursos & Campos agregados almacenados (\texttt{store=True}) e índices SQL por fecha, bus y viaje. & Escalamiento lineal \\
+\addlinespace
+Compatibilidad & Interoperabilidad & API REST Traccar, \textit{forward JSON} y protocolo OsmAnd encapsulado en HTTPS vía Cloudflare Tunnel. & Verificado con Traccar 6.17 (\texttt{CP-24}) \\
+\addlinespace
+Usabilidad & Reconocibilidad y protección & Cinta \texttt{SIMULADO}, aviso en Inicio, filtro \textit{Solo reales}, mensajes de error claros en \texttt{es\_EC}. & Validado (\texttt{CP-17}, \texttt{CP-25}--\texttt{27}) \\
+\addlinespace
+Fiabilidad & Madurez & 0 fallos en 128 pytest + 102 Odoo + 7 UI + 2 vivo; 0 bugs en SonarQube. & Rating \textbf{A} (1.0) \\
+Fiabilidad & Tolerancia a fallos & Traccar caído registrado en log sin romper cron; colisión cron/webhook manejada con \textit{savepoint}. & Verificado en tests GPS \\
+Fiabilidad & Integridad de datos & \texttt{UNIQUE(traccar\_position\_id)}, rechazo $(0,0)$, verificación de exactitud contra Traccar. & 100\% integridad GPS \\
+\addlinespace
+Seguridad & Confidencialidad & Control RBAC (\textit{Consulta} vs. \textit{Administrador}), defecto \texttt{D-02} resuelto. & \texttt{CP-18}, \texttt{CP-21}, \texttt{CP-23} \\
+Seguridad & Autenticidad & Webhook protegido con Bearer en tiempo constante (\texttt{hmac.compare\_digest}); HTTP 401. & Verificado en tests GPS \\
+Seguridad & Responsabilidad & Chatter en viajes/incidencias; incidencias automáticas protegidas contra \texttt{unlink()}. & Verificado (\texttt{CP-15}) \\
+\addlinespace
+Mantenibilidad & Modularidad & 4 módulos con grafo acíclico unidireccional; lógica pura aislada en \texttt{lib/}. & Deuda 0,2\% \\
+Mantenibilidad & Capacidad de prueba & Cobertura por ramas en \texttt{lib/} de 97,2\%; ejecución integral en \texttt{ejecutar\_pruebas.sh}. & Quality Gate \textbf{OK} \\
+Mantenibilidad & Analizabilidad / Modificabilidad & Rating \textbf{A} en SonarQube, duplicación 0,3\%, tolerancias parametrizadas sin editar código. & Complejidad $\le 15$ en reglas \\
+\addlinespace
+Portabilidad & Instalabilidad & Despliegue reproducible vía \texttt{docker compose up -d} con perfiles \texttt{tunel} y \texttt{tunel-fijo}. & Verificado en despliegue \\
+\end{longtable}
+
+\subsection{Métrica de Calidad Externa e Interna: Trazabilidad hacia Requisitos}
+
+Cada característica evaluada en ISO/IEC 25010 se vincula directamente con los requisitos no funcionales (\texttt{RNF-01} a \texttt{RNF-12}) y con mediciones objetivas en el sistema:
+
+\begin{table}[H]
+\centering
+\caption{Trazabilidad entre requisitos no funcionales, ISO/IEC 25010 y métricas de verificación.}
+\label{tab:rnf_iso25010}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{1.4cm} p{3.6cm} p{3.2cm} X}
+\toprule
+RNF & Subcaracterística ISO 25010 & Umbral definido & Medición real alcanzada \\
+\midrule
+RNF-01 & Seguridad -- Confidencialidad & \texttt{AccessError} en lecturas/escrituras no permitidas & 100\% bloqueado en \texttt{CP-18}, \texttt{CP-21}, \texttt{CP-23}. \\
+RNF-02 & Seguridad -- Autenticidad & HTTP 401 sin token válido & Verificado en webhook con \texttt{hmac.compare\_digest()}. \\
+RNF-03 & Eficiencia -- Tiempo & $< \SI{3000}{ms}$ con 60 viajes / 8\,664 pos. & Máximo \SI{347}{ms} en servidor y \SI{48,8}{ms} en JSON-RPC. \\
+RNF-04 & Fiabilidad -- Integridad & 0 duplicados GPS & \texttt{UNIQUE(traccar\_position\_id)} + \textit{savepoints}. \\
+RNF-05 & Fiabilidad -- Tolerancia fallos & 0 excepciones en cron ante caída Traccar & Errores capturados en \texttt{transporte.gps.sync.log}. \\
+RNF-06 & Adecuación -- Exactitud & $\ge 99\%$ concordancia Traccar $\leftrightarrow$ Odoo & 100\% en vivo (\texttt{CP-24}). \\
+RNF-07 & Mantenibilidad -- Modularidad & Grafo acíclico y reglas $\le 15$ & 4 módulos unidireccionales; deuda 0,2\%. \\
+RNF-08 & Mantenibilidad -- Capacidad de prueba & Cobertura $\ge 90\%$ en \texttt{lib/} & 97,2\% consolidada (97\%--99\% por módulo). \\
+RNF-09 & Seguridad -- Secretos & 0 credenciales en repositorio Git & Auditoría limpia; \texttt{.env} y \texttt{*.local} ignorados. \\
+RNF-10 & Portabilidad -- Instalabilidad & Despliegue en 1 comando compose & Contenedores reproducibles + perfil túnel. \\
+RNF-11 & Compatibilidad -- Interoperabilidad & Protocolo OsmAnd HTTPS funcional & Validado por Cloudflare Tunnel desde Internet. \\
+RNF-12 & Usabilidad -- Reconocibilidad & Distinción clara real vs. simulado & Cinta \texttt{SIMULADO}, aviso Inicio y filtro \textit{Solo reales}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Análisis Detallado por Característica de ISO/IEC 25010}
+
+Más allá de la tabla resumen de cumplimiento, la aplicación de ISO/IEC 25010 \cite{iso25010} en SGM-TB guió decisiones técnicas concretas en cada una de las ocho dimensiones del modelo de calidad del producto:
+
+\begin{enumerate}
+    \item \textbf{Adecuación funcional:}
+    \begin{itemize}
+        \item \textit{Completitud funcional:} cubierta mediante la trazabilidad 1 a 1 de los 22 requisitos funcionales hacia los módulos \texttt{transporte\_core}, \texttt{transporte\_gps\_traccar}, \texttt{transporte\_calidad} y \texttt{transporte\_ui}.
+        \item \textit{Corrección funcional:} demostrada por el cumplimiento exacto de los oráculos matemáticos del dominio (ejemplo $08{:}15 \rightarrow 08{:}23 = \SI{8,0}{min}$, fronteras inclusivas $[-2,+5]\text{ min}$, Pareto ponderado y concordancia SQL en PostgreSQL).
+        \item \textit{Pertinencia funcional:} validada al estructurar los tableros por pregunta operativa (\textit{Inicio} para visión ejecutiva, \textit{En vivo} para pasajeros/operadores y \textit{Dashboard} para auditoría gerencial).
+    \end{itemize}
+
+    \item \textbf{Eficiencia de desempeño:}
+    \begin{itemize}
+        \item \textit{Comportamiento temporal:} asegurado materializando agregados por viaje (\texttt{store=True}) y aplicando índices B-Tree en claves de búsqueda frecuentes, manteniendo latencias de \SI{15}{ms}--\SI{49}{ms} por JSON-RPC frente al umbral de \SI{3000}{ms}.
+        \item \textit{Utilización de recursos:} optimizada limitando las consultas REST hacia Traccar mediante ventanas incrementales desde la última marca real registrada y acotando los trazados de referencia a un máximo de 400 puntos.
+    \end{itemize}
+
+    \item \textbf{Compatibilidad:}
+    \begin{itemize}
+        \item \textit{Coexistencia:} el entorno Docker Compose aísla dependencias de Odoo 16, PostgreSQL 15 y Traccar 6.17 sin colisionar con servicios previos del host; la exclusión en \texttt{sonar-project.properties} y \texttt{.gitignore} permite convivir con otros talleres académicos en la misma carpeta \texttt{addons/}.
+        \item \textit{Interoperabilidad:} implementada sobre estándares abiertos HTTP REST/JSON, OsmAnd, ISO 8601 UTC, WGS84 y TLS 443 vía Cloudflare Tunnel.
+    \end{itemize}
+
+    \item \textbf{Usabilidad:}
+    \begin{itemize}
+        \item \textit{Inteligibilidad y reconocibilidad:} reforzada mediante idioma español (\texttt{es\_EC}), mensajes de validación claros, ocultar fórmulas matemáticas hasta que el usuario las solicite e identificar inequívocamente todo dato sintético con cintas \texttt{SIMULADO}.
+        \item \textit{Protección frente a errores de usuario:} garantizada con restricciones antes de programar despachos (solapes, licencias, aforos), bloqueo de edición de viajes completados y prevención de borrado accidental de incidencias automáticas.
+    \end{itemize}
+
+    \item \textbf{Fiabilidad:}
+    \begin{itemize}
+        \item \textit{Madurez:} evidenciada por cero fallos en todas las suites de prueba y cero bugs reportados por SonarQube.
+        \item \textit{Tolerancia a fallos:} implementada mediante captura de \texttt{TraccarError} en sincronizaciones cron, uso de \textit{savepoints} ante concurrencia cron/webhook y corte de interpolación en huecos GPS $> \SI{360}{s}$.
+    \end{itemize}
+
+    \item \textbf{Seguridad:}
+    \begin{itemize}
+        \item \textit{Confidencialidad y control de acceso:} separación estricta RBAC entre \textit{Usuario / Consulta} y \textit{Administrador de Operaciones} verificada en modelos ORM, menús de \textit{Inicio} y vistas de mapa.
+        \item \textit{Autenticidad e integridad:} validación en tiempo constante del token Bearer en el webhook y trazabilidad completa en chatter para cambios de estado.
+    \end{itemize}
+
+    \item \textbf{Mantenibilidad:}
+    \begin{itemize}
+        \item \textit{Modularidad y analizabilidad:} grafo acíclico unidireccional de 4 módulos, separación de lógica pura en \texttt{lib/} y deuda técnica de apenas 0,2\% en SonarQube.
+        \item \textit{Capacidad de prueba y modificabilidad:} cobertura de ramas de 97,2\% en \texttt{lib/} y parametrización dinámica de todas las tolerancias desde la UI sin tocar código Python.
+    \end{itemize}
+
+    \item \textbf{Portabilidad:}
+    \begin{itemize}
+        \item \textit{Instalabilidad y adaptabilidad:} paquete contenedorizado reproducible mediante \texttt{docker compose up -d}, variables en \texttt{.env} y guía paso a paso de clonación de BD + \textit{filestore} para el equipo.
+    \end{itemize}
+\end{enumerate}
+
+\subsubsection{Procedimiento Completo de Ejecución de SonarQube en Contenedor Efímero}
+
+Para evitar contaminación con bases de datos o volúmenes de otros proyectos académicos, el análisis estático se ejecuta levantando un servidor SonarQube Community limpio y conectando el escáner mediante la ruta absoluta del workspace:
+
+\begin{lstlisting}[language=bash, caption={Comandos reproducibles de análisis SonarQube con cobertura Python XML.}]
+# 1. Red dedicada y servidor SonarQube Community efimero
+docker network create sgmtb_sonar
+docker run -d --rm --name sgmtb_sonarqube --network sgmtb_sonar \
+  -p 127.0.0.1:9000:9000 -e SONAR_ES_BOOTSTRAP_CHECKS_DISABLE=true \
+  sonarqube:community
+
+# 2. Generacion previa de XML de cobertura (pytest-cov) y JUnit
+bash scripts/ejecutar_pruebas.sh
+
+# 3. Resolucion de IP del contenedor (Java rechaza '_' en hostnames) y escaneo
+IP=$(docker inspect -f '{{(index .NetworkSettings.Networks "sgmtb_sonar").IPAddress}}' sgmtb_sonarqube)
+docker run --rm --network sgmtb_sonar \
+  -e SONAR_HOST_URL="http://$IP:9000" \
+  -e SONAR_TOKEN="<token_generado_en_ui>" \
+  -v "$PWD:$PWD" -w "$PWD" \
+  sonarsource/sonar-scanner-cli -Dsonar.projectBaseDir="$PWD"
+\end{lstlisting}
+
+\subsubsection{Justificación Técnica de Exclusiones de Cobertura y Reglas}
+
+Las exclusiones configuradas en \texttt{sonar-project.properties} obedecen estrictamente a la arquitectura de Odoo 16 y no a un ocultamiento de deuda:
+\begin{itemize}
+    \item \textbf{Exclusión de \texttt{**/static/lib/**}:} evita contabilizar líneas de terceros pertenecientes a Leaflet 1.9.4 (librería empaquetada localmente para cumplir autonomía offline).
+    \item \textbf{Exclusión de addons externos:} los directorios ajenos en \texttt{addons/} se excluyen enumerando explícitamente las cinco rutas propias en \texttt{sonar.sources}.
+    \item \textbf{Separación de reporte de cobertura:} \texttt{pytest-cov} mide cobertura por ramas sobre \texttt{lib/} (lógica pura sin ORM), mientras que \texttt{models/}, \texttt{controllers/}, \texttt{wizard/} y \texttt{views/} se validan mediante las 102 pruebas funcionales del runner de Odoo y las 7 pruebas de navegador headless.
+    \item \textbf{Exclusión puntual de \texttt{xml:S2068}:} la regla detectó el atributo \texttt{password="True"} en \texttt{addons/transporte\_gps\_traccar/views/res\_config\_settings\_views.xml}, confundiéndolo con una contraseña literal. Al tratarse de un atributo visual de enmascaramiento de Odoo que lee/escribe sobre \texttt{ir.config\_parameter}, se documentó y excluyó mediante \texttt{sonar.issue.ignore.multicriteria.e1}.
+\end{itemize}
+
+\subsubsection{Evaluación Detallada de Subcaracterísticas Adicionales de ISO/IEC 25010}
+
+Para cubrir exhaustivamente el modelo completo SQuaRE \cite{iso25010}, se documentan los criterios de cumplimiento de las subcaracterísticas operativas restantes:
+
+\begin{itemize}
+    \item \textbf{Capacidad de aprendizaje y operabilidad (Usabilidad):}
+    \begin{itemize}
+        \item Pantalla de bienvenida \textit{Inicio} con 6 accesos directos rotulados con iconos intuitivos y descripciones claras.
+        \item Flujos guiados paso a paso en formularios mediante barra de estados y botones contextuales (\textit{Programar Despacho} $\rightarrow$ \textit{Iniciar Recorrido} $\rightarrow$ \textit{Finalizar Viaje}).
+    \end{itemize}
+    \item \textbf{Estética de la interfaz de usuario (Usabilidad):}
+    \begin{itemize}
+        \item Paleta corporativa uniforme en \texttt{transporte\_ui} (\texttt{\#0F4C81} azul institucional y \texttt{\#F5A623} ámbar) con animaciones de entrada suaves y respeto a \texttt{prefers-reduced-motion}.
+    \end{itemize}
+    \item \textbf{Disponibilidad y recuperabilidad (Fiabilidad):}
+    \begin{itemize}
+        \item Política \texttt{restart: unless-stopped} en todos los contenedores de \texttt{docker-compose.yml}.
+        \item Respaldo binario reproducible mediante \texttt{pg\_dump -Fc} y restauración completa con \textit{filestore} documentada en \texttt{DESPLIEGUE\_EQUIPO.md}.
+    \end{itemize}
+    \item \textbf{Integridad y no repudio (Seguridad):}
+    \begin{itemize}
+        \item Registro automático de autor y marca temporal en chatter para todo cambio de estado en viajes e incidencias.
+        \item Imposibilidad de borrar incidencias automáticas o editar marcas horarias de recorridos completados.
+    \end{itemize}
+    \item \textbf{Reusabilidad y facilidad de prueba (Mantenibilidad):}
+    \begin{itemize}
+        \item Funciones puras en \texttt{lib/geo\_utils.py} y \texttt{lib/reglas.py} reutilizadas simultáneamente por el runtime Odoo, por las suites \texttt{pytest} y por el script experimental \texttt{medir\_deteccion\_paradas.py}.
+    \end{itemize}
+    \item \textbf{Reemplazabilidad (Portabilidad):}
+    \begin{itemize}
+        \item Desacoplamiento total del cliente HTTP hacia Traccar en \texttt{TraccarClient} y encapsulamiento de la capa visual en \texttt{transporte\_ui} (desinstalable sin perder lógica de negocio).
+    \end{itemize}
+\end{itemize}
+
+\subsubsection{Justificación Detallada de Exclusiones de Cobertura por Directorio}
+
+El parámetro \texttt{sonar.coverage.exclusions} declarado en \texttt{sonar-project.properties} separa las capas del sistema según la herramienta de verificación apropiada para cada naturaleza de código:
+
+\begin{itemize}
+    \item \textbf{\texttt{**/models/**} y \texttt{**/controllers/**}:}
+    contienen declaraciones de esquema ORM de Odoo (\texttt{fields.*}), decoradores \texttt{@api.constrains} y rutas HTTP. Su comportamiento transaccional y de seguridad RBAC no se ejecuta fuera de Odoo, por lo que su cobertura funcional se valida con las 102 pruebas integradas de \texttt{TransactionCase} y las pruebas en vivo \texttt{test\_traccar\_vivo.py}.
+    \item \textbf{\texttt{**/views/**}, \texttt{**/report/**}, \texttt{**/data/**} y \texttt{**/security/**}:}
+    archivos declarativos XML y CSV (reglas de acceso ACL, secuencias, plantillas QWeb PDF y menús). Se validan durante la carga estricta de módulos en Odoo (\texttt{-i transporte\_ui --test-enable}) y en las 7 pruebas de interfaz \texttt{HttpCase}.
+    \item \textbf{\texttt{**/static/**}:}
+    activos JavaScript OWL 2, hojas SCSS y librería Leaflet 1.9.4. Su validez sintáctica y renderización real se comprueban mediante \texttt{node --check} y las 7 pruebas de navegador Chromium headless.
+    \item \textbf{\texttt{**/lib/**} (\texttt{geo\_utils.py}, \texttt{traccar\_parser.py}, \texttt{traccar\_client.py}, \texttt{reglas.py}, \texttt{simulador.py}):}
+    núcleo algorítmico y matemático puro sujeto a medición estricta de cobertura de líneas y ramas con \texttt{pytest-cov}, alcanzando un \textbf{97,2\%} consolidado.
+\end{itemize}
+
+\subsubsection{Análisis Comparativo de Reglas Estáticas Python vs. JavaScript}
+
+\begin{table}[H]
+\centering
+\caption{Distribución de hallazgos por lenguaje en SonarQube Community 26.8.}
+\label{tab:python_vs_js}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{2.6cm} r r r X}
+\toprule
+Lenguaje & Bugs & Vuln. & Code Smells & Principales reglas y acciones tomadas \\
+\midrule
+Python & 0 & 0 & 56 & Se corrigieron 3 \texttt{S1244} (flotantes) y se refactorizaron \texttt{evaluar\_viaje} y \texttt{generar\_recorrido} (\texttt{S3776}). Restan convenciones Odoo (\texttt{S117}, \texttt{S1192}) y tuplas en tests (\texttt{S9073}). \\
+\addlinespace
+JavaScript & 0 & 0 & 8 & Ternarios anidados y \texttt{Object.assign} acotados a \texttt{dashboard.js}; código nuevo en \textit{Inicio}, \textit{Mapa de rutas} y \textit{En vivo} sigue reglas modernas limpias. \\
+\addlinespace
+XML & 0 & 0 & 0 & 3 falsos positivos \texttt{xml:S2068} en \texttt{password="True"} documentados y excluidos formalmente. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Criterios Matemáticos del Quality Gate (\textit{Sonar way})}
+
+El perfil \textit{Sonar way} configurado en SonarQube Community 26.8 evalúa automáticamente cuatro condiciones restrictivas sobre todo código nuevo o modificado desde la línea base (\textit{Previous Version}, 20/11/2026):
+\begin{enumerate}
+    \item \textbf{Cobertura en código nuevo (\texttt{new\_coverage}):} exige $\ge 80{,}0\%$. En SGM-TB se obtuvo \textbf{100,0\%} en la pasada de \texttt{reglas.py} y \textbf{96,8\%} tras los refactors de \texttt{simulador.py}.
+    \item \textbf{Densidad de duplicación nueva (\texttt{new\_duplicated\_lines\_density}):} exige $\le 3{,}0\%$. SGM-TB mantuvo exactamente \textbf{0,0\%} en ambas pasadas.
+    \item \textbf{Incidencias nuevas (\texttt{new\_violations}):} exige exactamente \textbf{0}. SGM-TB registró \textbf{0} incidencias nuevas.
+    \item \textbf{Revisión de Security Hotspots:} exige el 100\% revisado. SGM-TB registró \textbf{0} hotspots pendientes.
+\end{enumerate}
+
+\subsubsection{Análisis de Cohesión y Acoplamiento Entre Módulos}
+
+Para verificar cuantitativamente la subcaracterística de \textit{Modularidad} de ISO/IEC 25010, la Tabla~\ref{tab:acoplamiento_modulos} detalla las dependencias entrantes ($C_a$, acoplamiento aferente) y salientes ($C_e$, acoplamiento eferente) entre los cuatro módulos de SGM-TB:
+
+\begin{table}[H]
+\centering
+\caption{Métricas arquitectónicas de acoplamiento entre los cuatro módulos de SGM-TB.}
+\label{tab:acoplamiento_modulos}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.6cm} c c c X}
+\toprule
+Módulo & $C_a$ (entrantes) & $C_e$ (salientes propios) & Inestabilidad $I$ & Rol en el grafo acíclico \\
+\midrule
+\texttt{transporte\_core} & 2 & 0 & 0,00 & Núcleo estable independiente de telemetría y calidad. \\
+\texttt{transporte\_gps\_traccar} & 1 & 1 & 0,50 & Capa de integración intermedia; solo conoce a \texttt{core}. \\
+\texttt{transporte\_calidad} & 1 & 2 & 0,67 & Motor de evaluación y analítica sobre \texttt{core} y \texttt{gps}. \\
+\texttt{transporte\_ui} & 0 & 1 & 1,00 & Capa de presentación pura; desinstalable sin afectar el backend. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Configuración de SonarQube y Perímetro del Código Propio}
+
+Para garantizar que las métricas de calidad midan exclusivamente el código desarrollado por el equipo y no librerías externas ni talleres de otras asignaturas residentes en la misma carpeta \texttt{addons/}, \texttt{sonar-project.properties} define explícitamente orígenes, exclusiones y rutas de cobertura:
+
+\begin{lstlisting}[caption={Configuración de análisis estático en sonar-project.properties.}]
+sonar.projectKey=sgm-tb-transporte
+sonar.projectName=SGM-TB Transporte Universitario (Odoo 16 + Traccar)
+sonar.projectVersion=1.0
+sonar.sourceEncoding=UTF-8
+
+sonar.sources=addons/transporte_core,addons/transporte_gps_traccar,addons/transporte_calidad,addons/transporte_ui,scripts
+sonar.tests=addons/transporte_core/tests,addons/transporte_gps_traccar/tests,addons/transporte_calidad/tests,addons/transporte_ui/tests
+sonar.test.inclusions=**/tests/**
+sonar.exclusions=**/tests/**,**/static/lib/**,**/__pycache__/**,**/demo/**,**/*.dump
+sonar.python.version=3.9
+
+sonar.python.coverage.reportPaths=backups/coverage-transporte_gps_traccar.xml,backups/coverage-transporte_calidad.xml
+sonar.xunit.reportPath=backups/junit-*.xml
+sonar.coverage.exclusions=**/models/**,**/controllers/**,**/wizard/**,**/views/**,**/report/**,**/static/**,**/data/**,**/security/**,scripts/**,**/__manifest__.py,**/__init__.py
+
+sonar.issue.ignore.multicriteria=e1
+sonar.issue.ignore.multicriteria.e1.ruleKey=xml:S2068
+sonar.issue.ignore.multicriteria.e1.resourceKey=**/transporte_gps_traccar/views/res_config_settings_views.xml
+\end{lstlisting}
+
+\subsubsection{Detalles Técnicos de Ejecución Reproducible}
+
+Según \texttt{docs/CALIDAD\_SOFTWARE.md §2}, el análisis utiliza un contenedor efímero \texttt{sonarqube:community} en red \texttt{sgmtb\_sonar}, montando el repositorio en su misma ruta absoluta (\texttt{-v "\$PWD:\$PWD" -w "\$PWD"}) para que coincidan las rutas contenidas en los informes Cobertura XML de \texttt{pytest-cov}, e invocando la IP interna del contenedor para evitar el rechazo de Java a nombres de host con guiones bajos.
+
+\subsubsection{Evidencia JSON Íntegra de Resultados (\texttt{docs/evidencias/sonarqube\_20261120.json})}
+
+Para respaldar cada cifra reportada, el Listado~\ref{lst:json_sonar} reproduce la estructura consolidada de métricas exportada directamente de la API de SonarQube Community 26.8.0.126808:
+
+\begin{lstlisting}[caption={Contenido verificado de docs/evidencias/sonarqube\_20261120.json.}]
+{
+  "fecha": "2026-11-20",
+  "servidor": "SonarQube Community 26.8.0.126808",
+  "proyecto": "sgm-tb-transporte",
+  "quality_gate": {
+    "status": "OK",
+    "caycStatus": "compliant",
+    "conditions": [
+      {"status": "OK", "metricKey": "new_coverage", "actualValue": "100.0"},
+      {"status": "OK", "metricKey": "new_duplicated_lines_density", "actualValue": "0.0"},
+      {"status": "OK", "metricKey": "new_violations", "actualValue": "0"}
+    ]
+  },
+  "medidas": {
+    "coverage": "97.2", "complexity": "824", "reliability_rating": "1.0",
+    "code_smells": "66", "duplicated_lines_density": "0.3",
+    "security_rating": "1.0", "sqale_debt_ratio": "0.2",
+    "security_hotspots": "0", "sqale_index": "369", "sqale_rating": "1.0",
+    "bugs": "0", "cognitive_complexity": "780", "ncloc": "6699",
+    "files": "89", "vulnerabilities": "0"
+  },
+  "medidas_tras_refactor": {
+    "coverage": "97.2", "complexity": "832", "reliability_rating": "1.0",
+    "code_smells": "65", "duplicated_lines_density": "0.3",
+    "security_rating": "1.0", "sqale_debt_ratio": "0.2",
+    "security_hotspots": "0", "sqale_index": "333", "sqale_rating": "1.0",
+    "bugs": "0", "cognitive_complexity": "772", "ncloc": "6722",
+    "files": "89", "vulnerabilities": "0"
+  }
+}
+\end{lstlisting}
+
+\subsubsection{Tercera Medición SonarQube Tras Refactor del Simulador (\texttt{sonarqube\_20261120\_simulador.json})}
+
+Tras concluir también la refactorización de \texttt{addons/transporte\_calidad/lib/simulador.py} (extracción de \texttt{\_preparar\_nodos}, \texttt{\_posicion}, \texttt{\_hueco\_senal}, \texttt{\_velocidad\_kmh} y \texttt{\_instantes}), una nueva lectura directa de la API de SonarQube registrada en \texttt{docs/evidencias/sonarqube\_20261120\_simulador.json} confirmó la mejora continua adicional de los indicadores estáticos:
+\begin{itemize}
+    \item \textbf{Code Smells totales:} descendieron de \textbf{66} (1.ª pasada) $\rightarrow$ \textbf{65} (refactor de \texttt{reglas.py}) $\rightarrow$ \textbf{64} (refactor de \texttt{simulador.py}).
+    \item \textbf{Deuda técnica (\texttt{sqale\_index}):} disminuyó de \SI{369}{min} $\rightarrow$ \SI{333}{min} $\rightarrow$ \textbf{\SI{312}{min}}, manteniendo la razón de deuda técnica en \textbf{0,2\%} (Rating \textbf{A}).
+    \item \textbf{Complejidad cognitiva total:} bajó de \textbf{780} $\rightarrow$ \textbf{772} $\rightarrow$ \textbf{765}.
+    \item \textbf{Cobertura, Bugs, Vulnerabilidades y Duplicación:} se mantuvieron estables en \textbf{97,2\%}, \textbf{0 bugs}, \textbf{0 vulnerabilidades}, \textbf{0 security hotspots} y \textbf{0,3\%} de duplicación.
+\end{itemize}
+
+\begin{lstlisting}[caption={Evidencia JSON final tras refactorizar el simulador (sonarqube\_20261120\_simulador.json).}]
+{
+  "component": {
+    "key": "sgm-tb-transporte",
+    "name": "SGM-TB Transporte Universitario (Odoo 16 + Traccar)",
+    "measures": [
+      {"metric": "coverage", "value": "97.2"},
+      {"metric": "bugs", "value": "0"},
+      {"metric": "code_smells", "value": "64"},
+      {"metric": "duplicated_lines_density", "value": "0.3"},
+      {"metric": "cognitive_complexity", "value": "765"},
+      {"metric": "sqale_debt_ratio", "value": "0.2"},
+      {"metric": "vulnerabilities", "value": "0"},
+      {"metric": "security_hotspots", "value": "0"},
+      {"metric": "sqale_index", "value": "312"}
+    ]
+  }
+}
+\end{lstlisting}
+
+\subsubsection{Código Refactorizado de \texttt{simulador.py} con Complejidad Cognitiva $\le 15$}
+
+\begin{lstlisting}[language=Python, caption={Descomposición modular de simulador.py que eliminó la alerta python:S3776.}]
+def _preparar_nodos(paradas, escenario):
+    factor = 1.5 if escenario == 'congestion' else 1.0
+    nodos = [(p['lat'], p['lon']) for p in paradas]
+    tiempos = [p['t_min'] * factor for p in paradas]
+    ultima = len(nodos) // 2 - 1 if escenario == 'incompleto' else len(nodos) - 1
+    if escenario == 'parada_omitida':
+        medio = len(nodos) // 2
+        pn, pe = _hacia_vecinos(nodos[medio - 1], nodos[medio], nodos[medio + 1])
+        nodos[medio] = _desplazar(nodos[medio][0], nodos[medio][1], pn * 110, pe * 110)
+    return nodos, tiempos, ultima
+
+def _posicion(nodos, tiempos, ultima, escenario, t_min):
+    for i in range(ultima):
+        if tiempos[i] <= t_min <= tiempos[i + 1]:
+            tramo = tiempos[i + 1] - tiempos[i] or 1.0
+            f = (t_min - tiempos[i]) / tramo
+            lat, lon = _interpolar(nodos[i], nodos[i + 1], f)
+            if escenario == 'desviacion' and i == 1:
+                pn, pe = _perpendicular(nodos[1], nodos[2])
+                desvio = 450.0 * math.sin(math.pi * f)
+                lat, lon = _desplazar(lat, lon, pn * desvio, pe * desvio)
+            return lat, lon
+    return nodos[ultima]
+
+def _hueco_senal(tiempos, ultima, escenario):
+    if escenario != 'perdida_senal':
+        return None
+    i = max(range(ultima), key=lambda k: tiempos[k + 1] - tiempos[k])
+    centro = (tiempos[i] + tiempos[i + 1]) / 2.0
+    return (centro - 2.5, centro + 2.5)
+
+def _velocidad_kmh(previo, t_actual, lat, lon):
+    if not previo:
+        return 0.0
+    d = math.hypot((lat - previo[1]) * M_POR_GRADO,
+                   (lon - previo[2]) * M_POR_GRADO * math.cos(math.radians(lat)))
+    dt = (t_actual - previo[0]) * 60.0
+    return round(d / dt * 3.6, 1) if dt else 0.0
+\end{lstlisting}
+
+\subsubsection{Análisis de Cobertura por Archivo en \texttt{lib/} (Reportes XML)}
+
+Los reportes Cobertura XML generados por \texttt{pytest-cov} e importados a SonarQube (\texttt{backups/coverage-*.xml}) demuestran cobertura por ramas superior al 97\% en todos los algoritmos críticos:
+
+\begin{table}[H]
+\centering
+\caption{Cobertura por ramas verificada e importada en SonarQube para \texttt{lib/}.}
+\label{tab:cobertura_lib_sonar}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{4.6cm} r p{2.4cm} X}
+\toprule
+Archivo Python puro & Pruebas & Cobertura ramas & Funciones críticas cubiertas \\
+\midrule
+\texttt{transporte\_gps\_traccar/lib/geo\_utils.py} & 54 & 99\% & \texttt{haversine\_m}, \texttt{proyeccion\_en\_segmento}, \texttt{paso\_por\_radio}, \texttt{coordenadas\_validas}, \texttt{senal\_desactualizada}. \\
+\texttt{transporte\_gps\_traccar/lib/traccar\_parser.py} & (incl.) & 99\% & \texttt{parse\_fecha\_traccar}, \texttt{formato\_fecha\_api}, \texttt{parse\_posicion}, \texttt{parse\_payload\_forward}. \\
+\texttt{transporte\_gps\_traccar/lib/traccar\_client.py} & (incl.) & 99\% & \texttt{\_get}, \texttt{get\_devices}, \texttt{get\_positions}, \texttt{get\_ultima\_posicion}, manejo de \texttt{TraccarError}. \\
+\texttt{transporte\_calidad/lib/reglas.py} & 74 & 97\% & \texttt{evaluar\_viaje}, 9 reglas automáticas, \texttt{analizar\_desviacion}, \texttt{detectar\_huecos}, \texttt{calcular\_kpis\_transporte}, \texttt{pareto}. \\
+\texttt{transporte\_calidad/lib/simulador.py} & (incl.) & 97\% & \texttt{generar\_recorrido}, \texttt{\_preparar\_nodos}, \texttt{\_posicion}, \texttt{\_hueco\_senal}, \texttt{\_velocidad\_kmh}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Verificación de Reglas de Nomenclatura y Estilo en Frontend}
+
+En la capa JavaScript OWL (\texttt{transporte\_calidad/static/src/js/} y \texttt{transporte\_ui/static/src/js/}), se ejecutó validación sintáctica estricta con \texttt{node --check} sobre cada módulo JS antes de su integración, evitando errores de compilación en el bundle \texttt{web.assets\_backend} de Odoo 16.
+
+\subsection{Resultados Cuantitativos de SonarQube (Evidencia \texttt{sonarqube\_20261120.json})}
+
+Los resultados obtenidos en \textbf{SonarQube Community 26.8.0.126808} antes y después de la refactorización de complejidad (PDCA 2) se comparan en la Tabla~\ref{tab:sonarqube_resultados}.
+
+\begin{table}[H]
+\centering
+\caption{Evolución de métricas de SonarQube antes y después de los refactors de calidad.}
+\label{tab:sonarqube_resultados}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{4.0cm} c c X}
+\toprule
+Métrica SonarQube & 1.ª Pasada & Tras Refactor & Interpretación técnica \\
+\midrule
+Quality Gate (\textit{Sonar way}) & \textbf{OK} & \textbf{OK} & Cobertura nueva 96,8\%--100\% ($\ge 80\%$), duplicación nueva 0,0\% ($\le 3\%$), 0 incidencias nuevas. \\
+Bugs / Reliability Rating & 3 $\rightarrow$ 0 / \textbf{A} & \textbf{0 / A (1.0)} & Corregidos 3 \texttt{python:S1244} (igualdad exacta de floats) antes del cierre. \\
+Vulnerabilities / Security & 3 $\rightarrow$ 0 / \textbf{A} & \textbf{0 / A (1.0)} & 3 \texttt{xml:S2068} verificados como falsos positivos y excluidos con justificación. \\
+Security Hotspots & 0 / \textbf{A} & \textbf{0 / A (1.0)} & Sin puntos críticos no mitigados; revisión manual documentada abajo. \\
+Code Smells / Maintainability & 66 / \textbf{A} & \textbf{64--65 / A (1.0)} & Reducción tras dividir \texttt{evaluar\_viaje} y \texttt{generar\_recorrido}. \\
+Deuda técnica (\texttt{sqale\_index}) & \SI{369}{min} (0,2\%) & \SI{312}{min}--\SI{333}{min} (0,2\%) & Razón de deuda $< 5\%$ (umbral máximo de rating A). \\
+Cobertura (\texttt{lib/} pura) & 97,2\% & 97,2\% & Cobertura de ramas consolidada desde \texttt{pytest-cov}. \\
+Duplicaciones & 0,3\% & 0,3\% & Prácticamente nula en 6\,722 NCLOC y 89 archivos. \\
+Complejidad cognitiva total & 780 & 772 & Reducida al extraer funciones de regla de complejidad $\le 15$. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Corrección de Bugs Reales (\texttt{python:S1244}) y Complejidad Cognitiva (\texttt{python:S3776})}
+
+\begin{enumerate}
+    \item \textbf{Igualdad directa de números en coma flotante (\texttt{python:S1244}):} en la primera pasada, SonarQube detectó comparaciones peligrosas de floats (\texttt{==}). Se corrigieron comparando conteos enteros en la exactitud (\texttt{ok = (iguales == verificadas)}) y empleando la tolerancia espacial \texttt{CERO\_GPS = 1e-7} (\texttt{abs(lat) < CERO\_GPS and abs(lon) < CERO\_GPS}) para detectar coordenadas nulas $(0,0)$.
+    \item \textbf{Reducción de Complejidad Cognitiva (\texttt{python:S3776}) \cite{campbell2018}:} \texttt{reglas.evaluar\_viaje} presentaba complejidad cognitiva de \textbf{46} (límite recomendado 15) y \texttt{simulador.generar\_recorrido} de \textbf{31}. Se refactorizaron extrayendo funciones de única responsabilidad (\texttt{\_regla\_retraso\_inicio}, \texttt{\_regla\_retraso\_llegada}, \texttt{\_regla\_diferencia\_tiempo}, \texttt{\_regla\_recorrido\_incompleto}, \texttt{\_reglas\_gps}, \texttt{\_veredicto}, \texttt{\_preparar\_nodos}, \texttt{\_posicion}, \texttt{\_hueco\_senal}, \texttt{\_velocidad\_kmh}, \texttt{\_instantes}), eliminando ambas alertas sin modificar el comportamiento ni los resultados byte a byte.
+\end{enumerate}
+
+\subsubsection{Interpretación de Code Smells Restantes y Falsos Positivos}
+
+La Tabla~\ref{tab:desglose_smells} detalla la decisión de ingeniería tomada sobre las reglas reportadas en \texttt{sonarqube\_20261120.json}.
+
+\begin{table}[H]
+\centering
+\caption{Desglose e interpretación de reglas reportadas por SonarQube.}
+\label{tab:desglose_smells}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{2.6cm} p{2.0cm} c X}
+\toprule
+Regla & Severidad & N & Decisión e interpretación \\
+\midrule
+\texttt{xml:S2068} & Falso positivo & 3 & \texttt{password="True"} en XML de Odoo solo enmascara el widget visualmente; no existen secretos en el código. Excluido en \texttt{sonar-project.properties}. \\
+\texttt{python:S9073} & Major & 21 & Aserciones compuestas en tests \texttt{pytest} que comparan tuplas completas para obtener mensajes de diff completos. Se mantienen intencionalmente. \\
+\texttt{python:S117} & Minor & 18 & Variables locales en PascalCase para modelos Odoo (\texttt{Viaje = self.env['transporte.viaje']}), idioma estándar de Odoo. \\
+\texttt{python:S1192} & Critical & 11 & Literales de nombres de modelo repetidos en \texttt{self.env['...']}; extraer constantes reduciría legibilidad en ORM. \\
+\texttt{javascript:S3358/S6661} & Major & 5 & Ternarios anidados en \texttt{dashboard.js}; ya evitados en código nuevo (\textit{Inicio}, \textit{Mapa de rutas}). \\
+Otras menores & Minor/Major & 6 & Uso de \texttt{pytz} (requerido por Odoo 16), import en \texttt{branding.js} para orden de registro de menú, etc. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Taxonomía Completa de los 66 Code Smells Iniciales y Decisión Técnica}
+
+El reporte \texttt{sonarqube\_20261120.json} desglosa los 66 hallazgos de mantenibilidad por regla, severidad y cantidad, permitiendo distinguir mejoras reales de convenciones propias del framework Odoo 16:
+
+\begin{longtable}{>{\bfseries}p{2.8cm} p{2.2cm} c p{6.6cm}}
+\caption{Desglose íntegro de \texttt{issues\_por\_regla} en SonarQube Community 26.8.} \label{tab:issues_regla_sonar} \\
+\toprule
+Regla SonarQube & Severidad & Cant. & Análisis técnico y decisión tomada \\
+\midrule
+\endfirsthead
+\toprule
+Regla SonarQube & Severidad & Cant. & Análisis técnico y decisión tomada \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+\texttt{python:S9073} & MAJOR & 21 & Aserciones compuestas en \texttt{pytest}; permiten comparar tuplas completas mostrando el diff exacto cuando falla una prueba. Se conservan. \\
+\addlinespace
+\texttt{python:S117} & MINOR & 18 & Nombres de variables locales en PascalCase para referencias a modelos ORM (\texttt{Viaje = self.env['transporte.viaje']}), idioma oficial de Odoo. \\
+\addlinespace
+\texttt{python:S1192} & CRITICAL & 11 & Literales repetidos de nombres de modelo (\texttt{'transporte.viaje'}); extraer constantes afectaría la legibilidad estándar en Odoo. \\
+\addlinespace
+\texttt{python:S3776} & CRITICAL & 6 $\rightarrow$ 4 & Complejidad cognitiva $> 15$. Las 2 funciones centrales del sistema (\texttt{evaluar\_viaje}: 46, \texttt{generar\_recorrido}: 31) fueron refactorizadas y eliminadas de la lista. Permanecen el script auxiliar \texttt{cargar\_datos\_demo} (29) y 3 funciones menores de 17--21 cubiertas por tests. \\
+\addlinespace
+\texttt{javascript:S3358} & MAJOR & 3 & Ternarios anidados en \texttt{dashboard.js}; evitados en los archivos JS posteriores (\textit{Inicio}, \textit{Mapa de rutas}, \textit{En vivo}). \\
+\addlinespace
+\texttt{javascript:S6661} & MAJOR & 2 & Uso de \texttt{Object.assign} en \texttt{dashboard.js}; estilo menor sin impacto funcional. \\
+\addlinespace
+\texttt{javascript:S1128} & MINOR & 1 & Import aparentemente sin uso en \texttt{branding.js}; **es intencional**: fuerza el registro previo del menú de usuario antes de remover enlaces a \texttt{odoo.com}. \\
+\addlinespace
+\texttt{javascript:S7773} & MINOR & 1 & Preferencia de \texttt{Number.parseInt} frente a \texttt{parseInt} global en frontend. \\
+\addlinespace
+\texttt{javascript:S6582} & MINOR & 1 & Sugerencia de encadenamiento opcional (\texttt{?.}) en JavaScript. \\
+\addlinespace
+\texttt{python:S6890} & CRITICAL & 1 & Uso de \texttt{pytz}, librería estándar integrada en Odoo 16 para manejo de zonas horarias. \\
+\addlinespace
+\texttt{python:S5778} & MAJOR & 1 & Bloque \texttt{with pytest.raises} conteniendo múltiples sentencias en prueba unitaria. \\
+\end{longtable}
+
+\subsubsection{Análisis de Complejidad Restante y Convenciones de Odoo 16}
+
+Del conjunto original de seis alertas de complejidad cognitiva (\texttt{python:S3776}), únicamente cuatro permanecen tras las refactorizaciones del PDCA 2 y fueron evaluadas caso por caso:
+\begin{enumerate}
+    \item \textbf{\texttt{scripts/cargar\_datos\_demo.py} (complejidad 29):} script auxiliar de aprovisionamiento idempotente ejecutado fuera del ciclo transaccional de producción; su estructura secuencial lineal (paradas $\rightarrow$ rutas $\rightarrow$ buses $\rightarrow$ conductores $\rightarrow$ viajes) prioriza claridad operativa de un solo paso.
+    \item \textbf{Tres métodos auxiliares entre 17 y 21 puntos:} superan marginalmente el umbral de 15 debido a validaciones de negocio inherentes de Odoo (\texttt{action\_programar} y \texttt{get\_dashboard\_data}) y cuentan con cobertura directa al 100\% en las suites automatizadas de \texttt{transporte\_core} y \texttt{transporte\_calidad}.
+\end{enumerate}
+
+Asimismo, los 18 avisos de nomenclatura (\texttt{python:S117}) y 11 de literales repetidos (\texttt{python:S1192}) corresponden al idioma oficial del ORM de Odoo 16 (\texttt{Viaje = self.env['transporte.viaje']}), cuya preservación mantiene la coherencia estilística con los módulos oficiales \texttt{fleet} y \texttt{hr}.
+
+\subsection{Auditoría Manual Complementaria de Seguridad}
+
+Aunque SonarQube reportó \textbf{0 vulnerabilidades} y \textbf{0 security hotspots}, el equipo realizó una revisión manual de cuatro puntos sensibles:
+\begin{enumerate}
+    \item \textbf{Webhook público (\texttt{controllers/main.py}):} utiliza \texttt{auth='none'} y \texttt{csrf=False} por tratarse de una integración máquina-a-máquina, mitigado mediante autenticación Bearer obligatoria verificada en tiempo constante con \texttt{hmac.compare\_digest()}.
+    \item \textbf{Elevación controlada con \texttt{sudo()}:} restringida exclusivamente a procesos del sistema (sincronización cron/webhook, logs técnicos, mediciones de calidad y lecturas de dashboard agregadas), nunca expuesta a escritura arbitraria desde parámetros del usuario.
+    \item \textbf{Consultas SQL directas:} el único SQL directo en \texttt{wizard/simulacion.py} (\texttt{SELECT LEAST(MIN(...))}) es una consulta fija parametrizada sin concatenación de entradas de usuario, inmune a inyección SQL.
+    \item \textbf{Prevención de XSS en mapas Leaflet:} los nombres de rutas, paradas y placas inyectados en popups de \texttt{gps\_map.js} y \texttt{mapa\_rutas.js} pasan por funciones de escape HTML.
+\end{enumerate}
+
+\subsection{Análisis Detallado de Evidencia JSON de SonarQube (\texttt{sonarqube\_20261120.json})}
+
+Para asegurar total auditabilidad de los resultados estáticos, la Tabla~\ref{tab:json_sonarqube_completo} presenta las métricas íntegras extraídas de \texttt{docs/evidencias/sonarqube\_20261120.json} comparando la línea base inicial frente al estado posterior a la refactorización de complejidad cognitiva.
+
+\begin{longtable}{>{\bfseries}p{4.6cm} r r p{4.8cm}}
+\caption{Métricas completas reportadas por SonarQube Community 26.8.0.126808.} \label{tab:json_sonarqube_completo} \\
+\toprule
+Clave de métrica SonarQube & Antes & Después & Significado técnico \\
+\midrule
+\endfirsthead
+\toprule
+Clave de métrica SonarQube & Antes & Después & Significado técnico \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+\texttt{quality\_gate.status} & \texttt{OK} & \texttt{OK} & Cumple \textit{Clean as You Code} (\texttt{caycStatus: compliant}). \\
+\texttt{new\_coverage} & 100,0\% & 96,8\% & Supera ampliamente el umbral mínimo de 80,0\%. \\
+\texttt{new\_duplicated\_lines\_density} & 0,0\% & 0,0\% & Cero líneas duplicadas en código nuevo (umbral $\le 3\%$). \\
+\texttt{new\_violations} & 0 & 0 & Cero incidencias nuevas introducidas. \\
+\texttt{ncloc} & 6\,699 & 6\,722 & Líneas efectivas de código propio analizadas (sin comentarios/blancos). \\
+\texttt{files} & 89 & 89 & Archivos fuente propios analizados bajo \texttt{addons/} y \texttt{scripts/}. \\
+\texttt{coverage} & 97,2\% & 97,2\% & Cobertura consolidada de ramas importada desde \texttt{pytest-cov}. \\
+\texttt{duplicated\_lines\_density} & 0,3\% & 0,3\% & Densidad global de duplicación casi nula. \\
+\texttt{bugs} & 0 & 0 & Cero defectos estáticos tras corregir \texttt{python:S1244}. \\
+\texttt{reliability\_rating} & 1.0 (A) & 1.0 (A) & Máxima calificación de fiabilidad en SonarQube. \\
+\texttt{vulnerabilities} & 0 & 0 & Cero vulnerabilidades tras justificar falso positivo \texttt{xml:S2068}. \\
+\texttt{security\_rating} & 1.0 (A) & 1.0 (A) & Máxima calificación de seguridad. \\
+\texttt{security\_hotspots} & 0 & 0 & Ningún punto caliente pendiente de revisión. \\
+\texttt{code\_smells} & 66 & 65 (luego 64) & Reducción progresiva tras extraer helpers de reglas y simulador. \\
+\texttt{sqale\_index} & \SI{369}{min} & \SI{333}{min} (312) & Tiempo estimado de remediación de deuda técnica reducido. \\
+\texttt{sqale\_debt\_ratio} & 0,2\% & 0,2\% & Muy inferior al techo de 5,0\% exigido para Rating A. \\
+\texttt{sqale\_rating} & 1.0 (A) & 1.0 (A) & Máxima calificación de mantenibilidad. \\
+\texttt{cognitive\_complexity} & 780 & 772 & Descenso neto al desacoplar ramas anidadas en \texttt{reglas.py}. \\
+\end{longtable}
+
+\subsubsection{Análisis de Refactorización de Complejidad Cognitiva (\texttt{python:S3776})}
+
+De acuerdo con la definición formal de complejidad cognitiva de SonarSource \cite{campbell2018}, cada estructura de control anidada penaliza la comprensibilidad humana incrementando el riesgo de regresiones. La Tabla~\ref{tab:refactor_complejidad} documenta la descomposición aplicada sobre las dos funciones más complejas del proyecto.
+
+\begin{table}[H]
+\centering
+\caption{Descomposición funcional para reducir la complejidad cognitiva en \texttt{lib/}.}
+\label{tab:refactor_complejidad}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.4cm} c c X}
+\toprule
+Función original & Antes & Después & Funciones extraídas de única responsabilidad ($\le 15$) \\
+\midrule
+\texttt{reglas.evaluar\_viaje} & 46 & $\le 15$ & \texttt{\_evaluar\_paradas}, \texttt{\_resumen\_paradas}, \texttt{\_regla\_retraso\_inicio}, \texttt{\_regla\_retraso\_llegada}, \texttt{\_regla\_diferencia\_tiempo}, \texttt{\_regla\_recorrido\_incompleto}, \texttt{\_diferencia\_distancia}, \texttt{\_reglas\_gps}, \texttt{\_veredicto}. \\
+\addlinespace
+\texttt{simulador.generar\_recorrido} & 31 & $\le 15$ & \texttt{\_preparar\_nodos}, \texttt{\_posicion}, \texttt{\_hueco\_senal}, \texttt{\_velocidad\_kmh}, \texttt{\_instantes}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Validación de Cero Regresión Tras el Refactor de Calidad}
+
+Tras ejecutar ambas refactorizaciones, se verificó la invariancia funcional mediante dos mecanismos objetivos: (1) aprobación sin cambios de todas las pruebas \texttt{pytest} (128/128) y Odoo (102/102), y (2) comparación de huella criptográfica \textbf{SHA-256} sobre las trazas generadas por el simulador en 72 combinaciones ($\text{escenario} \times \text{intervalo} \times \text{semilla}$), confirmando salida idéntica byte a byte (\texttt{docs/evidencias/sonarqube\_20261120\_simulador.json}).
+
+\subsection{Verificación de Seguridad Aplicada y Prácticas de Codificación Segura}
+
+Complementando el análisis automatizado de SonarQube, cada módulo fue auditado frente a vectores de riesgo propios de aplicaciones web ERP y sistemas telemáticos:
+
+\begin{table}[H]
+\centering
+\caption{Controles de seguridad verificados manualmente en SGM-TB.}
+\label{tab:controles_seguridad}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.2cm} p{3.6cm} X}
+\toprule
+Superficie evaluada & Riesgo potencial & Control implementado y verificado \\
+\midrule
+Webhook HTTP (\texttt{main.py}) & Suplantación de tramas GPS o ataques de temporización (\textit{timing attacks}). & Cabecera obligatoria \texttt{Authorization: Bearer} comparada en tiempo constante con \texttt{hmac.compare\_digest()}. \\
+\addlinespace
+Ajustes y secretos & Exposición de contraseñas PostgreSQL/Traccar en el repositorio Git. & Exclusión en \texttt{.gitignore} de \texttt{.env}, \texttt{odoo.conf} y \texttt{*.local}; secretos en BD o entorno local. \\
+\addlinespace
+Popups cartográficos Leaflet & Inyección XSS almacenada mediante nombres de paradas o rutas maliciosos. & Escape HTML explícito de toda cadena dinámica antes de renderizar popups en \texttt{gps\_map.js} y \texttt{mapa\_rutas.js}. \\
+\addlinespace
+Consultas SQL (\texttt{wizard/simulacion.py}) & Inyección SQL (\textit{SQL Injection}). & Uso exclusivo de ORM parametrizado; única consulta SQL fija (\texttt{SELECT LEAST(MIN(...))}) sin entradas del usuario. \\
+\addlinespace
+Control de acceso (RBAC) & Escalación de privilegios por el rol \textit{Consulta}. & Reglas ACL estrictas + filtrado de menús en \textit{Inicio} (\texttt{\_visible\_menu\_ids()}) verificados en \texttt{CP-18}, \texttt{CP-21}, \texttt{CP-23}. \\
+\addlinespace
+Trazabilidad de auditoría & Eliminación encubierta de fallas operativas o historial de viajes. & Bloqueo \texttt{unlink()} en incidencias automáticas y bloqueo \texttt{write()/unlink()} en viajes completados. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Ejemplo de Remediación de Bug \texttt{python:S1244} (Comparación Segura de Flotantes)}
+
+El Listado~\ref{lst:fix_s1244} ilustra la corrección aplicada en \texttt{geo\_utils.py} y \texttt{transporte\_calidad\_dashboard.py} para eliminar comparaciones exactas con \texttt{==} sobre números en coma flotante, logrando 0 bugs en SonarQube:
+
+\begin{lstlisting}[language=Python, caption={Remediación de igualdad flotante (python:S1244) mediante tolerancia espacial y conteos enteros.}]
+# En geo_utils.py: deteccion segura del punto nulo (0, 0) sin ==
+CERO_GPS = 1e-7  # ~1 cm en el ecuador
+def coordenadas_validas(lat, lon):
+    if lat is None or lon is None:
+        return False
+    if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
+        return False
+    return not (abs(lat) < CERO_GPS and abs(lon) < CERO_GPS)
+
+# En transporte_calidad_dashboard.py: exactitud verificada por conteo entero
+ok = (iguales == verificadas)
+\end{lstlisting}
+
+\subsubsection{Estrategia de Mantenimiento Preventivo con Clean as You Code}
+
+Siguiendo la filosofía \textit{Clean as You Code} adoptada por SonarQube 26.8 (\texttt{caycStatus: compliant}), el equipo estableció cuatro políticas permanentes de calidad para futuras extensiones de SGM-TB:
+\begin{enumerate}
+    \item \textbf{Zero New Issues:} ningún Pull Request hacia \texttt{develop} debe introducir bugs, vulnerabilidades o code smells nuevos (umbral \texttt{new\_violations = 0}).
+    \item \textbf{Cobertura mínima del 80\% en código nuevo:} toda nueva regla matemática o de parseo incorporada en \texttt{lib/} debe acompañarse de pruebas \texttt{pytest} cubriendo ramas nominales y límites (alcanzando 96,8\%--100\% en las mediciones reales).
+    \item \textbf{Cero duplicación:} el bloque \texttt{new\_duplicated\_lines\_density} debe mantenerse $\le 3\%$ (actualmente 0,0\% en código nuevo y 0,3\% global).
+    \item \textbf{Tope de complejidad cognitiva $\le 15$:} cualquier función de negocio que supere 15 puntos debe descomponerse en helpers atómicos antes de aprobar la revisión cruzada.
+\end{enumerate}
+
+\subsubsection{Interpretación de Escalas y Ratings de SonarQube en SGM-TB}
+
+Para facilitar la lectura ejecutiva y académica durante la defensa técnica, la Tabla~\ref{tab:escala_sonar} relaciona cada rating obtenido por SGM-TB con la definición oficial de SonarSource \cite{sonarqube2025}:
+
+\begin{table}[H]
+\centering
+\caption{Interpretación oficial de calificaciones SonarQube alcanzadas por SGM-TB.}
+\label{tab:escala_sonar}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.2cm} c p{3.6cm} X}
+\toprule
+Dimensión & Rating SGM-TB & Criterio oficial de Rating A & Evidencia en SGM-TB \\
+\midrule
+Fiabilidad (\textit{Reliability}) & \textbf{A (1.0)} & 0 bugs en el proyecto. & 0 bugs (\texttt{S1244} corregido en \texttt{geo\_utils} y dashboard). \\
+\addlinespace
+Seguridad (\textit{Security}) & \textbf{A (1.0)} & 0 vulnerabilidades detectadas. & 0 vulnerabilidades (\texttt{xml:S2068} verificado falso positivo). \\
+\addlinespace
+Revisión de seguridad & \textbf{A (1.0)} & 100\% de hotspots revisados o 0 hotspots. & 0 security hotspots; webhook y XSS auditados manualmente. \\
+\addlinespace
+Mantenibilidad (\textit{SQALE}) & \textbf{A (1.0)} & Razón de deuda técnica $\le 5{,}0\%$. & Razón de deuda técnica de \textbf{0,2\%} (\SI{312}{min} sobre 6\,722 NCLOC). \\
+\addlinespace
+Cobertura y duplicación & \textbf{Quality Gate OK} & Cobertura nueva $\ge 80\%$; duplicación nueva $\le 3\%$. & Cobertura nueva 96,8\%--100\%; duplicación nueva 0,0\% (0,3\% global). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Lista de Verificación Previa a Cierre de Calidad}
+
+Antes de emitir el informe final de calidad del producto software, el responsable de aseguramiento verifica:
+\begin{enumerate}
+    \item Ejecución limpia de \texttt{scripts/ejecutar\_pruebas.sh} generando XML actualizados en \texttt{backups/}.
+    \item Ejecución del escáner \texttt{sonar-scanner-cli} verificando importación real de cobertura ($> 97\%$).
+    \item Inspección de la pestaña \textit{Issues} confirmando 0 bugs, 0 vulnerabilidades y 0 hotspots sin revisar.
+    \item Respaldo de métricas exportadas vía API REST hacia \texttt{docs/evidencias/sonarqube\_*.json}.
+\end{enumerate}
+
+\subsubsection{Matriz Comparativa de Evolución de Calidad en SonarQube}
+
+La Tabla~\ref{tab:evolucion_sonar_3} consolida las tres fotografías históricas de calidad estática capturadas en \texttt{docs/evidencias/}, demostrando la trayectoria descendente en defectos, deuda técnica y complejidad cognitiva sin comprometer la cobertura:
+
+\begin{table}[H]
+\centering
+\caption{Evolución en tres hitos del análisis estático SonarQube Community 26.8.}
+\label{tab:evolucion_sonar_3}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{4.6cm} r r r X}
+\toprule
+Indicador & Pasada 1 & Pasada 2 (\texttt{reglas}) & Pasada 3 (\texttt{simulador}) & Tendencia / Meta \\
+\midrule
+Bugs & 3 & 0 & \textbf{0} & Eliminados al 100\% \\
+Vulnerabilidades & 3 (FP) & 0 & \textbf{0} & Falsos positivos excluidos \\
+Security Hotspots & 0 & 0 & \textbf{0} & Control manual completo \\
+Code Smells & 66 & 65 & \textbf{64} & Reducción sostenida \\
+Deuda técnica (\texttt{sqale\_index}) & \SI{369}{min} & \SI{333}{min} & \textbf{\SI{312}{min}} & $-15{,}4\%$ acumulado \\
+Complejidad cognitiva & 780 & 772 & \textbf{765} & Descenso continuo \\
+Cobertura de ramas (\texttt{lib/}) & 97,2\% & 97,2\% & \textbf{97,2\%} & Estable $> 90\%$ (\texttt{RNF-08}) \\
+Duplicación de líneas & 0,3\% & 0,3\% & \textbf{0,3\%} & Prácticamente nula \\
+Quality Gate & \textbf{OK} & \textbf{OK} & \textbf{OK} & Aprobado en todos los hitos \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Impacto de la Arquitectura Modular sobre la Mantenibilidad (ISO/IEC 25010)}
+
+La característica de \textbf{Mantenibilidad} del modelo ISO/IEC 25010 se descompone en cinco subcaracterísticas que fueron verificadas conjuntamente mediante diseño arquitectónico y métricas de SonarQube:
+\begin{enumerate}
+    \item \textbf{Modularidad:} garantizada mediante la división en cuatro módulos con dependencias estrictamente acíclicas (\texttt{transporte\_core} $\rightarrow$ \texttt{transporte\_gps\_traccar} $\rightarrow$ \texttt{transporte\_calidad} $\rightarrow$ \texttt{transporte\_ui}). Un cambio en la capa visual no afecta las reglas ni la telemetría.
+    \item \textbf{Reusabilidad:} las utilidades geodésicas (\texttt{geo\_utils.py}) y las reglas de evaluación (\texttt{reglas.py}) se consumen desde Odoo, desde \texttt{pytest} y desde scripts CLI externos sin duplicar lógica (duplicación global de apenas \textbf{0,3\%}).
+    \item \textbf{Analizabilidad:} respaldada por \SI{312}{min} de deuda técnica total (razón \textbf{0,2\%}, Rating \textbf{A}), nomenclatura consistente y logs detallados de sincronización y evaluación.
+    \item \textbf{Capacidad de ser modificado:} todas las tolerancias operativas (retraso, adelanto, corredor, consecutivas, hueco GPS, duración porcentual) y el modo de geocerca se modifican dinámicamente desde la interfaz de Ajustes sin intervenir el código fuente.
+    \item \textbf{Capacidad de ser probado:} validada por la separación de lógica pura en \texttt{lib/} (cobertura por ramas del 97,2\%) y el pipeline reproducible \texttt{scripts/ejecutar\_pruebas.sh} con 260 comprobaciones automatizadas.
+\end{enumerate}
+
+\subsubsection{Verificación de Calidad en Uso y Satisfacción de Usuario}
+
+En concordancia con la dimensión de \textit{Calidad en Uso} de ISO/IEC 25010, el rediseño visual en 5 pestañas y la incorporación de la vista \textit{En vivo} permitieron reducir el número de interacciones requeridas para responder consultas operativas críticas, ocultando detalles técnicos (fórmulas matemáticas) bajo demanda y manteniendo una separación explícita entre recorridos reales de campo y simulaciones de prueba.
+
+\subsubsection{Desglose de Refactorización de \texttt{evaluar\_viaje} (\texttt{reglas.py})}
+
+Para ilustrar cómo la reducción de complejidad cognitiva de 46 a $\le 15$ mejoró la analizabilidad sin alterar el comportamiento, se compara la estructura antes y después en \texttt{addons/transporte\_calidad/lib/reglas.py}:
+\begin{itemize}
+    \item \textbf{Antes (monolítica, complejidad 46):} una sola función \texttt{evaluar\_viaje()} contenía bucles anidados para clasificación de paradas, condicionales múltiples para severidades de inicio/llegada, cálculos de duración, análisis de corredor, cálculo de huecos GPS y determinación del veredicto final.
+    \item \textbf{Después (modular, complejidad $\le 15$):} \texttt{evaluar\_viaje()} actúa únicamente como orquestador lineal de 25 líneas delegando en nueve funciones puras independientes:
+    \begin{enumerate}
+        \item \texttt{\_evaluar\_paradas()} para puntualidad y omisiones en paradas.
+        \item \texttt{\_resumen\_paradas()} para conteos y retraso promedio/acumulado.
+        \item \texttt{\_regla\_retraso\_inicio()} y \texttt{\_regla\_retraso\_llegada()} para demoras de extremos.
+        \item \texttt{\_regla\_diferencia\_tiempo()} para la doble condición $>20\%$ y $>5\text{ min}$.
+        \item \texttt{\_regla\_recorrido\_incompleto()} y \texttt{\_diferencia\_distancia()}.
+        \item \texttt{\_reglas\_gps()} y \texttt{\_veredicto()} para desvío, señal y resultado global.
+    \end{enumerate}
+\end{itemize}
+
+\subsubsection{Resumen Ejecutivo de Certificación ISO/IEC 25010}
+
+Con base en las mediciones consolidadas de cobertura (97,2\%), pruebas automatizadas (260 comprobaciones con 0 fallos), latencia (máx. \SI{347}{ms}), seguridad (0 vulnerabilidades, RBAC y Bearer constante) y mantenibilidad (Rating A, deuda 0,2\%), el producto SGM-TB alcanza un nivel de calidad técnica plenamente conforme con los criterios del estándar ISO/IEC 25010.
+
+\subsubsection{Protocolo de Revisión de Calidad para Nuevos Cambios}
+
+Con el propósito de preservar el Rating \textbf{A} en todas las dimensiones de SonarQube durante futuras ampliaciones del sistema, se establece el protocolo obligatorio de cuatro pasos previo a cualquier \textit{merge} hacia \texttt{develop}:
+\begin{enumerate}
+    \item \textbf{Verificación de dependencias acíclicas:} confirmar que ningún archivo en \texttt{transporte\_core} importa o referencia símbolos de \texttt{transporte\_gps\_traccar}, \texttt{transporte\_calidad} o \texttt{transporte\_ui}.
+    \item \textbf{Ejecución completa de pruebas y cobertura:} correr \texttt{bash scripts/ejecutar\_pruebas.sh} verificando 0 fallos, 0 pruebas saltadas y cobertura $\ge 90\%$ en \texttt{lib/}.
+    \item \textbf{Inspección de secretos en el diff:} ejecutar revisión de \texttt{git diff} garantizando ausencia absoluta de contraseñas, tokens Bearer o rutas locales absolutas.
+    \item \textbf{Auditoría estática SonarQube:} confirmar aprobación del Quality Gate (\textit{Sonar way}), 0 bugs nuevos, 0 vulnerabilidades nuevas y complejidad cognitiva $\le 15$ en funciones de negocio nuevas.
+\end{enumerate}
+
+\subsubsection{Evidencia Documental del Análisis Estático}
+
+La trazabilidad completa de este criterio queda respaldada en el repositorio por cuatro artefactos verificables:
+\begin{itemize}
+    \item Archivo de configuración \texttt{sonar-project.properties} en la raíz del proyecto.
+    \item Documento técnico \texttt{docs/CALIDAD\_SOFTWARE.md} con comandos reproducibles y tabla de análisis.
+    \item Respaldo JSON oficial \texttt{docs/evidencias/sonarqube\_20261120.json} (pasadas 1 y 2).
+    \item Respaldo JSON complementario \texttt{docs/evidencias/sonarqube\_20261120\_simulador.json} (pasada 3 tras refactor del simulador).
+\end{itemize}
+
+\subsubsection{Matriz de Responsabilidades de Calidad por Rol del Equipo}
+
+La aplicación continua de ISO/IEC 25010 y SonarQube en SGM-TB se distribuye entre los integrantes mediante prácticas operativas claras:
+\begin{itemize}
+    \item \textbf{Desarrollador de módulo:} ejecuta \texttt{pytest} localmente sobre \texttt{lib/}, mantiene complejidad cognitiva $\le 15$ y valida sintaxis JavaScript con \texttt{node --check}.
+    \item \textbf{Revisor de Pull Request:} verifica el cumplimiento del checklist arquitectónico (\texttt{docs/PLAN\_INTEGRACION.md §3}), ausencia de dependencias inversas y cero secretos en el historial.
+    \item \textbf{Responsable de QA y SonarQube:} ejecuta \texttt{scripts/ejecutar\_pruebas.sh}, importa cobertura hacia SonarQube Community 26.8, audita falsos positivos y archiva los respaldos JSON en \texttt{docs/evidencias/}.
+    \item \textbf{Operador de campo:} ejecuta recorridos reales verificando exactitud Traccar $\leftrightarrow$ Odoo ($\ge 99\%$) y separación transparente entre registros reales y simulados.
+\end{itemize}
+
+\subsubsection{Resumen de Métricas Clave para Defensa Técnica}
+
+\begin{itemize}
+    \item \textbf{Quality Gate:} \texttt{OK} (\textit{Clean as You Code}).
+    \item \textbf{Fiabilidad y Seguridad:} Rating \textbf{A}, \textbf{0 bugs}, \textbf{0 vulnerabilidades}, \textbf{0 security hotspots}.
+    \item \textbf{Mantenibilidad:} Rating \textbf{A}, deuda técnica \SI{312}{min} (\textbf{0,2\%}), duplicación \textbf{0,3\%}.
+    \item \textbf{Cobertura en lógica pura (\texttt{lib/}):} \textbf{97,2\%} consolidada (99\% GPS, 97\% Calidad).
+    \item \textbf{Tamaño del código propio:} \textbf{6\,722 NCLOC} distribuidas en \textbf{89 archivos}.
+\end{itemize}
+
+\subsubsection{Detalle de Reglas Estáticas en Frontend JavaScript (\texttt{dashboard.js} y \texttt{branding.js})}
+
+Para completar la interpretación técnica de los hallazgos en el lenguaje JavaScript reportados por SonarQube, se precisan los criterios aplicados en los cuatro módulos frontend:
+\begin{itemize}
+    \item \textbf{Expresión de registro en \texttt{branding.js} (\texttt{javascript:S1128}):} SonarQube señaló la importación del módulo de menú de usuario como aparentemente no referenciada en una variable; sin embargo, dicha importación ejecuta el registro previo en el registro global de Odoo para permitir remover los enlaces externos a \texttt{odoo.com}. Se conservó intencionalmente y se documentó en \texttt{CALIDAD\_SOFTWARE.md}.
+    \item \textbf{Ternarios anidados (\texttt{javascript:S3358}) y \texttt{Object.assign} (\texttt{javascript:S6661}):} las cinco ocurrencias detectadas permanecen confinadas a \texttt{dashboard.js} por razones puramente estilísticas sin riesgo funcional ni de rendimiento. Todo código nuevo desarrollado posteriormente en \textit{Inicio} (\texttt{inicio.js}), \textit{Mapa de rutas} (\texttt{mapa\_rutas.js}) y \textit{En vivo} (\texttt{en\_vivo.js}) adoptó funciones auxiliares explícitas y operador de propagación estándar (\texttt{...}), logrando cero incidencias nuevas en el Quality Gate.
+    \item \textbf{Encadenamiento opcional y parseo numérico (\texttt{javascript:S6582}, \texttt{S7773}):} advertencias menores de modernización sintáctica que no afectan la compatibilidad con los navegadores Chromium ni Firefox de escritorio y móviles.
+\end{itemize}
+
+\subsubsection{Checklist de Auditoría Técnica ISO/IEC 25010 y SonarQube}
+
+Durante la evaluación final de calidad, el equipo verifica seis puntos de control objetivos sobre el repositorio y el servidor SonarQube:
+\begin{enumerate}
+    \item \textbf{Perímetro limpio:} \texttt{sonar.sources} incluye únicamente los 4 módulos propios y \texttt{scripts/}, excluyendo \texttt{static/lib/} y talleres de otras asignaturas.
+    \item \textbf{Cobertura importada:} los reportes \texttt{coverage-*.xml} resuelven rutas absolutas correctamente y reportan $\ge 97\%$ por ramas en \texttt{lib/}.
+    \item \textbf{Quality Gate aprobado:} estado \texttt{OK} con cumplimiento explícito de \textit{Clean as You Code}.
+    \item \textbf{Cero defectos críticos:} \texttt{bugs = 0}, \texttt{vulnerabilities = 0} y \texttt{security\_hotspots = 0}.
+    \item \textbf{Deuda controlada:} \texttt{sqale\_debt\_ratio} $\le 0{,}2\%$ (Rating \textbf{A}) y duplicación $\le 0{,}3\%$.
+    \item \textbf{Falsos positivos justificados:} exclusión \texttt{xml:S2068} documentada formalmente en \texttt{sonar-project.properties} y \texttt{docs/CALIDAD\_SOFTWARE.md}.
+\end{enumerate}
+
+\subsubsection{Consideraciones de Portabilidad y Continuidad de Calidad}
+
+La combinación de contenedores Docker declarativos, perfiles de túnel Cloudflare y exclusiones de configuración local garantiza que cualquier miembro del equipo pueda levantar una réplica idéntica del sistema y reproducir el mismo análisis estático de SonarQube sin alterar configuraciones globales ni introducir dependencias acopladas al sistema operativo anfitrión.
+
+\subsubsection{Validación de Consistencia Temporal y Zonas Horarias (\texttt{pytz})}
+
+Respecto a la alerta aislada \texttt{python:S6890} relacionada con el uso de \texttt{pytz}, su permanencia está plenamente justificada porque Odoo 16 Community emplea \texttt{pytz} internamente en toda su infraestructura de conversión entre UTC almacenado en PostgreSQL y la zona horaria del usuario (\texttt{America/Guayaquil}). Mantener compatibilidad directa con la biblioteca nativa del servidor garantiza cero discrepancias en horarios de paradas, cálculo de retrasos y filtros diarios del dashboard.
+
+\subsubsection{Beneficios de la Separación de Librerías Puras en Calidad}
+
+La decisión de aislar el núcleo matemático y las reglas de negocio dentro de los subpaquetes \texttt{lib/} proporcionó tres ventajas medibles frente a una implementación acoplada al ORM:
+\begin{enumerate}
+    \item Ejecución instantánea de 128 pruebas unitarias \texttt{pytest} sin inicializar servidor HTTP ni base de datos.
+    \item Medición exacta de cobertura de ramas (97,2\% consolidada) directamente importable por SonarQube.
+    \item Posibilidad de reutilizar las mismas fórmulas exactas en scripts independientes de experimentación (\texttt{medir\_deteccion\_paradas.py}).
+\end{enumerate}
+
+\subsection{Alineación con la Rúbrica de Evaluación del Criterio 8}
+
+\begin{table}[H]
+\centering
+\caption{Evidencia de cumplimiento frente a la rúbrica del Criterio 8.}
+\label{tab:rubrica_c8}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{4.0cm} X p{4.2cm}}
+\toprule
+Elemento de la rúbrica & Evidencia verificada en SGM-TB & Estado \\
+\midrule
+Aplicación de ISO/IEC 25010 & Evaluación integral de las 8 características y subcaracterísticas trazadas a métricas y pruebas. & \checkedbox\ Verificado \\
+\addlinespace
+Análisis de código propio con SonarQube & \texttt{sonar-project.properties} delimitado (6\,722 NCLOC, 89 archivos), cobertura 97,2\% importada, Quality Gate \textbf{OK}. & \checkedbox\ Verificado (\texttt{sonarqube\_20261120.json}) \\
+\addlinespace
+Interpretación correcta de resultados & Corrección de 3 bugs \texttt{S1244}, refactor de complejidad \texttt{S3776} ($46 \rightarrow \le 15$), justificación de falsos positivos \texttt{xml:S2068} y auditoría manual de seguridad. & \checkedbox\ Verificado (0 bugs, 0 vulns, Rating A) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%------------------------------------------------
+
+\section{Conclusiones}
+
+\begin{itemize}
+    \item La aplicación estructurada de ISO/IEC 25010 permitió validar todas las dimensiones de calidad de SGM-TB más allá de lo funcional, asegurando eficiencia temporal ($< \SI{350}{ms}$), fiabilidad transaccional, seguridad RBAC/Bearer y portabilidad en contenedores.
+    \item La configuración delimitada de \texttt{sonar-project.properties} excluyendo módulos externos y librerías empaquetadas garantizó métricas fieles exclusivamente al código propio del proyecto (6\,722 líneas NCLOC en 89 archivos).
+    \item El análisis en SonarQube Community 26.8 aprobó el Quality Gate con rating \textbf{A} en fiabilidad (0 bugs), seguridad (0 vulnerabilidades, 0 hotspots) y mantenibilidad (0,2\% de deuda técnica y 0,3\% de duplicación), apoyado en una cobertura por ramas del 97,2\%.
+    \item La interpretación crítica de los hallazgos evitó aceptar falsos positivos ciegamente (documentando \texttt{xml:S2068}) y motivó correcciones de alto impacto real: eliminación de comparaciones exactas de flotantes (\texttt{S1244}) y reducción de complejidad cognitiva de \texttt{evaluar\_viaje} (46 $\rightarrow \le 15$).
+    \item La auditoría manual complementaria confirmó que el endpoint webhook, el uso puntual de \texttt{sudo()}, el SQL estático y los popups de Leaflet cumplen con prácticas sólidas de codificación segura.
+\end{itemize}
+
+\bibliographystyle{IEEEtran}
+\bibliography{biblio}
+\nocite{*}
+
+\end{document}
