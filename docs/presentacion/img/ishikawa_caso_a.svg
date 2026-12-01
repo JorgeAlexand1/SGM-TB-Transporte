@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" font-family="Segoe UI, Roboto, Arial, sans-serif">
+<rect width="1600" height="900" fill="#ffffff"/>
+<text x="800.0" y="44" text-anchor="middle" font-size="30" font-weight="700" fill="#1b2a41">Ishikawa — Caso A: sin posiciones nuevas con el teléfono inmóvil</text>
+<line x1="70" y1="450" x2="1250" y2="450" stroke="#1b2a41" stroke-width="6"/>
+<polygon points="1250,428 1278,450 1250,472" fill="#1b2a41"/>
+<rect x="1286" y="325.0" width="300" height="250" rx="14" fill="#f8d7da" stroke="#842029" stroke-width="3"/>
+<text x="1436.0" y="353.0" text-anchor="middle" font-size="16" font-weight="700" fill="#842029">EFECTO</text>
+<text x="1436.0" y="416" text-anchor="middle" font-size="22" font-weight="700" fill="#58151c">Con el teléfono</text>
+<text x="1436.0" y="446" text-anchor="middle" font-size="22" font-weight="700" fill="#58151c">quieto, las</text>
+<text x="1436.0" y="476" text-anchor="middle" font-size="22" font-weight="700" fill="#58151c">posiciones llegan</text>
+<text x="1436.0" y="506" text-anchor="middle" font-size="22" font-weight="700" fill="#58151c">cada 2–7 min en vez</text>
+<text x="1436.0" y="536" text-anchor="middle" font-size="22" font-weight="700" fill="#58151c">de cada 30 s</text>
+<line x1="380" y1="132" x2="500" y2="450" stroke="#1b2a41" stroke-width="3"/>
+<rect x="270" y="86" width="220" height="46" rx="10" fill="#1b2a41"/>
+<text x="380" y="118" text-anchor="middle" font-size="21" font-weight="700" fill="#ffffff">Configuración</text>
+<line x1="406.0" y1="238.0" x2="420.0" y2="238.0" stroke="#0f5132" stroke-width="2"/>
+<rect x="88.0" y="195.5" width="318" height="85" rx="7" fill="#d1e7dd" stroke="#0f5132" stroke-width="2"/>
+<text x="98.0" y="219.5" font-size="18" font-weight="700" fill="#0f5132">✔ «Detección de paradas»</text>
+<text x="98.0" y="242.5" font-size="18" font-weight="700" fill="#0f5132">   activa: quieto usa el</text>
+<text x="98.0" y="265.5" font-size="18" font-weight="700" fill="#0f5132">   heartbeat, no el intervalo</text>
+<line x1="446.0" y1="344.0" x2="460.0" y2="344.0" stroke="#6c757d" stroke-width="2"/>
+<rect x="128.0" y="313.0" width="318" height="62" rx="7" fill="#e9ecef" stroke="#6c757d" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="138.0" y="337.0" font-size="18" font-weight="400" fill="#6c757d" text-decoration="line-through">✖ Intervalo de 30 s mal</text>
+<text x="138.0" y="360.0" font-size="18" font-weight="400" fill="#6c757d" text-decoration="line-through">   configurado</text>
+<line x1="730" y1="132" x2="850" y2="450" stroke="#1b2a41" stroke-width="3"/>
+<rect x="620" y="86" width="220" height="46" rx="10" fill="#1b2a41"/>
+<text x="730" y="118" text-anchor="middle" font-size="21" font-weight="700" fill="#ffffff">Método</text>
+<line x1="756.0" y1="238.0" x2="770.0" y2="238.0" stroke="#0f5132" stroke-width="2"/>
+<rect x="438.0" y="195.5" width="318" height="85" rx="7" fill="#d1e7dd" stroke="#0f5132" stroke-width="2"/>
+<text x="448.0" y="219.5" font-size="18" font-weight="700" fill="#0f5132">✔ Sin lista de verificación</text>
+<text x="448.0" y="242.5" font-size="18" font-weight="700" fill="#0f5132">   de la app antes de la</text>
+<text x="448.0" y="265.5" font-size="18" font-weight="700" fill="#0f5132">   prueba</text>
+<line x1="796.0" y1="344.0" x2="810.0" y2="344.0" stroke="#0f5132" stroke-width="2"/>
+<rect x="478.0" y="313.0" width="318" height="62" rx="7" fill="#d1e7dd" stroke="#0f5132" stroke-width="2"/>
+<text x="488.0" y="337.0" font-size="18" font-weight="700" fill="#0f5132">✔ Prueba estática: justo el</text>
+<text x="488.0" y="360.0" font-size="18" font-weight="700" fill="#0f5132">   caso que la opción optimiza</text>
+<line x1="1080" y1="132" x2="1200" y2="450" stroke="#1b2a41" stroke-width="3"/>
+<rect x="970" y="86" width="220" height="46" rx="10" fill="#1b2a41"/>
+<text x="1080" y="118" text-anchor="middle" font-size="21" font-weight="700" fill="#ffffff">Medición</text>
+<line x1="1126.0" y1="291.0" x2="1140.0" y2="291.0" stroke="#0f5132" stroke-width="2"/>
+<rect x="808.0" y="248.5" width="318" height="85" rx="7" fill="#d1e7dd" stroke="#0f5132" stroke-width="2"/>
+<text x="818.0" y="272.5" font-size="18" font-weight="700" fill="#0f5132">✔ Sin vigilancia de la</text>
+<text x="818.0" y="295.5" font-size="18" font-weight="700" fill="#0f5132">   antigüedad de la última</text>
+<text x="818.0" y="318.5" font-size="18" font-weight="700" fill="#0f5132">   posición por teléfono</text>
+<line x1="380" y1="768" x2="500" y2="450" stroke="#1b2a41" stroke-width="3"/>
+<rect x="270" y="766" width="220" height="46" rx="10" fill="#1b2a41"/>
+<text x="380" y="798" text-anchor="middle" font-size="21" font-weight="700" fill="#ffffff">Dispositivo</text>
+<line x1="406.0" y1="662.0" x2="420.0" y2="662.0" stroke="#7a4b00" stroke-width="2"/>
+<rect x="88.0" y="631.0" width="318" height="62" rx="7" fill="#fff3cd" stroke="#7a4b00" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="98.0" y="655.0" font-size="18" font-weight="400" fill="#7a4b00" font-style="italic">? Ahorro de batería de</text>
+<text x="98.0" y="678.0" font-size="18" font-weight="400" fill="#7a4b00" font-style="italic">   Android difiere ubicaciones</text>
+<line x1="446.0" y1="556.0" x2="460.0" y2="556.0" stroke="#7a4b00" stroke-width="2"/>
+<rect x="128.0" y="525.0" width="318" height="62" rx="7" fill="#fff3cd" stroke="#7a4b00" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="138.0" y="549.0" font-size="18" font-weight="400" fill="#7a4b00" font-style="italic">? Detección de movimiento</text>
+<text x="138.0" y="572.0" font-size="18" font-weight="400" fill="#7a4b00" font-style="italic">   imprecisa</text>
+<line x1="730" y1="768" x2="850" y2="450" stroke="#1b2a41" stroke-width="3"/>
+<rect x="620" y="766" width="220" height="46" rx="10" fill="#1b2a41"/>
+<text x="730" y="798" text-anchor="middle" font-size="21" font-weight="700" fill="#ffffff">Personas</text>
+<line x1="776.0" y1="609.0" x2="790.0" y2="609.0" stroke="#0f5132" stroke-width="2"/>
+<rect x="458.0" y="578.0" width="318" height="62" rx="7" fill="#d1e7dd" stroke="#0f5132" stroke-width="2"/>
+<text x="468.0" y="602.0" font-size="18" font-weight="700" fill="#0f5132">✔ Opción desconocida; valores</text>
+<text x="468.0" y="625.0" font-size="18" font-weight="700" fill="#0f5132">   por defecto sin revisar</text>
+<line x1="1080" y1="768" x2="1200" y2="450" stroke="#1b2a41" stroke-width="3"/>
+<rect x="970" y="766" width="220" height="46" rx="10" fill="#1b2a41"/>
+<text x="1080" y="798" text-anchor="middle" font-size="21" font-weight="700" fill="#ffffff">Entorno</text>
+<line x1="1106.0" y1="662.0" x2="1120.0" y2="662.0" stroke="#6c757d" stroke-width="2"/>
+<rect x="788.0" y="631.0" width="318" height="62" rx="7" fill="#e9ecef" stroke="#6c757d" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="798.0" y="655.0" font-size="18" font-weight="400" fill="#6c757d" text-decoration="line-through">✖ Pérdida de datos móviles</text>
+<text x="798.0" y="678.0" font-size="18" font-weight="400" fill="#6c757d" text-decoration="line-through">   (el servidor sí recibía)</text>
+<line x1="1146.0" y1="556.0" x2="1160.0" y2="556.0" stroke="#7a4b00" stroke-width="2"/>
+<rect x="828.0" y="525.0" width="318" height="62" rx="7" fill="#fff3cd" stroke="#7a4b00" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="838.0" y="549.0" font-size="18" font-weight="400" fill="#7a4b00" font-style="italic">? GPS débil en interiores</text>
+<text x="838.0" y="572.0" font-size="18" font-weight="400" fill="#7a4b00" font-style="italic">   (13–27 m)</text>
+<rect x="360" y="854" width="22" height="22" rx="4" fill="#d1e7dd" stroke="#0f5132" stroke-width="2"/>
+<text x="390" y="870" font-size="17" fill="#1b2a41">✔ Causa verificada con registros</text>
+<rect x="690" y="854" width="22" height="22" rx="4" fill="#fff3cd" stroke="#7a4b00" stroke-width="2"/>
+<text x="720" y="870" font-size="17" fill="#1b2a41">? Hipótesis no verificada</text>
+<rect x="1020" y="854" width="22" height="22" rx="4" fill="#e9ecef" stroke="#6c757d" stroke-width="2"/>
+<text x="1050" y="870" font-size="17" fill="#1b2a41">✖ Descartada / no demostrada</text>
+<text x="1580" y="892" text-anchor="end" font-size="13" fill="#6c757d">SGM-TB · 27/11/2026 · evidencia: docs/evidencias/caso_a_intervalos_dispositivo1_20261127.csv</text>
+</svg>

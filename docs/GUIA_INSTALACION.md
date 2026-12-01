@@ -160,8 +160,8 @@ docker exec odoo16_web /entrypoint.sh odoo -d sgmtb_dev_tu_nombre \
   -u transporte_core -i transporte_gps_traccar,transporte_calidad --no-http --stop-after-init
 docker restart odoo16_web
 ```
-Luego, en **Calidad del Servicio ▸ Generar recorridos simulados**, generar el plan de 10 escenarios de prueba
-(quedan marcados como SIMULADOS) y abrir **Calidad del Servicio ▸ Dashboard**.
+Luego, en **Calidad ▸ Generar recorridos simulados**, generar el plan de 10 escenarios de prueba
+(quedan marcados como SIMULADOS) y abrir **Calidad ▸ Dashboard de calidad**.
 
 > `config/odoo.conf` (local, no versionado) debe incluir `addons_path = /usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons`;
 > si está vacío el servidor arranca sin los módulos del proyecto (defecto D-05).

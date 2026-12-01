@@ -1,0 +1,56 @@
+# Despliegue del commit 4fc9bdb (roles, consulta pública, finalización automática) en transporte_dev — 29/11/2026 (UTC)
+# Autorizado por el equipo. Procedimiento: docs/GUIA_LEVANTAR_APLICACION.md §7. Sin push.
+# Resultados brutos (no versionados): backups/roles_dev_{base_sql,despues_sql,kpi_antes,kpi_despues,completitud_antes,
+#   completitud_despues,verificacion}.txt y backups/actualizar_roles_transporte_dev.log
+
+## 1. Antes
+Recorridos en curso: 0 (completed 11, cancelled 1, scheduled 1, draft 1). Módulos: core/gps/calidad 16.0.1.1.0, ui 16.0.1.0.0.
+Línea base: 2 800 posiciones (1 356 reales), 0 duplicados, 38 incidencias, 78 paradas de recorridos, huellas md5 de
+posiciones, incidencias, recorridos y paradas; última posición por bus; completitud Traccar → Odoo 1 356/1 356;
+12 KPI (01–30/11, todos/reales/simulados) con el código anterior (82cc9c8).
+
+## 2. Respaldo
+backups/pre_roles_2026-11-29.dump — 3 012 695 B, creado 13:34 UTC; pg_restore -l OK (dbname transporte_dev, 4 854
+entradas); filas dentro del respaldo: posiciones 2 800, recorridos 14, incidencias 38, paradas de recorridos 78.
+Se conservan todos los respaldos anteriores (pre_aplicacion_d11_2026-11-29, pre_d11_2026-11-28, …).
+
+## 3. Actualización
+-u transporte_core,transporte_gps_traccar,transporte_calidad,transporte_ui --stop-after-init → 0 ERROR/WARNING.
+Versiones: core, gps y calidad 16.0.1.2.0; ui 16.0.1.1.0. Columna nueva metodo_finalizacion: vacía en los 14 recorridos.
+docker restart odoo16_web: mismo contenedor (no recreado); Chromium y python3-websocket presentes; login 200.
+
+## 4. Finalización automática: DESACTIVADA en transporte_dev
+Desactivada con su configuración (Ajustes Traccar ▸ Finalización de recorridos; res.config.settings guardado por el
+administrador) ANTES del reinicio: transporte_gps.finalizacion_automatica = False; el modelo la lee como inactiva.
+El valor por defecto del código (activa) no se cambió. Se activará para la próxima prueba física supervisada.
+Efecto secundario de guardar Ajustes: Odoo escribió como parámetros explícitos los valores que antes se tomaban por
+defecto; son idénticos a los del código (retraso 5, adelanto 2, corredor 150 m, 3 posiciones, hueco 3 min, duración
+20 %, sin señal 5 min, conciliación 7 días, geocerca «segmento», tramo 360 s, progreso 50 %, antigüedad 30 min).
+Credenciales de Traccar: huella idéntica a la línea base (no cambiaron).
+
+## 5. Verificaciones (todas OK)
+Datos: posiciones, incidencias, recorridos, paradas y última ubicación con huellas IDÉNTICAS a la línea base.
+  Únicas diferencias: los parámetros de §4 y +3 registros de sincronización del cron de cada minuto.
+KPI: 12 indicadores + tiempo de respuesta + completitud, en todos/reales/simulados (12/2/10 evaluados): 0 diferencias.
+D-11: completitud 506/506 · 159/159 · 691/691 = 100 %; conciliación de 7 días (transacción revertida): 1 348
+  consultadas, 0 nuevas, sin error; recuperación desde el 01/11 (bus 1): 0 nuevas; conciliación horaria del cron
+  (13:26): 0 nuevas, sin error. 0 duplicados.
+D-15: webhook con position.id = 0 (revertido): no registra nada, consulta la API, id_provisional = True; 0 posiciones
+  reales con id ≤ 0; 0 posiciones añadidas.
+Administrador (usuario admin, grupo Administrador de Operaciones; transacción revertida): programar → Programado
+  (7 paradas), iniciar → En curso (bus en servicio), finalizar → Completado, finalización «manual», bus disponible.
+  Con la función desactivada, la finalización automática no actúa. Los 6 botones del recorrido llevan el grupo
+  administrador. Un usuario solo de Consulta no puede crear recorridos (AccessError).
+Visitante con el bus en recorrido (misma transacción): ve bus, estado «A tiempo», próxima parada, hora programada,
+  aviso «Información GPS desactualizada» (el GPS real es del 27/11) y última actualización; sin llegada estimada.
+Acceso anónimo al servidor real (:8070): /transporte/consulta 200 (Cache-Control no-store); /transporte/consulta/datos
+  200 con solo claves de la lista blanca, sin ids, coordenadas, dispositivos, conductores, contraseñas ni tokens;
+  /web → 303 /web/login; POST /transporte/consulta → 405; RPC anónimo → «Odoo Session Expired».
+Tareas programadas tras el reinicio: sincronizar (1 min) y señal (1 min) sin errores; evaluar viajes (5 min) OK;
+  conciliación D-11 (1 h) activa, próxima 14:25 UTC. Frecuencias sin cambios. 0 ERROR en el registro de odoo16_web.
+
+## 6. Observaciones
+- La consulta pública muestra los nombres de las rutas tal como están registrados; entre ellas hay una ruta de prueba
+  «Jorge-prueba 1». No se modificó: conviene renombrarla o retirarla antes de mostrar la página a estudiantes.
+- La consulta pública indica estado y próxima parada, pero no un contador explícito «parada n de m».
+- No se ejecutaron pruebas físicas con teléfono.

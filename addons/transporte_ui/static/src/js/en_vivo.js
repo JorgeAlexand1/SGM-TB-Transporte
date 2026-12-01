@@ -17,6 +17,11 @@ const CONFIANZA = {
     media: { texto: "Señal desactualizada", titulo: "El bus dejó de enviar posiciones: la estimación puede fallar" },
     baja: { texto: "Según horario", titulo: "Sin GPS: hora programada más el retraso registrado" },
 };
+const ESTADO_GPS = {
+    reciente: { texto: "GPS reciente", clase: "o_ev_ok" },
+    ultima: { texto: "Última ubicación conocida", clase: "o_ev_tarde" },
+    sin_gps: { texto: "Sin información GPS", clase: "o_ev_neutro" },
+};
 const ESTADO_BUS = {
     a_tiempo: { texto: "A tiempo", clase: "o_ev_ok" },
     retraso: { texto: "Con retraso", clase: "o_ev_tarde" },
@@ -94,10 +99,9 @@ export class EnVivoSgm extends Component {
     crearMapa() {
         this.map = L.map(this.mapaRef.el, { zoomControl: false }).setView(CENTRO_UTA, 13);
         L.control.zoom({ position: "bottomright" }).addTo(this.map);
-        L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-            maxZoom: 19,
-            subdomains: "abcd",
-            attribution: "&copy; OpenStreetMap &copy; CARTO",
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+             maxZoom: 19,
+            attribution: "&copy; OpenStreetMap contributors",
         }).addTo(this.map);
         for (const linea of this.state.datos.lineas) {
             this.capasLinea[linea.id] = this.crearCapaLinea(linea).addTo(this.map);
@@ -144,6 +148,41 @@ export class EnVivoSgm extends Component {
             `${vel}GPS ${escape(this.hace(bus.fecha_gps))}`;
     }
 
+    /** Marcador de un bus sin recorrido activo: gris, sin animación «en vivo», con la hora de la posición. */
+    iconoParado(bus) {
+        return L.divIcon({
+            className: "o_ev_marca_icono",
+            html: `<div class="o_ev_marca o_ev_marca_parado o_ev_marca_${bus.gps}">` +
+                `<i class="fa fa-bus"></i><b>${escape(bus.bus)}</b></div>`,
+            iconSize: [74, 30],
+            iconAnchor: [37, 15],
+        });
+    }
+
+    popupParado(bus) {
+        const prox = bus.proximo
+            ? `Próximo recorrido: ${escape(bus.proximo.ruta)} a las ${escape(this.horaLocal(bus.proximo.hora))}`
+            : "Sin recorrido activo";
+        return `<b>${escape(bus.bus)}</b><br/>${escape(this.estadoGps(bus.gps).texto)}: ` +
+            `${escape(this.momento(bus.fecha_gps))}<br/>${prox}`;
+    }
+
+    /** Coloca un marcador (lo crea o lo desliza) y recuerda su clave como visible. */
+    colocar(clave, destino, icono, popup, alHacerClic, vistos) {
+        vistos.add(clave);
+        let m = this.marcadores[clave];
+        if (!m) {
+            m = L.marker(destino, { icon: icono, zIndexOffset: clave.startsWith("v") ? 1000 : 0 })
+                .on("click", alHacerClic)
+                .addTo(this.map);
+            this.marcadores[clave] = m;
+        } else {
+            m.setIcon(icono);
+            this.deslizar(m, destino);
+        }
+        m.bindPopup(popup);
+    }
+
     /** Crea, mueve (con animación) o quita los marcadores de los buses con posición GPS. */
     actualizarBuses() {
         const vistos = new Set();
@@ -152,23 +191,19 @@ export class EnVivoSgm extends Component {
                 if (bus.lat === null) {
                     continue; // sin GPS no se inventa una posición: solo se muestra en la lista
                 }
-                vistos.add(bus.viaje_id);
-                const destino = [bus.lat, bus.lon];
-                let m = this.marcadores[bus.viaje_id];
-                if (!m) {
-                    m = L.marker(destino, { icon: this.iconoBus(linea, bus), zIndexOffset: 1000 })
-                        .on("click", () => this.seleccionarLinea(linea, bus))
-                        .addTo(this.map);
-                    this.marcadores[bus.viaje_id] = m;
-                } else {
-                    m.setIcon(this.iconoBus(linea, bus));
-                    this.deslizar(m, destino);
-                }
-                m.bindPopup(this.popupBus(linea, bus));
+                this.colocar(`v${bus.viaje_id}`, [bus.lat, bus.lon], this.iconoBus(linea, bus),
+                    this.popupBus(linea, bus), () => this.seleccionarLinea(linea, bus), vistos);
             }
         }
+        for (const bus of this.state.datos.flota) {
+            if (bus.recorrido || bus.lat === null) {
+                continue; // los buses en recorrido ya tienen su marcador de línea
+            }
+            this.colocar(`f${bus.id}`, [bus.lat, bus.lon], this.iconoParado(bus), this.popupParado(bus),
+                () => this.marcadores[`f${bus.id}`].openPopup(), vistos);
+        }
         for (const [id, m] of Object.entries(this.marcadores)) {
-            if (!vistos.has(Number(id))) {
+            if (!vistos.has(id)) {
                 this.map.removeLayer(m);
                 delete this.marcadores[id];
             }
@@ -230,7 +265,24 @@ export class EnVivoSgm extends Component {
 
     seleccionarBus(bus) {
         this.state.viajeId = bus.viaje_id;
-        const m = this.marcadores[bus.viaje_id];
+        const m = this.marcadores[`v${bus.viaje_id}`];
+        if (m && this.map) {
+            this.map.flyTo(m.getLatLng(), 16, { duration: 0.8 });
+            m.openPopup();
+        }
+    }
+
+    /** Desde la lista de buses: abre su línea si está en recorrido o centra el mapa en su última posición. */
+    verBus(bus) {
+        if (bus.recorrido) {
+            const linea = this.state.datos.lineas.find((l) => l.id === bus.recorrido.ruta_id);
+            const enLinea = linea && linea.buses.find((b) => b.viaje_id === bus.recorrido.id);
+            if (linea) {
+                this.seleccionarLinea(linea, enLinea);
+            }
+            return;
+        }
+        const m = this.marcadores[`f${bus.id}`];
         if (m && this.map) {
             this.map.flyTo(m.getLatLng(), 16, { duration: 0.8 });
             m.openPopup();
@@ -337,6 +389,41 @@ export class EnVivoSgm extends Component {
         return iso ? new Date(aMs(iso)).toLocaleTimeString("es-EC", { hour: "2-digit", minute: "2-digit" }) : "—";
     }
 
+    /** Hora si es hoy; día y hora si es de otra fecha (una posición antigua no debe parecer actual). */
+    momento(iso) {
+        if (!iso) {
+            return "sin datos";
+        }
+        const f = new Date(aMs(iso));
+        const hoy = new Date(this.state.ahora + this.desfase);
+        if (f.toDateString() === hoy.toDateString()) {
+            return this.horaLocal(iso);
+        }
+        return f.toLocaleString("es-EC", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    }
+
+    estadoGps(clave) {
+        return ESTADO_GPS[clave] || ESTADO_GPS.sin_gps;
+    }
+
+    detalleBus(bus) {
+        let gps;
+        if (bus.gps === "reciente") {
+            gps = `posición ${this.hace(bus.fecha_gps)}`;
+        } else if (bus.gps === "ultima") {
+            gps = `visto por última vez: ${this.momento(bus.fecha_gps)}`;
+        } else {
+            gps = bus.con_dispositivo ? "el dispositivo aún no envía posiciones" : "sin dispositivo GPS";
+        }
+        if (bus.recorrido) {
+            return `En recorrido ${bus.recorrido.ruta} · ${gps}`;
+        }
+        if (bus.proximo) {
+            return `Próximo: ${bus.proximo.ruta} a las ${this.horaLocal(bus.proximo.hora)} · ${gps}`;
+        }
+        return `Sin recorrido programado · ${gps}`;
+    }
+
     hace(iso) {
         if (!iso) {
             return "sin datos";
@@ -345,7 +432,7 @@ export class EnVivoSgm extends Component {
         if (s < 60) {
             return `hace ${s} s`;
         }
-        return s < 3600 ? `hace ${Math.round(s / 60)} min` : `a las ${this.horaLocal(iso)}`;
+        return s < 3600 ? `hace ${Math.round(s / 60)} min` : this.momento(iso);
     }
 
     get haceActualizado() {

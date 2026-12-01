@@ -9,10 +9,13 @@ class GpsSyncLog(models.Model):
 
     fecha = fields.Datetime(default=fields.Datetime.now, required=True, index=True)
     vehicle_id = fields.Many2one('fleet.vehicle', string='Bus', ondelete='set null')
-    origen = fields.Selection([('cron', 'Cron'), ('manual', 'Manual'), ('webhook', 'Webhook')],
+    origen = fields.Selection([('cron', 'Cron'), ('manual', 'Manual'), ('webhook', 'Webhook'),
+                               ('conciliacion', 'Conciliación')],
                               default='cron', required=True)
     posiciones_traidas = fields.Integer(string='Posiciones recibidas')
     posiciones_nuevas = fields.Integer(string='Nuevas')
+    posiciones_ya_presentes = fields.Integer(
+        string='Ya presentes', help='Conciliación: posiciones de Traccar que Odoo ya tenía (no son duplicados).')
     duplicados_descartados = fields.Integer(string='Duplicados descartados')
     posiciones_invalidas = fields.Integer(string='Inválidas')
     duracion_ms = fields.Integer(string='Duración (ms)')

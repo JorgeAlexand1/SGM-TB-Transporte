@@ -202,6 +202,21 @@
                                 <t t-call="transporte_calidad.DashboardKpi"/>
                             </t>
                         </div>
+                        <section class="o_cd_panel o_cd_completitud mt-3">
+                            <h5>Medición complementaria: completitud Traccar → Odoo
+                                <span class="o_cd_sub">(no sustituye a los 12 indicadores)</span></h5>
+                            <p class="mb-1">
+                                <b t-esc="fmt(d.software.completitud_sync.valor, ' %')"/>
+                                <span t-if="d.software.completitud_sync.fecha" class="o_cd_sub">
+                                    · <t t-esc="d.software.completitud_sync.posiciones"/> posiciones de Traccar ·
+                                    <t t-esc="fecha(d.software.completitud_sync.fecha)"/></span>
+                                <span t-else="" class="o_cd_sub">· aún sin medir</span>
+                            </p>
+                            <p class="o_cd_sub mb-2" t-esc="d.software.completitud_sync.detalle"/>
+                            <button class="btn btn-sm btn-secondary" t-on-click="medirCompletitud">
+                                <i class="fa fa-balance-scale"/> Medir completitud (30 días)
+                            </button>
+                        </section>
                         <div t-if="d.software.deteccion_correcta.fallos.length" class="alert alert-danger py-2 mt-3">
                             Detección distinta a la esperada:
                             <t t-foreach="d.software.deteccion_correcta.fallos" t-as="f" t-key="f.id">

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'SGM-TB - Interfaz',
-    'version': '16.0.1.0.0',
+    'version': '16.0.1.1.0',
     'category': 'Operations/Transportation',
     'summary': 'Identidad visual de SGM-TB: pantalla de inicio, login, colores y navegación propios',
     'description': """
@@ -12,6 +12,8 @@ Interfaz de SGM-TB
 - Pantalla de **Inicio** con indicadores en vivo (últimos 7 días), buses en ruta y accesos directos
   filtrados por los permisos del usuario.
 - Página de **inicio de sesión** propia (sin marca de Odoo).
+- **Consulta pública** de solo lectura en /transporte/consulta (sin cuenta de Odoo): rutas, paradas,
+  horarios, próximas salidas, estado de los buses y llegada estimada. Sin permisos para el usuario anónimo.
 - Paleta, barra superior, formularios, listas y tarjetas con estilo propio.
 - Título de la pestaña, favicon e icono de la aplicación propios; menú de usuario sin enlaces a odoo.com.
     """,
@@ -22,6 +24,7 @@ Interfaz de SGM-TB
         'views/inicio_views.xml',
         'views/en_vivo_views.xml',
         'views/webclient_templates.xml',
+        'views/consulta_publica_templates.xml',
     ],
     'assets': {
         'web._assets_primary_variables': [
@@ -40,6 +43,7 @@ Interfaz de SGM-TB
         ],
         'web.assets_frontend': [
             'transporte_ui/static/src/scss/login.scss',
+            'transporte_ui/static/src/scss/consulta_publica.scss',
         ],
     },
     'installable': True,

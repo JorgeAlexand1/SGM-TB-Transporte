@@ -1,0 +1,12 @@
+BD sgmtb_test · código /tmp/sgm_antes/addons
+Bus        visibles=61  cara_principal=28  obligatorios_sin_defecto=1 ['model_id']
+Recorrido  visibles=55  cara_principal=14  obligatorios_sin_defecto=5 ['driver_id', 'hora_llegada_planificada', 'hora_salida_planificada', 'ruta_id', 'vehicle_id']
+Ruta       visibles=18  cara_principal=12  obligatorios_sin_defecto=2 ['codigo', 'name']
+Parada     visibles= 6  cara_principal= 6  obligatorios_sin_defecto=4 ['codigo', 'latitude', 'longitude', 'name']
+Conductor  visibles=61  cara_principal=16  obligatorios_sin_defecto=1 ['name']
+BD sgmtb_cierre · código /mnt/extra-addons
+Bus        visibles=15  cara_principal=10  obligatorios_sin_defecto=1 ['license_plate']
+Recorrido  visibles=54  cara_principal=12  obligatorios_sin_defecto=4 ['hora_llegada_planificada', 'hora_salida_planificada', 'ruta_id', 'vehicle_id']
+Ruta       visibles=18  cara_principal= 7  obligatorios_sin_defecto=2 ['codigo', 'name']
+Parada     visibles= 5  cara_principal= 4  obligatorios_sin_defecto=3 ['latitude', 'longitude', 'name']
+Conductor  visibles=61  cara_principal=16  obligatorios_sin_defecto=1 ['name']

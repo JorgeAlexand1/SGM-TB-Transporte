@@ -1,52 +1,61 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Vista Árbol (Lista) de Paradas -->
+    <!-- Lista de paradas -->
     <record id="view_transporte_parada_tree" model="ir.ui.view">
         <field name="name">transporte.parada.tree</field>
         <field name="model">transporte.parada</field>
         <field name="arch" type="xml">
-            <tree string="Paradas de Buses">
-                <field name="codigo"/>
+            <tree string="Paradas">
                 <field name="name"/>
+                <field name="codigo" optional="show"/>
                 <field name="latitude"/>
                 <field name="longitude"/>
-                <field name="radio_deteccion"/>
-                <field name="active" widget="boolean_toggle"/>
+                <field name="radio_deteccion" optional="hide"/>
             </tree>
         </field>
     </record>
 
-    <!-- Vista Formulario de Parada -->
+    <!-- Formulario de parada: nombre y coordenadas; el radio de detección queda como parámetro avanzado -->
     <record id="view_transporte_parada_form" model="ir.ui.view">
         <field name="name">transporte.parada.form</field>
         <field name="model">transporte.parada</field>
         <field name="arch" type="xml">
-            <form string="Parada de Bus">
+            <form string="Parada">
                 <sheet>
                     <widget name="web_ribbon" title="Archivado" bg_color="bg-danger" attrs="{'invisible': [('active', '=', True)]}"/>
+                    <field name="active" invisible="1"/>
                     <div class="oe_title">
-                        <label for="name" string="Nombre de la Parada"/>
+                        <label for="name" string="Nombre de la parada"/>
                         <h1>
                             <field name="name" placeholder="Ej. Terminal Norte / Plaza Central"/>
                         </h1>
                     </div>
                     <group>
-                        <group string="Identificación">
-                            <field name="codigo" placeholder="Ej. PAR-001"/>
-                            <field name="active"/>
-                        </group>
-                        <group string="Georreferenciación y Detección">
+                        <group string="Ubicación (WGS84)">
                             <field name="latitude" placeholder="-1.245600"/>
                             <field name="longitude" placeholder="-78.625400"/>
-                            <field name="radio_deteccion"/>
+                        </group>
+                        <group string="Identificación">
+                            <field name="codigo" placeholder="Ej. PAR-001"/>
                         </group>
                     </group>
+                    <notebook>
+                        <page string="Detección GPS (avanzado)" name="deteccion">
+                            <group>
+                                <field name="radio_deteccion"/>
+                            </group>
+                            <div class="text-muted">
+                                Distancia en metros a la que una posición GPS cuenta como llegada a la parada.
+                                El valor por defecto (35 m) sirve para la mayoría de los casos.
+                            </div>
+                        </page>
+                    </notebook>
                 </sheet>
             </form>
         </field>
     </record>
 
-    <!-- Vista Búsqueda y Filtros de Paradas -->
+    <!-- Búsqueda de paradas -->
     <record id="view_transporte_parada_search" model="ir.ui.view">
         <field name="name">transporte.parada.search</field>
         <field name="model">transporte.parada</field>
@@ -60,18 +69,17 @@
         </field>
     </record>
 
-    <!-- Acción de Ventana para Paradas -->
     <record id="action_transporte_parada" model="ir.actions.act_window">
-        <field name="name">Catálogo de Paradas</field>
+        <field name="name">Paradas</field>
         <field name="res_model">transporte.parada</field>
         <field name="view_mode">tree,form</field>
         <field name="search_view_id" ref="view_transporte_parada_search"/>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">
-                Registra la primera parada de la red de buses.
+                Registra la primera parada.
             </p>
             <p>
-                Define paradas georreferenciadas con coordenadas GPS y radio de detección para control de viajes.
+                Basta con el nombre y las coordenadas GPS (latitud y longitud).
             </p>
         </field>
     </record>

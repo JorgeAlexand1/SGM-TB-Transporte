@@ -161,6 +161,64 @@ $ev-panel: 400px;
         }
     }
 
+    // ------------------------------------------------------------ buses (con o sin recorrido activo)
+    .o_ev_cabecera_buses {
+        padding-bottom: 4px;
+    }
+    .o_ev_flota {
+        flex: 0 1 auto;
+        max-height: 34vh;
+        overflow-y: auto;
+        padding: 0 10px 6px;
+        border-bottom: 1px solid #E8EDF3;
+    }
+    .o_ev_aviso {
+        margin: 0 8px 8px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        background: #F1F6FC;
+        color: $ev-suave;
+        font-size: 0.85rem;
+    }
+    .o_ev_flota_bus {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        padding: 8px;
+        border: 0;
+        border-radius: 10px;
+        background: transparent;
+        text-align: left;
+
+        &:hover,
+        &:focus-visible {
+            background: $ev-fondo;
+            outline: none;
+        }
+        .o_ev_pill {
+            margin-left: 6px;
+        }
+    }
+    .o_ev_gps {
+        flex: 0 0 10px;
+        height: 10px;
+        border-radius: 50%;
+    }
+    .o_ev_gps_reciente {
+        background: $ev-ok;
+        box-shadow: 0 0 0 3px rgba($ev-ok, 0.2);
+    }
+    .o_ev_gps_ultima {
+        background: $ev-tarde;
+    }
+    .o_ev_gps_sin_gps {
+        background: #AAB5C2;
+    }
+    .o_ev_conf_gris {
+        background: #5C6B7A;
+    }
+
     // ------------------------------------------------------------ tarjetas de línea
     .o_ev_lista {
         flex: 1 1 auto;
@@ -680,6 +738,15 @@ $ev-panel: 400px;
     &:hover {
         transform: scale(1.1);
     }
+}
+// Bus sin recorrido activo: gris (última ubicación conocida) o con borde verde (GPS reciente), sin pulso.
+.o_ev_marca_parado {
+    background: #5C6B7A;
+    opacity: 0.92;
+}
+.o_ev_marca_ultima {
+    background: #8A97A8;
+    border-style: dashed;
 }
 .o_ev_marca_viva::after {
     content: "";

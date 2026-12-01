@@ -1,62 +1,61 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Menú Principal SGM-TB -->
+    <!-- Menú principal SGM-TB.
+         Consulta (group_transporte_user): Rutas y horarios.
+         Administrador (group_transporte_manager): además Operaciones (recorridos, buses, conductores). -->
     <menuitem id="menu_transporte_root"
               name="Transporte en Buses"
               sequence="25"
               groups="group_transporte_user"
               web_icon="fleet,static/description/icon.png"/>
 
-    <!-- Categoría de Menú: Operación de Viajes -->
-    <menuitem id="menu_transporte_despachos"
-              name="Operación de Viajes"
-              parent="menu_transporte_root"
-              sequence="5"/>
-
-    <!-- Acceso a Viajes y Despachos -->
-    <menuitem id="menu_transporte_viaje"
-              name="Viajes y Despachos"
-              parent="menu_transporte_despachos"
-              action="action_transporte_viaje"
-              sequence="10"/>
-
-    <!-- Categoría de Menú: Rutas y Paradas -->
+    <!-- ===================== Rutas y horarios (todos los usuarios) ===================== -->
     <menuitem id="menu_transporte_operaciones"
-              name="Rutas y Paradas"
+              name="Rutas y horarios"
               parent="menu_transporte_root"
               sequence="10"/>
 
-    <!-- Acceso a Rutas -->
     <menuitem id="menu_transporte_ruta"
-              name="Líneas y Rutas"
+              name="Rutas"
               parent="menu_transporte_operaciones"
               action="action_transporte_ruta"
               sequence="10"/>
 
-    <!-- Acceso a Paradas -->
+    <menuitem id="menu_transporte_horarios"
+              name="Horarios"
+              parent="menu_transporte_operaciones"
+              action="action_transporte_horarios"
+              sequence="20"/>
+
     <menuitem id="menu_transporte_parada"
               name="Paradas"
               parent="menu_transporte_operaciones"
               action="action_transporte_parada"
-              sequence="20"/>
+              groups="group_transporte_manager"
+              sequence="30"/>
 
-    <!-- Categoría de Menú: Flota y Conductores -->
-    <menuitem id="menu_transporte_recursos"
-              name="Flota y Personal"
+    <!-- ===================== Operaciones (administrador) ===================== -->
+    <menuitem id="menu_transporte_despachos"
+              name="Operaciones"
               parent="menu_transporte_root"
+              groups="group_transporte_manager"
               sequence="20"/>
 
-    <!-- Acceso a Buses de Pasajeros -->
-    <menuitem id="menu_transporte_bus"
-              name="Buses de Pasajeros"
-              parent="menu_transporte_recursos"
-              action="action_transporte_bus"
+    <menuitem id="menu_transporte_viaje"
+              name="Recorridos"
+              parent="menu_transporte_despachos"
+              action="action_transporte_viaje"
               sequence="10"/>
 
-    <!-- Acceso a Conductores -->
-    <menuitem id="menu_transporte_conductor"
-              name="Conductores de Bus"
-              parent="menu_transporte_recursos"
-              action="action_transporte_conductor"
+    <menuitem id="menu_transporte_bus"
+              name="Buses"
+              parent="menu_transporte_despachos"
+              action="action_transporte_bus"
               sequence="20"/>
+
+    <menuitem id="menu_transporte_conductor"
+              name="Conductores (opcional)"
+              parent="menu_transporte_despachos"
+              action="action_transporte_conductor"
+              sequence="30"/>
 </odoo>

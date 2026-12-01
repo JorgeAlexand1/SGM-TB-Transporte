@@ -233,8 +233,9 @@ class TransporteViaje(models.Model):
         obsoletas.with_context(reevaluacion=True).unlink()
 
     # ------------------------------------------------------------------ ganchos del ciclo de vida
-    def action_completar(self):
-        res = super().action_completar()
+    def _completar_recorrido(self, hora_llegada, metodo='manual'):
+        """Evalúa al cerrar, tanto la finalización manual como la automática por GPS (mismo resultado)."""
+        res = super()._completar_recorrido(hora_llegada, metodo)
         self._evaluar_calidad()
         return res
 

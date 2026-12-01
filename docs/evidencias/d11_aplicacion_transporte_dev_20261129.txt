@@ -1,0 +1,98 @@
+# D-11 / D-15 — Aplicación en la BASE PRINCIPAL transporte_dev (29/11/2026, horas en UTC; local = UTC−5)
+# Código: commit ef3ee44 (rama feature/cierre-presentacion). Traccar real (traccar_server) consultado SOLO en lectura.
+# Distinto de la prueba previa en la copia sgmtb_recuperacion (d11_recuperacion_sgmtb_recuperacion_20261128.txt).
+# Resultados brutos (no versionados): backups/d11_transporte_dev_{linea_base,kpi_codigo_previo,recuperacion,despues,v9}.txt
+
+## 1. Respaldos
+pre_d11_2026-11-28.dump            catálogo legible (pg_restore -l), dbname transporte_dev, 4 852 entradas, 2 990 736 B
+pre_aplicacion_d11_2026-11-29.dump creado 12:25 UTC justo antes del -u; pg_restore -l OK, dbname transporte_dev,
+                                   4 852 entradas, 2 991 256 B; filas en el respaldo: posiciones 1 941, recorridos 14, incidencias 38
+
+## 2. Línea base (12:25 UTC, antes del -u; por id definitivo de Traccar, 01/11/2026 → ahora, tramos de 24 h)
+| Disp. → bus       | Traccar | Odoo (presentes) | Faltan | Completitud | Ids no definitivos en Traccar |
+| 1 → TB-DEMO-01    |   506   |   71             |  435   |  14,03 %    | 0 |
+| 2 → TB-DEMO-02    |   159   |  159             |    0   | 100,00 %    | 0 |
+| 3 → TB-DEMO-03    |   691   |  267             |  424   |  38,64 %    | 0 |
+| Total             | 1 356   |  497             |  859   |  36,65 %    | 0 |
+Dispositivo 4 (sin bus asociado, nunca reportó): fuera del alcance.
+Hora GPS de las faltantes: disp. 1 24/11 17:18:09 – 25/11 19:00:54; disp. 3 25/11 19:00:54 – 26/11 21:32:10.
+Conjunto de 859 ids faltantes guardado antes de actuar y usado como criterio de aceptación (no se forzó la cifra).
+Odoo total: 1 941 posiciones = 1 444 simuladas (ids negativos −1 444…−1, no son de Traccar) + 497 reales.
+Duplicados por traccar_position_id: 0 (restricción UNIQUE transporte_gps_posicion_traccar_position_unique presente).
+Recorridos: 14 (completed 11, cancelled 1, scheduled 1, draft 1). Incidencias: 38.
+Última ubicación: TB-DEMO-01 pos. Traccar 1113 (27/11 22:16:41) · TB-DEMO-02 1356 (27/11 23:29:40) · TB-DEMO-03 1344 (27/11 23:22:12).
+Huellas md5: posiciones (id ≤ 2078, todos los campos + viaje) de2dd695… · recorridos 1bd92d2a… · paradas de recorridos c6ce4a74…
+KPI: calculados con el código ANTERIOR (7faaf30) sobre transporte_dev, porque el servidor ya montaba ef3ee44 y sin -u
+     falta la columna posiciones_ya_presentes (ver §5).
+
+## 3. Actualización
+odoo -d transporte_dev -u transporte_gps_traccar,transporte_calidad --stop-after-init --no-http (dentro de odoo16_web)
+→ sin ERROR ni WARNING; transporte_gps_traccar y transporte_calidad 16.0.1.0.0 → 16.0.1.1.0.
+  Odoo recargó también transporte_ui (depende de ambos; su código no cambió en ef3ee44; sigue en 16.0.1.0.0).
+docker restart odoo16_web (NO recreado): Chromium y python3-websocket presentes; /web/login HTTP 200.
+Nuevo: columna transporte_gps_sync_log.posiciones_ya_presentes; cron 16 «Traccar: conciliar posiciones atrasadas (D-11)»
+(1 hora, ventana dias_conciliacion = 7 por defecto, sin parámetro definido). Configuración de Traccar sin cambios.
+
+## 4. Recuperación
+### 4.1 Primera pasada: conciliación horaria automática (cron 16, 12:27:01 UTC)
+Al crearse con el -u, el cron quedó con próxima ejecución = hora de la actualización y corrió en el primer ciclo del
+planificador tras el reinicio, ANTES de lanzar la recuperación manual. Usa el mismo método validado (_conciliar_traccar)
+con ventana de 7 días (22/11 → 29/11), que contenía las 859 faltantes.
+| Bus        | Consultadas | Ya presentes | Importadas | Duplicados descartados | Inválidas/rechazadas | ms  | Error |
+| TB-DEMO-01 |    498      |    63        |   435      | 0 | 0 | 761 | — |
+| TB-DEMO-02 |    159      |   159        |     0      | 0 | 0 | 341 | — |
+| TB-DEMO-03 |    691      |   267        |   424      | 0 | 0 | 698 | — |
+(TB-DEMO-01: 8 posiciones anteriores al 22/11 quedan fuera de la ventana de 7 días; ya estaban en Odoo.)
+### 4.2 Segunda pasada: recuperación histórica manual recuperar_historial_traccar('2026-11-01'), lote controlado
+Con las filas de los crons 13 y 16 bloqueadas (SELECT … FOR NO KEY UPDATE NOWAIT; Odoo toma los trabajos con SKIP LOCKED)
+para evitar ejecuciones simultáneas. Commit condicionado a que todas las comprobaciones pasaran.
+| Bus        | Consultadas | Ya presentes | Importadas | Duplicados descartados | Inválidas/rechazadas | ms    | Error |
+| TB-DEMO-01 |    506      |   506        |     0      | 0 | 0 | 1 414 | — |
+| TB-DEMO-02 |    159      |   159        |     0      | 0 | 0 | 1 395 | — |
+| TB-DEMO-03 |    691      |   691        |     0      | 0 | 0 | 1 392 | — |
+Ids no definitivos (id ≤ 0) recibidos de la API: 0 (ignorados por diseño si aparecen).
+
+## 5. Verificaciones
+V1 Completitud (01/11 → 29/11, por id definitivo):  disp. 1 506/506 · disp. 2 159/159 · disp. 3 691/691 = 100 % (1 356/1 356).
+   Conjunto importado = conjunto de 859 ids faltantes de la línea base (0 sobrantes, 0 ausentes).
+   Medición oficial registrada (Calidad ▸ Medir completitud Traccar, 45 días): 100 % (1 356/1 356, faltan 0).
+V2 Exactitud de las 859 recuperadas vs GET /api/positions (deviceId, hora GPS, lat/lon a 1e-6, velocidad a 0,01 km/h):
+   TB-DEMO-01 435/435 · TB-DEMO-03 424/424 → 100 %. Hora GPS original conservada (24/11 17:18:09 – 26/11 21:32:10).
+   Exactitud oficial registrada sobre todas las reales (verificar_exactitud_sync, muestra 1 000 por bus): 100 % (1 356/1 356).
+V3 Duplicados: 0 (UNIQUE presente). Posiciones reales con id ≤ 0: 0.
+V4 Idempotencia: segunda conciliación (manual, 01/11 → ahora) = 0 nuevas; ciclos del cron de cada minuto posteriores: 0 nuevas.
+V5 Recorridos: huella de recorridos y de paradas de recorridos idéntica a la línea base; estados 11/1/1/1 sin cambio;
+   recuperadas asociadas a un recorrido: 0; huella de las 1 941 posiciones previas (incluida su asociación) idéntica.
+V6 Última ubicación: igual a la línea base (Odoo ids 1835/2078/2067 = Traccar 1113/1356/1344). Ninguna posición antigua
+   la reemplazó.
+V7 KPI (01–30/11, poblaciones todos/reales/simulados; recorridos evaluados 12/2/10 antes y después):
+   antes  = código 7faaf30 sobre transporte_dev antes del -u; después = código ef3ee44 tras la recuperación.
+   todos:     cumplimiento 66,67 · punt. paradas 72,31 · punt. viajes 58,33 · retraso 70,47 · paradas cumplidas 87,84 ·
+              desviación 1,15 · dif. distancia −93,8 · tiempo prom. 38,86 · incidencias 38 · integridad 100 ·
+              exactitud 100 · detección 100 (tiempo de respuesta 18,54 ms)
+   reales:    50,0 · 12,5 · 0,0 · 411,6 · 61,54 · 0,0 · −93,8 · 2,1 · 16 · 100 · 100 · n/d (18,54)
+   simulados: 70,0 · 80,7 · 70,0 · 2,24 · 93,44 · 1,38 · n/d · 42,94 · 22 · 100 · 100 · 100 (18,54)
+   Diferencias en los 12 valores: NINGUNA (ni en el tiempo de respuesta). Cambian solo datos de contexto: la integridad
+   se calcula ahora sobre 2 800 posiciones (antes 1 941) y sigue en 100 %; los contadores de sincronizaciones del cron
+   de cada minuto crecen con el tiempo. Iguales también a la validación del 28/11 en sgmtb_recuperacion.
+V8 Sincronización: cron 13 (1 min) y 14 (1 min) activos sin errores tras el -u; cron 16 (1 h) activo, última 12:27:01,
+   próxima 13:25:52. Webhook con position.id = 0 sobre transporte_dev (transacción revertida): no registra nada,
+   consulta la API y devuelve id_provisional = True; 0 posiciones nuevas, 0 con id ≤ 0. Registro de odoo16_web: 0 ERROR.
+V9 Funcionalidad (perfil gestor real, lecturas revertidas): Inicio, Buses en vivo, Mapa de rutas, Dashboard de calidad
+   (14 recorridos, 12 evaluados), Recorridos (14), Historial GPS (2 800), mapa de un recorrido y los 15 menús de ventana
+   de SGM-TB (vistas + lectura) OK. No existe usuario solo de consulta en transporte_dev (ese perfil lo cubren las pruebas de interfaz).
+V10 PB-03 / suite: ver §6.
+
+## 6. Pruebas automatizadas (BD desechable sgmtb_d11_aplicacion, código ef3ee44)
+bash scripts/ejecutar_pruebas.sh sgmtb_d11_aplicacion → RESULTADO: OK (log backups/pruebas_d11_aplicacion_2026-11-29.log)
+pytest 153/153 (79 gps + 74 calidad) · Odoo 135/135 · rendimiento 1/1 (máx. 286 ms, reevaluar 8 664 posiciones) ·
+interfaz 7/7 (0 saltadas) · en vivo 3/3 contra Traccar 6.17.0 efímero (no se tocó traccar_server).
+PB-03 automatizada: TestConciliacionD11.test_pb03_reproduce_d11_y_la_conciliacion_recupera (Traccar simulado que filtra
+por hora GPS) y TestTraccarEnVivo.test_03_pb03_posicion_atrasada_se_recupera_con_traccar_real → OK: la sincronización de
+cada minuto no ve la posición atrasada y la conciliación la recupera con su hora GPS original.
+También OK: webhook id 0 (3 pruebas), idempotencia, bordes de tramo, recorrido cerrado, última ubicación, cron con ventana,
+error de Traccar en el log.
+PB-03 con teléfono (prueba física de campo): NO ejecutada.
+
+## 7. Conteos finales
+Posiciones Odoo: 1 941 → 2 800 (+859; reales 497 → 1 356; simuladas 1 444 sin cambio). Recorridos 14 y incidencias 38 sin cambio.

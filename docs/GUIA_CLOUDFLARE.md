@@ -38,9 +38,17 @@ ejecutar `docker compose --profile tunel-fijo up -d`.
 | Frecuencia | **30 s** (o 15 s); nunca el valor por defecto de 300 s |
 | Distancia / Ángulo | 0 |
 | Ahorro de batería | desactivado para la app |
+| Detección de paradas (*Stop detection*) | **desactivada** (caso A, `MEJORA_CONTINUA.md` §8) |
+| *Offline buffering* | activado |
 
-En Odoo: **Transporte ▸ Flota y Personal ▸ Buses** → pestaña GPS → *ID de dispositivo Traccar* = id numérico
-interno del dispositivo (Traccar ▸ Dispositivos). **Telemetría GPS ▸ Ajustes Traccar**: URL `http://traccar:8082`
+> **Quick Tunnel y suspensión del servidor (caso B, `MEJORA_CONTINUA.md` §9).** El 27/11 cada suspensión del portátil
+> servidor terminó con una URL nueva (`Unauthorized: Tunnel not found` al reanudar). Durante el trabajo de campo: servidor
+> enchufado, sin suspensión automática y con «cerrar la tapa: no hacer nada». Si la URL cambia: `docker compose --profile tunel
+> up -d cloudflared-gps`, leer la URL nueva en el log y actualizarla en cada teléfono. El túnel publica solo el receptor GPS
+> de Traccar (puerto 5055), no la interfaz de Odoo.
+
+En Odoo: **Transporte ▸ Operaciones ▸ Buses** → sección *Seguimiento GPS* → *ID del dispositivo en Traccar* = id numérico
+interno del dispositivo (Traccar ▸ Dispositivos). **Calidad ▸ Herramientas técnicas ▸ Ajustes Traccar**: URL `http://traccar:8082`
 y token o usuario/contraseña de Traccar.
 
 ## 4. Evidencias a capturar
@@ -48,6 +56,6 @@ y token o usuario/contraseña de Traccar.
 2. Log de cloudflared con la URL del túnel.
 3. Teléfono con **Wi-Fi apagado** (indicador 4G/5G visible) y Traccar Client en *Servicio iniciado*.
 4. Traccar web: el dispositivo *Online* y sus posiciones.
-5. Odoo: **Telemetría GPS ▸ Log de sincronización** (nuevas posiciones, 0 duplicados), **Mapa de Buses** con el
+5. Odoo: **Calidad ▸ Herramientas técnicas ▸ Log de sincronización** (nuevas posiciones, 0 duplicados), **Buses en vivo** con el
    bus en verde, y el viaje con paradas *atendidas* por *GPS*.
-6. **Calidad del Servicio ▸ Verificar exactitud Traccar** con el resultado (%).
+6. **Calidad ▸ Verificar exactitud Traccar** con el resultado (%).

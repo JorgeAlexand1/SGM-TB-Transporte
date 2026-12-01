@@ -85,6 +85,15 @@ class TransporteRuta(models.Model):
              'Se compara contra la distancia recorrida por GPS.'
     )
 
+    horario_ids = fields.One2many(
+        comodel_name='transporte.viaje',
+        inverse_name='ruta_id',
+        string='Horarios programados',
+        domain=[('state', 'in', ('scheduled', 'in_progress'))],
+        readonly=True,
+        help='Recorridos programados o en curso de esta ruta, con su bus y su horario.'
+    )
+
     _sql_constraints = [
         ('codigo_unique', 'unique(codigo)', 'El código de la ruta debe ser único.')
     ]

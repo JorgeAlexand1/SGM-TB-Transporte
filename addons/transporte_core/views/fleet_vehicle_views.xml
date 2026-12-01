@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Extensión de Vista Formulario de Vehículo de Flota -->
+    <!-- Pestaña de transporte en el formulario completo de Fleet (se conserva para quien use la app Flota) -->
     <record id="view_fleet_vehicle_form_transporte" model="ir.ui.view">
         <field name="name">fleet.vehicle.form.transporte</field>
         <field name="model">fleet.vehicle</field>
@@ -18,7 +18,7 @@
                                    decoration-warning="estado_operativo == 'mantenimiento'"
                                    decoration-danger="estado_operativo == 'fuera_servicio'"/>
                         </group>
-                        <group string="Capacidad de Pasajeros" attrs="{'invisible': [('es_bus_pasajeros', '=', False)]}">
+                        <group string="Capacidad de Pasajeros (opcional)" attrs="{'invisible': [('es_bus_pasajeros', '=', False)]}">
                             <field name="capacidad_sentados"/>
                             <field name="capacidad_pie"/>
                             <field name="capacidad_total" readonly="1" class="oe_subtotal_footer_separator"/>
@@ -29,15 +29,82 @@
         </field>
     </record>
 
-    <!-- Extensión de Vista Árbol de Vehículos de Flota -->
+    <!-- Formulario corto de bus: identificación + GPS (el módulo GPS agrega su grupo en «principal»).
+         Los datos de Fleet (marca/modelo), tipo y capacidad quedan en una pestaña opcional. -->
+    <record id="view_transporte_bus_form" model="ir.ui.view">
+        <field name="name">fleet.vehicle.form.transporte.bus</field>
+        <field name="model">fleet.vehicle</field>
+        <field name="priority">100</field>
+        <field name="arch" type="xml">
+            <form string="Bus">
+                <header>
+                    <field name="estado_operativo" widget="statusbar" options="{'clickable': '1'}"
+                           statusbar_visible="disponible,en_servicio,mantenimiento,fuera_servicio"/>
+                </header>
+                <sheet>
+                    <widget name="web_ribbon" title="Archivado" bg_color="bg-danger"
+                            attrs="{'invisible': [('active', '=', True)]}"/>
+                    <field name="active" invisible="1"/>
+                    <field name="es_bus_pasajeros" invisible="1"/>
+                    <div class="oe_title">
+                        <label for="license_plate" string="Identificación del bus"/>
+                        <h1>
+                            <field name="license_plate" required="1" placeholder="Ej. TB-05 o la placa del bus"/>
+                        </h1>
+                    </div>
+                    <group name="principal"/>
+                    <notebook>
+                        <page string="Datos adicionales (opcional)" name="datos_adicionales">
+                            <group>
+                                <group string="Vehículo">
+                                    <field name="model_id" string="Marca / modelo"
+                                           help="Dato de Fleet. Si no se conoce, se mantiene «Sin marca / Bus»."/>
+                                    <field name="tipo_bus"/>
+                                </group>
+                                <group string="Capacidad de pasajeros">
+                                    <field name="capacidad_sentados"/>
+                                    <field name="capacidad_pie"/>
+                                    <field name="capacidad_total" readonly="1"/>
+                                </group>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_transporte_bus_tree" model="ir.ui.view">
+        <field name="name">fleet.vehicle.tree.transporte.bus</field>
+        <field name="model">fleet.vehicle</field>
+        <field name="priority">100</field>
+        <field name="arch" type="xml">
+            <tree string="Buses">
+                <field name="license_plate" string="Bus"/>
+                <field name="model_id" string="Marca / modelo" optional="hide"/>
+                <field name="capacidad_total" optional="hide"/>
+                <field name="estado_operativo" widget="badge"
+                       decoration-success="estado_operativo == 'disponible'"
+                       decoration-primary="estado_operativo == 'en_servicio'"
+                       decoration-warning="estado_operativo == 'mantenimiento'"
+                       decoration-danger="estado_operativo == 'fuera_servicio'"/>
+            </tree>
+        </field>
+    </record>
+
+    <!-- Columnas de transporte en la lista de Fleet (app Flota) -->
     <record id="view_fleet_vehicle_tree_transporte" model="ir.ui.view">
         <field name="name">fleet.vehicle.tree.transporte</field>
         <field name="model">fleet.vehicle</field>
         <field name="inherit_id" ref="fleet.fleet_vehicle_view_tree"/>
         <field name="arch" type="xml">
             <xpath expr="//field[@name='driver_id']" position="after">
-                <field name="tipo_bus" optional="show"/>
-                <field name="capacidad_total" optional="show"/>
+                <field name="tipo_bus" optional="hide"/>
+                <field name="capacidad_total" optional="hide"/>
                 <field name="estado_operativo" widget="badge"
                        decoration-success="estado_operativo == 'disponible'"
                        decoration-primary="estado_operativo == 'en_servicio'"
@@ -47,19 +114,21 @@
         </field>
     </record>
 
-    <!-- Acción de Ventana para Buses de Transporte -->
     <record id="action_transporte_bus" model="ir.actions.act_window">
-        <field name="name">Buses de Pasajeros</field>
+        <field name="name">Buses</field>
         <field name="res_model">fleet.vehicle</field>
-        <field name="view_mode">tree,kanban,form</field>
+        <field name="view_mode">tree,form</field>
         <field name="domain">[('es_bus_pasajeros', '=', True)]</field>
         <field name="context">{'default_es_bus_pasajeros': True}</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'tree', 'view_id': ref('view_transporte_bus_tree')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('view_transporte_bus_form')})]"/>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">
-                Registra el primer bus de la flota de transporte.
+                Registra el primer bus.
             </p>
             <p>
-                Define la placa, modelo, tipo de bus, capacidad de pasajeros y estado operativo.
+                Basta con su identificación (placa o número) y, para el seguimiento, el ID del dispositivo en Traccar.
             </p>
         </field>
     </record>

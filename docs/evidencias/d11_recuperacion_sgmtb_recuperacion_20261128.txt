@@ -1,0 +1,27 @@
+# D-11 — Recuperación histórica en la BD independiente sgmtb_recuperacion (copia de transporte_dev del 28/11/2026 23:06 local)
+# Fuente: backups/pre_d11_2026-11-28.dump restaurado; módulos actualizados con -u; Traccar real consultado solo en lectura.
+# Formato: R|clave|valor JSON
+R|posiciones_antes|1941
+R|duplicados_antes|0
+R|completitud_antes|{"valor": 36.65, "total": 1356, "presentes": 497, "faltantes": 859, "detalle": "Últimos 45 días. TB-DEMO-01 (disp. 1): 71/506 = 14.03 % · TB-DEMO-02 (disp. 2): 159/159 = 100.0 % · TB-DEMO-03 (disp. 3): 267/691 = 38.64 %"}
+R|kpi_antes|{"todos": {"T.cumplimiento_rutas": 66.67, "T.puntualidad_paradas": 72.31, "T.puntualidad_viajes": 58.33, "T.retraso_promedio": 70.47, "T.paradas_cumplidas": 87.84, "T.desviacion_ruta": 1.15, "T.diferencia_distancia": -93.8, "T.tiempo_promedio": 38.86, "T.incidencias": 38, "S.integridad_gps": 100.0, "S.exactitud_sync": 100.0, "S.deteccion_correcta": 100.0}, "reales": {"T.cumplimiento_rutas": 50.0, "T.puntualidad_paradas": 12.5, "T.puntualidad_viajes": 0.0, "T.retraso_promedio": 411.6, "T.paradas_cumplidas": 61.54, "T.desviacion_ruta": 0.0, "T.diferencia_distancia": -93.8, "T.tiempo_promedio": 2.1, "T.incidencias": 16, "S.integridad_gps": 100.0, "S.exactitud_sync": 100.0, "S.deteccion_correcta": null}, "simulados": {"T.cumplimiento_rutas": 70.0, "T.puntualidad_paradas": 80.7, "T.puntualidad_viajes": 70.0, "T.retraso_promedio": 2.24, "T.paradas_cumplidas": 93.44, "T.desviacion_ruta": 1.38, "T.diferencia_distancia": null, "T.tiempo_promedio": 42.94, "T.incidencias": 22, "S.integridad_gps": 100.0, "S.exactitud_sync": 100.0, "S.deteccion_correcta": 100.0}}
+R|log_TB-DEMO-01|{"traidas": 506, "ya_presentes": 71, "nuevas": 435, "duplicados": 0, "invalidas": 0, "ms": 1521, "error": false}
+R|log_TB-DEMO-02|{"traidas": 159, "ya_presentes": 159, "nuevas": 0, "duplicados": 0, "invalidas": 0, "ms": 1240, "error": false}
+R|log_TB-DEMO-03|{"traidas": 691, "ya_presentes": 267, "nuevas": 424, "duplicados": 0, "invalidas": 0, "ms": 1541, "error": false}
+R|posiciones_despues|2800
+R|nuevas|859
+R|nuevas_por_bus|{"TB-DEMO-01": 435, "TB-DEMO-02": 0, "TB-DEMO-03": 424}
+R|nuevas_con_viaje|0
+R|nuevas_simuladas|0
+R|nuevas_fuera_de_orden|859
+R|rango_fecha_gps_nuevas|["2026-11-24 17:18:09", "2026-11-26 21:32:10"]
+R|nuevas_distintas_de_traccar|0
+R|duplicados_despues|0
+R|ultima_ubicacion_antes|{"TB-DEMO-01": [1113, "2026-11-27 22:16:41"], "TB-DEMO-02": [1356, "2026-11-27 23:29:40"], "TB-DEMO-03": [1344, "2026-11-27 23:22:12"]}
+R|ultima_ubicacion_despues|{"TB-DEMO-01": [1113, "2026-11-27 22:16:41"], "TB-DEMO-02": [1356, "2026-11-27 23:29:40"], "TB-DEMO-03": [1344, "2026-11-27 23:22:12"]}
+R|completitud_despues|{"valor": 100.0, "total": 1356, "presentes": 1356, "faltantes": 0, "detalle": "Últimos 45 días. TB-DEMO-01 (disp. 1): 506/506 = 100.0 % · TB-DEMO-02 (disp. 2): 159/159 = 100.0 % · TB-DEMO-03 (disp. 3): 691/691 = 100.0 %"}
+R|exactitud_despues|{"valor": 100.0, "verificadas": 1356, "iguales": 1356, "faltantes": 0, "distintas": 0}
+R|segunda_pasada_nuevas|0
+R|kpi_despues|{"todos": {"T.cumplimiento_rutas": 66.67, "T.puntualidad_paradas": 72.31, "T.puntualidad_viajes": 58.33, "T.retraso_promedio": 70.47, "T.paradas_cumplidas": 87.84, "T.desviacion_ruta": 1.15, "T.diferencia_distancia": -93.8, "T.tiempo_promedio": 38.86, "T.incidencias": 38, "S.integridad_gps": 100.0, "S.exactitud_sync": 100.0, "S.deteccion_correcta": 100.0}, "reales": {"T.cumplimiento_rutas": 50.0, "T.puntualidad_paradas": 12.5, "T.puntualidad_viajes": 0.0, "T.retraso_promedio": 411.6, "T.paradas_cumplidas": 61.54, "T.desviacion_ruta": 0.0, "T.diferencia_distancia": -93.8, "T.tiempo_promedio": 2.1, "T.incidencias": 16, "S.integridad_gps": 100.0, "S.exactitud_sync": 100.0, "S.deteccion_correcta": null}, "simulados": {"T.cumplimiento_rutas": 70.0, "T.puntualidad_paradas": 80.7, "T.puntualidad_viajes": 70.0, "T.retraso_promedio": 2.24, "T.paradas_cumplidas": 93.44, "T.desviacion_ruta": 1.38, "T.diferencia_distancia": null, "T.tiempo_promedio": 42.94, "T.incidencias": 22, "S.integridad_gps": 100.0, "S.exactitud_sync": 100.0, "S.deteccion_correcta": 100.0}}
+R|kpi_cambios|{"todos": {}, "reales": {}, "simulados": {}}
+R|commit|true

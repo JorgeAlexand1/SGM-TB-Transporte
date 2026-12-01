@@ -10,6 +10,7 @@
                 <field name="origen"/>
                 <field name="posiciones_traidas" sum="Total"/>
                 <field name="posiciones_nuevas" sum="Total"/>
+                <field name="posiciones_ya_presentes" sum="Total" optional="show"/>
                 <field name="duplicados_descartados" sum="Total"/>
                 <field name="posiciones_invalidas" sum="Total"/>
                 <field name="duracion_ms" avg="Promedio"/>

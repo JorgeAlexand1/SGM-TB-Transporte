@@ -1,0 +1,97 @@
+# Evidencia — Recorrido Real VJ/2026/00083
+# Ruta: prueba-erick | Fecha: 29/11/2026 | Generado: 2026-11-29T13:11 (UTC-5)
+
+## 1. Datos de cabecera (SQL transporte_dev)
+
+Viaje id      : 79
+Nombre        : VJ/2026/00083
+Bus           : Bus  - Erick
+Ruta          : prueba-erick
+Estado        : completed
+Simulado      : false (recorrido real)
+Inicio real   : 2026-11-29 16:30:40 UTC (11:30:40 ECT)
+Llegada real  : 2026-11-29 16:53:24 UTC (11:53:24 ECT)
+Duración real : 22.7 min  (~22 min 44 s)
+Retraso salida: 0.7 min
+Retraso llegada: -6.6 min (adelanto)
+Paradas total : 4
+Paradas atendidas: 3
+Metodo finalizacion: gps  ← finalización AUTOMÁTICA al llegar a última parada (Estadio de Huachi)
+Resultado     : INCUMPLE
+
+## 2. Paradas del recorrido
+
+secuencia | parada              | hora_planificada          | hora_llegada_real         | estado   | puntualidad | retraso_min
+---------:|:--------------------|:--------------------------|:--------------------------|:---------|:------------|------------:
+1         | Presidencial        | 2026-11-29 16:30:00 UTC   | 2026-11-29 16:31:39 UTC   | atendida | puntual     | 1.6
+2         | Rio Cutuchi-uta     | 2026-11-29 16:40:00 UTC   | (no visitada)             | omitida  | omitida     | 0.0
+3         | Av. Cervantes       | 2026-11-29 16:50:00 UTC   | 2026-11-29 16:51:31 UTC   | atendida | puntual     | 1.5
+4         | Estadio de Huachi   | 2026-11-29 17:00:00 UTC   | 2026-11-29 16:53:24 UTC   | atendida | adelantada  | -6.6
+
+## 3. Incidencias registradas automáticamente
+
+id  | nombre    | tipo               | descripción
+----|-----------|--------------------|---------------------------------------------------------------------------
+56  | INC-00056 | perdida_senal      | 1 interrupción(es) de reporte GPS; la mayor de 11.4 min (total 11.4 min).
+57  | INC-00057 | adelanto_parada    | Parada 4: llegada 6.6 min antes de la hora programada.
+58  | INC-00058 | parada_omitida     | Parada 2 no registrada como visitada (sin paso por su radio de detección).
+59  | INC-00059 | diferencia_tiempo  | Duración real 22.7 min vs estimada 30.0 min (-24.2 %).
+
+Total incidencias en VJ/2026/00083: 4
+
+## 4. Posiciones GPS asociadas al recorrido
+
+Total posiciones GPS en la BD: 2980 (1536 reales, 1444 simuladas)
+Posiciones asociadas a VJ/2026/00083: 20
+
+Primeras 5 posiciones:
+ id   | latitud    | longitud    | fecha_gps           | velocidad_kmh
+------|------------|-------------|---------------------|---------------
+ 3006 | -1.258888  | -78.626475  | 2026-11-29 16:31:06 | 0.00
+ 3007 | -1.258620  | -78.626275  | 2026-11-29 16:31:39 | 0.65
+ 3008 | -1.258295  | -78.626238  | 2026-11-29 16:32:32 | 5.35
+ 3009 | -1.258312  | -78.626270  | 2026-11-29 16:33:03 | 14.74
+ 3010 | -1.258827  | -78.626092  | 2026-11-29 16:33:35 | 0.72
+
+## 5. Contexto técnico del recorrido
+
+- Dispositivo GPS: teléfono con Traccar Client, asociado al bus "Bus - Erick"
+- Protocolo: OsmAnd → Traccar → webhook Odoo (integración GPS real, no simulada)
+- El teléfono actuó como dispositivo GPS asociado al vehículo de prueba (desplazamiento a pie del
+  operador con el teléfono, no un viaje en autobús real de servicio)
+- Finalización automática activada para esta prueba: el sistema detectó la llegada a la última parada
+  (Estadio de Huachi) por GPS y finalizó el recorrido sin intervención manual
+- Cloudflare Tunnel activo durante el recorrido (cloudflared_gps Up 2 hours al momento del viaje)
+
+## 6. Comparación con recorrido anterior ("Jorge-prueba 1" = VJ/2026/00080)
+
+Aspecto                  | VJ/2026/00080 (Jorge-prueba 1)   | VJ/2026/00083 (Erick, 29/11)
+-------------------------|----------------------------------|------------------------------------------
+Fecha                    | 27/11/2026 23:09 UTC             | 29/11/2026 16:30 UTC
+Ruta                     | (ruta anterior)                  | prueba-erick
+Paradas totales          | 6                                | 4
+Paradas atendidas        | 6                                | 3
+Resultado                | INCUMPLE                         | INCUMPLE
+Metodo finalizacion      | (manual/no GPS)                  | gps (AUTOMÁTICA)
+Incidencias              | (ver VJ/2026/00080)              | 4 (incluye parada omitida + pérdida señal)
+Finalización automática  | No                               | SÍ — evidencia de RF-24
+
+## 7. Qué acredita esta evidencia
+
+✅ Integración real Odoo–Traccar–Cloudflare (GPS por datos móviles/WiFi, no simulado)
+✅ Detección automática de parada omitida (Río Cutuchi-UTA → incidencia parada_omitida)
+✅ Detección de pérdida de señal GPS (11.4 min de hueco, incidencia perdida_senal)
+✅ Finalización automática por GPS al llegar a la última parada (metodo_finalizacion='gps')
+✅ Registro de incidencias automáticas: 4 incidencias detectadas
+✅ Veredicto INCUMPLE automático por parada omitida
+✅ Cumplimiento del criterio de la rúbrica: recorrido real con resultado de INCUMPLIMIENTO
+
+## 8. Qué falta para cerrar el criterio de recorridos reales (rúbrica)
+
+⛔ Un recorrido real con resultado CUMPLE (todas las paradas visitadas, puntual, sin desvío)
+   Actualmente los recorridos no simulados son:
+   - VJ/2026/00001: cancelado, prueba funcional con curl
+   - VJ/2026/00002: borrador, sin completar
+   - VJ/2026/00078: programado, sin iniciar
+   - VJ/2026/00080: completado, INCUMPLE (Jorge-prueba 1)
+   - VJ/2026/00083: completado, INCUMPLE (Erick, 29/11) — evidencia GPS + finalización automática
