@@ -1,0 +1,18 @@
+{
+    "name": "SGM-TB · Buses universitarios",
+    "short_name": "SGM-TB",
+    "description": "Rutas, paradas, horarios y llegada estimada de los buses universitarios en tiempo real.",
+    "lang": "es",
+    "start_url": "./index.html",
+    "scope": "./",
+    "display": "standalone",
+    "orientation": "portrait",
+    "background_color": "#F3F6FA",
+    "theme_color": "#0B2A4A",
+    "icons": [
+        {"src": "icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+        {"src": "icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+        {"src": "icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+        {"src": "icono.svg", "sizes": "any", "type": "image/svg+xml"}
+    ]
+}

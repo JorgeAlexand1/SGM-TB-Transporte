@@ -11,6 +11,7 @@ from odoo import http
 from odoo.http import request
 
 CABECERAS = [('Cache-Control', 'no-store'), ('X-Robots-Tag', 'noindex, nofollow')]
+URL_APP = '/transporte_ui/static/app/index.html'
 
 
 class ConsultaPublica(http.Controller):
@@ -23,6 +24,12 @@ class ConsultaPublica(http.Controller):
         respuesta = request.render('transporte_ui.consulta_publica', {'datos': self._datos()})
         respuesta.headers.update(dict(CABECERAS))
         return respuesta
+
+    @http.route(['/app', '/transporte/app'], type='http', auth='public', methods=['GET'])
+    def app_movil(self, **kwargs):
+        """Enlace corto a la app pública instalable (PWA). Sus archivos son estáticos y usan los mismos datos
+        de solo lectura de /transporte/consulta/datos: no expone nada nuevo."""
+        return request.redirect(URL_APP, local=True)
 
     @http.route('/transporte/consulta/datos', type='http', auth='public', methods=['GET'])
     def consulta_datos(self, **kwargs):
