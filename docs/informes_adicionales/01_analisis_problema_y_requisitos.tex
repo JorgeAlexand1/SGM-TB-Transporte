@@ -1,0 +1,1153 @@
+\documentclass{article}
+
+\usepackage[spanish]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[letterpaper,top=2cm,bottom=5cm,left=3cm,right=3cm,marginparwidth=1.75cm]{geometry}
+
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{placeins}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[colorlinks=true, allcolors=blue]{hyperref}
+\usepackage{amssymb,stackengine}
+\usepackage{fancyhdr}
+\usepackage{multicol}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    keywordstyle=\color{blue!70!black},
+    commentstyle=\color{green!45!black},
+    stringstyle=\color{orange!65!black},
+    showstringspaces=false,
+    literate=
+        {á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+        {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+        {ñ}{{\~n}}1 {Ñ}{{\~N}}1 {ü}{{\"u}}1 {Ü}{{\"U}}1
+        {¿}{{?`}}1 {¡}{{!`}}1 {–}{{--}}1 {—}{{---}}1
+}
+
+\pagestyle{fancy}
+\setlength{\parindent}{0pt}
+\newcommand{\checkedbox}{\stackinset{c}{0pt}{c}{0pt}{\checkmark}{$\square$}}
+
+\fancyhf{}
+\setlength{\headheight}{70pt}
+
+\fancyhead[C]{%
+    \begin{minipage}[c]{2.5cm}
+        \centering
+        \includegraphics[width=2.2cm]{imagenes/uta.png}
+    \end{minipage}%
+    \hfill
+    \begin{minipage}[c]{8cm}
+        \centering
+        \small {\textbf{UNIVERSIDAD TÉCNICA DE AMBATO}} \\[0.1cm]
+        \scriptsize \textit{FACULTAD DE INGENIERÍA EN SISTEMAS, ELECTRÓNICA E INDUSTRIAL} \\[0.1cm]
+        \scriptsize \textbf{PERIODO ACADÉMICO: ENERO - JULIO 2026}
+    \end{minipage}%
+    \hfill
+    \begin{minipage}[c]{2.5cm}
+        \centering
+        \includegraphics[width=2.2cm]{imagenes/fisei.png}
+    \end{minipage}%
+}
+
+\begin{document}
+
+\begin{center}
+    {\large \textbf{TAREA DE INVESTIGACIÓN — INFORME 01}} \\
+\end{center}
+
+\section{Portada}
+
+\begin{flushleft}
+\begin{tabular}{ l l }
+    \textbf{Alumnos participantes:} & Aguilar Erick \\
+    & Falcon Alejandro \\
+    & Mariño Jaim \\
+    & Sailema Jorge \\
+    \textbf{Carrera:} & Software \\
+    \textbf{Nivel y Paralelo:} & 7mo - A \\
+    \textbf{Asignatura:} & Gestión de Calidad del Software \\
+    \textbf{Docente:} & Ing. Alex Maigua Mg. \\
+    \textbf{Tema:} & Análisis del problema y especificación de requisitos del sistema SGM-TB \\
+\end{tabular}
+\end{flushleft}
+
+%------------------------------------------------
+
+\section{Objetivos}
+
+\subsection{Objetivo General}
+
+Formular de manera exhaustiva, verificable y trazable el análisis del problema operativo y la especificación completa de requisitos funcionales, no funcionales y criterios de aceptación del Sistema de Gestión y Monitoreo del Transporte en Buses Universitarios (SGM-TB), garantizando su alineación con los estándares IEEE Std 830, ISO/IEC/IEEE 29148 e ISO/IEC 25010 y su verificación directa mediante la matriz de casos de prueba del proyecto.
+
+\subsection{Objetivos Específicos}
+
+\begin{itemize}
+    \item Diagnosticar las nueve problemáticas operativas y de calidad de datos que afectan al monitoreo del transporte universitario, vinculando cada necesidad detectada con una respuesta arquitectónica y algorítmica concreta en Odoo 16 y Traccar.
+    \item Caracterizar formalmente a los actores, roles de seguridad, restricciones operativas y supuestos del dominio mediante control de acceso basado en roles (RBAC).
+    \item Especificar los veintidós requisitos funcionales (\texttt{RF-01} a \texttt{RF-22}) con prioridad, reglas de negocio, umbrales matemáticos, criterios de aceptación medibles y enlace directo a pruebas automatizadas (\texttt{CP-01} a \texttt{CP-27}).
+    \item Definir los doce requisitos no funcionales (\texttt{RNF-01} a \texttt{RNF-12}) mapeados a las características y subcaracterísticas del modelo de calidad ISO/IEC 25010, incorporando métricas cuantitativas de latencia, cobertura, integridad y seguridad.
+    \item Establecer la matriz completa de trazabilidad bidireccional entre necesidades del problema, requisitos funcionales/no funcionales, módulos de implementación (\texttt{transporte\_core}, \texttt{transporte\_gps\_traccar}, \texttt{transporte\_calidad}, \texttt{transporte\_ui}) y evidencias de verificación.
+\end{itemize}
+
+%------------------------------------------------
+
+\section{Introducción}
+
+La gestión del transporte universitario exige visibilidad continua sobre la ubicación de las unidades, cumplimiento estricto de frecuencias y horarios en paradas georreferenciadas, detección temprana de desviaciones respecto del trazado planificado y generación objetiva de indicadores de servicio \cite{tcrp165}. En ausencia de un sistema integrado de telemetría y evaluación automática, la operación depende de registros manuales o percepciones subjetivas que impiden auditar retrasos, identificar puntos críticos de congestión o medir la confiabilidad del servicio ofrecido a la comunidad estudiantil.
+
+El proyecto \textbf{SGM-TB} (\textit{Sistema de Gestión y Monitoreo del Transporte en Buses}) aborda esta brecha mediante una solución construida sobre \textbf{Odoo 16 Community} \cite{odoo16docs}, \textbf{PostgreSQL 15} \cite{postgresql15}, \textbf{Traccar} \cite{traccar2024} y \textbf{Cloudflare Tunnel} \cite{cloudflare_tunnel}, implementada en cuatro módulos desacoplados (\texttt{transporte\_core}, \texttt{transporte\_gps\_traccar}, \texttt{transporte\_calidad} y \texttt{transporte\_ui}) sobre la base de datos \texttt{transporte\_universitario\_gc}. Para que el diseño, la implementación y las pruebas respondan a criterios de ingeniería de software de alta calidad, la fase inicial del ciclo de vida debe producir una especificación de requisitos libre de ambigüedades, verificable, consistente y trazable \cite{ieee830, iso29148}.
+
+De acuerdo con la rúbrica de evaluación del proyecto (Criterio 1: \textit{Análisis del problema y requisitos}, ponderación 10/100), alcanzar la calificación máxima exige: (i) identificar correctamente todas las necesidades del contexto operativo, (ii) definir requisitos funcionales y no funcionales medibles, y (iii) establecer criterios de aceptación objetivos y comprobables. El presente informe documenta en profundidad dicho levantamiento de requisitos, detallando las necesidades identificadas en \texttt{docs/REQUISITOS.md}, la taxonomía de actores, las reglas de validación y negocio en los modelos de Odoo y en las librerías puras (\texttt{lib/reglas.py}, \texttt{lib/geo\_utils.py}), la matriz completa de requisitos funcionales (\texttt{RF-01}--\texttt{RF-22}) y no funcionales (\texttt{RNF-01}--\texttt{RNF-12}), y su trazabilidad completa hacia los casos de prueba (\texttt{CP-01}--\texttt{CP-27}).
+
+%------------------------------------------------
+
+\section{Desarrollo}
+
+\subsection{Contexto Operativo y Metodología de Ingeniería de Requisitos}
+
+El levantamiento y formalización de requisitos del sistema SGM-TB siguió las prácticas recomendadas por \cite{sommerville2016} y \cite{pressman2020}, estructuradas en cuatro actividades iterativas:
+
+\begin{enumerate}
+    \item \textbf{Elicitación y análisis del problema:} descomposición de las necesidades del enunciado del proyecto final de Gestión de Calidad del Software (actividades A1--A10) en brechas operativas y técnicas concretas.
+    \item \textbf{Especificación formal:} redacción de cada requisito con identificador único (\texttt{RF-XX} o \texttt{RNF-XX}), prioridad (\textbf{A}: imprescindible para la evaluación; \textbf{M}: deseable/complementario), descripción inequívoca y criterios de aceptación cuantitativos.
+    \item \textbf{Validación contra el estándar ISO/IEC/IEEE 29148:} verificación de que ningún requisito contenga términos vagos (como «rápido», «seguro» o «adecuado») sin un umbral medible asociado (por ejemplo, $< 3\text{ s}$ con 60 recorridos y 8\,664 posiciones, cobertura de ramas $\ge 90\%$, exactitud $\ge 99\%$, HTTP 401 ante token inválido).
+    \item \textbf{Trazabilidad hacia arquitectura y pruebas:} vinculación explícita de cada requisito con sus modelos ORM, funciones puras en \texttt{lib/}, casos de prueba en \texttt{docs/PLAN\_PRUEBAS.md} y métricas de calidad del producto en ISO/IEC 25010 \cite{iso25010}.
+\end{enumerate}
+
+\subsection{Diagnóstico Detallado del Problema}
+
+El análisis de la situación problemática inicial reveló nueve deficiencias estructurales en la gestión del transporte universitario sin soporte telemático automatizado. La Tabla~\ref{tab:diagnostico_problema} sintetiza la correspondencia directa entre cada necesidad detectada y la solución diseñada en SGM-TB.
+
+\begin{table}[H]
+\centering
+\caption{Correspondencia entre necesidades detectadas del problema y respuesta del sistema SGM-TB.}
+\label{tab:diagnostico_problema}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.8cm} X X}
+\toprule
+Necesidad detectada & Impacto operativo sin SGM-TB & Respuesta implementada en SGM-TB \\
+\midrule
+Desconocimiento de la ubicación de los buses & Imposibilidad de saber dónde circula cada unidad o si la señal está activa. & Sincronización incremental Traccar $\rightarrow$ Odoo (cron cada 1 min + webhook en tiempo real), mapa Leaflet de buses, pantalla \textit{En vivo} y semáforo de señal (\texttt{con\_senal} / \texttt{sin\_senal}). \\
+\addlinespace
+Falta de verificación de rutas y horarios & Incumplimientos invisibles de recorridos asignados y secuencias de paradas. & Evaluación automática de cada viaje (\texttt{transporte.viaje}) contra sus paradas congeladas, horarios planificados y corredor geográfico de la ruta. \\
+\addlinespace
+Retrasos no cuantificados en paradas & Percepción subjetiva de demoras y afectación a estudiantes en espera. & Cálculo exacto del retraso por parada ($\text{llegada\_real} - \text{hora\_programada}$) con tolerancia configurable (\SI{5}{min} de retraso y \SI{2}{min} de adelanto). \\
+\addlinespace
+Desviaciones del recorrido oficial & Cambios arbitrarios de trazado sin evidencia objetiva ni registro de magnitud. & Cálculo geodésico de distancia mínima de cada posición GPS al trazado de referencia (\texttt{ancho\_corredor\_m}, defecto \SI{150}{m}) exigiendo racha consecutiva. \\
+\addlinespace
+Ausencia de historial auditado & Pérdida de trazabilidad histórica de despachos, paradas atendidas y eventos. & Persistencia relacional en PostgreSQL 15 de posiciones (\texttt{transporte.gps.posicion}), viajes, instantáneas de paradas e incidencias con chatter. \\
+\addlinespace
+Sin detección automática de incumplimientos & Revisión manual lenta y propensa a omisiones en la auditoría del servicio. & Motor de 9 reglas automáticas en \texttt{lib/reglas.py} que genera y actualiza incidencias idempotentes en \texttt{transporte.incidencia}. \\
+\addlinespace
+Falta de contraste tiempo estimado vs. real & Planes de horario desactualizados respecto de la velocidad real del tráfico urbano. & Cálculo de \texttt{duracion\_real\_min} frente a \texttt{duracion\_estimada\_min} y agregación de tiempos promedio por ruta y periodo. \\
+\addlinespace
+Ausencia de métricas de calidad de servicio & Carencia de indicadores para toma de decisiones, Pareto y mejora continua. & Cálculo en vivo de 8 KPIs de transporte y 4 KPIs de calidad del software desde la BD (\texttt{transporte.calidad.dashboard}). \\
+\addlinespace
+Datos GPS inconsistentes o duplicados & Posiciones nulas $(0,0)$, duplicados en reintentos o pérdida de paquetes sin control. & Restricción \texttt{UNIQUE(traccar\_position\_id)} con \textit{savepoint}, marcado \texttt{valida=False}, detección de señal desactualizada y verificación de exactitud contra Traccar. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Análisis de Causas Raíz de las Problemáticas Operativas}
+
+Cada brecha de la Tabla~\ref{tab:diagnostico_problema} responde a factores técnicos específicos que condicionaron las decisiones de diseño:
+
+\begin{itemize}
+    \item \textbf{Volatilidad de la conectividad móvil:} en un entorno universitario sin infraestructura de hardware dedicada en los buses, la telemetría proviene de teléfonos inteligentes con \textit{Traccar Client} sobre redes 4G/5G comerciales. Las redes móviles presentan latencia variable, cambios de celda, zonas de sombra y restricciones de IP pública en la PC servidor. Esto obligó a incorporar Cloudflare Tunnel (\texttt{RNF-11}) y manejo tolerante a huecos de señal (\texttt{RF-15}).
+    \item \textbf{Discrepancia entre frecuencia de muestreo y tamaño de parada:} las paradas urbanas tienen radios de detección típicos entre \SI{30}{m} y \SI{50}{m}, mientras que el intervalo por defecto de Traccar Client es de \SI{300}{s}. A una velocidad urbana de \SI{20}{km/h}, un bus recorre \SI{1667}{m} en \SI{300}{s} y \SI{667}{m} en \SI{120}{s}, lo que provoca que ninguna muestra puntual caiga dentro del radio de la parada. Esta constatación fundamentó el requisito \texttt{RF-10} con geocerca de tramo interpolado.
+    \item \textbf{Necesidad de separación entre datos reales y simulados:} para validar escenarios de falla sin falsificar telemetría de campo, el sistema debía soportar simulación controlada de recorridos (\texttt{RF-21}) sin contaminar las métricas reales (\texttt{RNF-12}).
+    \item \textbf{Inmutabilidad histórica frente a cambios de catálogo:} si un administrador edita los tiempos o paradas de una ruta (\texttt{transporte.ruta}), los viajes ya programados o completados no deben mutar retroactivamente (\texttt{RF-05}).
+\end{itemize}
+
+\subsection{Actores, Roles y Alcance del Sistema}
+
+El sistema delimita claramente las responsabilidades humanas y de componentes externos mediante un esquema de control de acceso basado en roles (RBAC) definido en \texttt{addons/transporte\_core/security/transporte\_security.xml} y extendido por los módulos superiores.
+
+\begin{table}[H]
+\centering
+\caption{Caracterización de actores, perfiles de acceso y responsabilidades en SGM-TB.}
+\label{tab:actores}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.4cm} p{3.5cm} X}
+\toprule
+Actor / Rol & Identificador técnico & Responsabilidades y límites de autorización \\
+\midrule
+Administrador de Operaciones & \texttt{group\_transporte\_manager} & Acceso CRUD completo a paradas, rutas, flota, conductores, despachos, tolerancias, simulador de recorridos e incidencias (excepto eliminación manual de incidencias automáticas). \\
+\addlinespace
+Usuario / Consulta & \texttt{group\_transporte\_user} & Lectura de rutas, paradas, buses, conductores, viajes, dashboard, mapa de rutas e pantalla \textit{En vivo}. Puede registrar llegada manual en paradas y consultar incidencias; recibe \texttt{AccessError} si intenta crear incidencias o alterar trazados de referencia. \\
+\addlinespace
+Conductor (Dispositivo Móvil) & \textit{Traccar Client} (OsmAnd) & Opera el teléfono asignado al bus (\texttt{sgmtb-bus01}, \texttt{sgmtb-bus02}) con datos móviles activos; envía tramas periódicas cada \SI{30}{s} por HTTPS hacia el túnel de Cloudflare. \\
+\addlinespace
+Traccar Server (Sistema Externo) & \texttt{traccar\_server} (v6.17.0) & Recibe tramas OsmAnd en el puerto \texttt{5055}, persiste posiciones y dispositivos en su base de datos interna y expone la API REST (\texttt{:8082}) y reenvío \textit{forward JSON}. \\
+\addlinespace
+Planificador Automático (Cron) & \texttt{ir.cron} (Odoo) & Ejecuta cada \SI{1}{min} la sincronización incremental con Traccar y actualización de señal, y cada \SI{5}{min} la reevaluación automática de viajes en curso. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Especificación Detallada de Requisitos Funcionales (\texttt{RF-01} a \texttt{RF-22})}
+
+Los veintidós requisitos funcionales abarcan cuatro dominios funcionales: gestión operativa base (\texttt{RF-01}--\texttt{RF-06}), telemetría e integración GPS (\texttt{RF-07}--\texttt{RF-10}), reglas automáticas de evaluación e incidencias (\texttt{RF-11}--\texttt{RF-16}, \texttt{RF-22}) y analítica, visualización y simulación (\texttt{RF-17}--\texttt{RF-21}). A continuación se presenta la especificación completa y verificable en la Tabla~\ref{tab:requisitos_funcionales}.
+
+\begin{longtable}{>{\bfseries}p{1.2cm} p{2.7cm} c p{5.8cm} p{2.2cm}}
+\caption{Especificación integral de Requisitos Funcionales del sistema SGM-TB.} \label{tab:requisitos_funcionales} \\
+\toprule
+ID & Requisito & Prio. & Criterios de aceptación medibles & Verificación \\
+\midrule
+\endfirsthead
+\toprule
+ID & Requisito & Prio. & Criterios de aceptación medibles & Verificación \\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+RF-01 & Gestión de vehículos (\texttt{fleet.vehicle}) & A &
+(1) Registrar buses con placa, tipo (\texttt{urbano}, \texttt{padron}, \texttt{articulado}, \texttt{microbus}), capacidad de sentados/de pie y estado operativo. (2) Rechazar con \texttt{ValidationError} toda capacidad negativa o capacidad total $\le 0$ cuando \texttt{es\_bus\_pasajeros=True}. (3) Solo buses en estado \texttt{disponible} pueden programarse en un viaje. (4) Mínimo 2 buses operativos registrados. &
+\texttt{CP-01}, tests \texttt{transporte\_core} \\
+\addlinespace
+
+RF-02 & Asociación bus $\leftrightarrow$ dispositivo GPS & A &
+(1) Cada bus almacena \texttt{traccar\_device\_id} entero correspondiente al ID interno numérico de Traccar ($0 =$ sin GPS). (2) Restricción SQL de exclusión (\texttt{EXCLUDE WHERE traccar\_device\_id > 0}) impide asignar el mismo dispositivo a dos buses simultáneamente. (3) Valores negativos rechazados por restricción de modelo. &
+tests \texttt{transporte\_gps\_traccar} \\
+\addlinespace
+
+RF-03 & Administración de múltiples rutas & A &
+(1) Registrar rutas en \texttt{transporte.ruta} con código único (insensible a mayúsculas/espacios), nombre, tipo, tiempo estimado ($\ge 0$) y distancia estimada ($\ge 0$). (2) Origen y destino computados automáticamente desde la primera y última parada por secuencia. (3) Botón \textit{Sugerir por paradas} calcula suma Haversine entre paradas. (4) Mínimo 3 rutas activas configuradas. &
+\texttt{CP-02}, \texttt{TestRutaYConfiguracion} \\
+\addlinespace
+
+RF-04 & Registro de paradas (puntos de control) & A &
+(1) Registrar paradas en \texttt{transporte.parada} con código único, coordenadas WGS84 y \texttt{radio\_deteccion} en metros. (2) Restricciones de dominio: $\text{latitud} \in [-90, 90]$, $\text{longitud} \in [-180, 180]$ y $\text{radio\_deteccion} > 0\text{ m}$. (3) Mínimo 4 paradas ordenadas por ruta. &
+\texttt{CP-03}, tests \texttt{transporte\_core} \\
+\addlinespace
+
+RF-05 & Horarios programados e instantáneas & A &
+(1) Cada línea de \texttt{transporte.ruta.parada} define \texttt{secuencia} y \texttt{tiempo\_desde\_origen\_min}. (2) Al ejecutar \texttt{action\_programar()}, se generan filas en \texttt{transporte.viaje.parada} con $\text{hora\_planificada} = \text{hora\_salida\_planificada} + \Delta t_{\text{origen}}$. (3) Modificar la ruta posteriormente no altera las horas ni paradas de viajes ya programados o completados. &
+tests \texttt{transporte\_core} \\
+\addlinespace
+
+RF-06 & Asignación y despacho de recorridos & A &
+(1) Despacho en \texttt{transporte.viaje} asignando ruta, bus, conductor, fecha y ventana horaria ($\text{llegada} > \text{salida}$). (2) Un mismo bus puede operar distintas rutas en horarios disjuntos. (3) Se rechaza con \texttt{ValidationError} el solapamiento horario de bus o conductor, licencia vencida o ruta sin paradas. &
+\texttt{CP-04}, tests \texttt{transporte\_core} \\
+\addlinespace
+
+RF-07 & Seguimiento GPS sin duplicados & A &
+(1) Sincronizar posiciones vía API REST (\texttt{GET /api/positions}) con solape de 1 min y vía webhook (\texttt{POST /api/v1/traccar/webhook}). (2) 3 sincronizaciones consecutivas con las mismas tramas producen 0 duplicados gracias a \texttt{UNIQUE(traccar\_position\_id)}. (3) Webhook sin Bearer válido responde HTTP 401. (4) Posiciones con \texttt{valid=false}, $(0,0)$ o fuera de rango se guardan con \texttt{valida=False} sin mover el bus. &
+\texttt{CP-14}, \texttt{CP-24}, \texttt{test\_gps\_integracion} \\
+\addlinespace
+
+RF-08 & Última posición y estado de señal & A &
+(1) El bus actualiza \texttt{ultima\_posicion\_id} exclusivamente con posiciones reales (\texttt{simulado=False}) y válidas (\texttt{valida=True}). (2) Si no existen posiciones válidas, \texttt{estado\_senal = sin\_datos}. (3) Si $(\text{ahora} - \text{ultima\_fecha}) > N\text{ min}$ (defecto 5 min), pasa automáticamente a \texttt{sin\_senal}. &
+tests \texttt{transporte\_gps\_traccar} \\
+\addlinespace
+
+RF-09 & Historial de posiciones y recorridos & A &
+(1) Toda posición se almacena ligada a \texttt{vehicle\_id} en \texttt{transporte.gps.posicion}. (2) Si el bus tiene un viaje en estado \texttt{in\_progress} y $\text{fecha\_gps} \ge \text{hora\_salida\_real}$, la posición se vincula a \texttt{viaje\_id}. (3) Viajes finalizados conservan íntegramente su historial de posiciones y trazado. &
+\texttt{CP-24}, tests \texttt{transporte\_gps\_traccar} \\
+\addlinespace
+
+RF-10 & Detección automática de paradas por geocerca & A &
+(1) En modo \texttt{punto}, marca atendida la parada cuando $d_{\text{Haversine}}(\text{pos}, \text{parada}) \le \text{radio\_deteccion}$. (2) En modo \texttt{segmento} (defecto), marca atendida también si el segmento entre dos muestras consecutivas cruza el círculo de radio $r$, interpolando la hora del punto más cercano. (3) No interpola huecos $> \SI{360}{s}$. (4) Registra \texttt{metodo\_registro = 'gps'}. &
+\texttt{CP-12}, \texttt{CP-24}, pytest \texttt{geo\_utils} \\
+\addlinespace
+
+RF-11 & Detección de retrasos (salida, parada y llegada) & A &
+(1) Calcula $\text{retraso\_min} = (\text{llegada\_real} - \text{hora\_planificada})/60$. (2) Caso de referencia: programada 08:15, tolerancia 5 min, llegada 08:23 $\rightarrow$ retraso \SI{8,0}{min}, clasificación \texttt{atrasada}, incidencia \textit{Retraso en parada} y viaje \textit{Incumple}. (3) Límites inclusivos: exactamente $+5{,}0\text{ min}$ o $-2{,}0\text{ min}$ son \texttt{puntual}. (4) Evalúa salida tarde y llegada tarde a destino. &
+\texttt{CP-05}, \texttt{CP-06}, pytest \texttt{reglas} \\
+\addlinespace
+
+RF-12 & Detección de paradas omitidas y viajes incompletos & A &
+(1) Al finalizar el viaje, toda parada sin llegada pasa a \texttt{omitida} y genera incidencia \textit{Parada omitida} (severidad \texttt{alta}). (2) Si no se alcanzó la última parada o el viaje se canceló estando \texttt{in\_progress}, genera \textit{Recorrido incompleto} y no evalúa retraso de llegada a destino. &
+\texttt{CP-07}, \texttt{CP-08}, pytest \texttt{reglas} \\
+\addlinespace
+
+RF-13 & Diferencia tiempo estimado vs. real & A &
+(1) En viajes completos ($\text{duracion\_real\_min}$ y $\text{duracion\_estimada\_min} > 0$), calcula $\Delta t$ y $\%\Delta t$. (2) Genera incidencia \textit{Diferencia de tiempo} (severidad \texttt{media}) únicamente cuando $|\%\Delta t| > \text{tol\_duracion}$ (20\%) \textbf{y} $|\Delta t| > \text{tol\_retraso}$ (5 min). &
+\texttt{CP-09}, pytest \texttt{reglas} \\
+\addlinespace
+
+RF-14 & Detección de desviaciones de corredor & A &
+(1) Calcula distancia mínima punto-segmento de cada posición válida contra \texttt{trazado\_referencia} (o polilínea de paradas). (2) Genera \textit{Desviación de la ruta} solo si existen $\ge N$ posiciones consecutivas (defecto 3) con $d > \text{ancho\_corredor\_m}$ (defecto \SI{150}{m}). (3) Saltos aislados ($< N$) no disparan incidencia. &
+\texttt{CP-10}, pytest \texttt{reglas} \\
+\addlinespace
+
+RF-15 & Detección de pérdida de señal GPS & A &
+(1) En viajes con telemetría (\texttt{tiene\_gps=True}), analiza intervalos entre marcas ordenadas en $[\text{salida\_real}, \text{fin\_ventana}]$, incluyendo bordes inicial y final. (2) Todo hueco $> \text{gap\_senal\_min}$ (defecto \SI{3}{min}) genera \textit{Pérdida de señal GPS}. (3) Es incidencia de calidad de datos: no vuelve incumplido el viaje por sí sola. &
+\texttt{CP-10b}, pytest \texttt{reglas} \\
+\addlinespace
+
+RF-16 & Gestión de incidencias idempotente y trazable & A &
+(1) Reevaluar un viaje múltiples veces conserva una sola incidencia por clave $(\text{tipo}, \text{viaje\_parada\_id})$. (2) Incidencias ya en estado \texttt{en\_atencion}, \texttt{resuelta} o \texttt{descartada} no se eliminan ni sobrescriben al reevaluar. (3) Incidencias automáticas bloquean borrado físico (\texttt{unlink} lanza \texttt{UserError}). &
+\texttt{CP-15}, \texttt{test\_idempotencia\_y\_trazabilidad} \\
+\addlinespace
+
+RF-17 & Generación de métricas en vivo & A &
+(1) Calcula en vivo desde BD 8 KPIs de transporte y 4 KPIs de calidad del software en \texttt{transporte.calidad.dashboard}. (2) Los valores coinciden exactamente con los registros en PostgreSQL y se actualizan inmediatamente al agregar nuevos viajes. (3) Calcula indicadores agregados por ruta. &
+\texttt{CP-11}, \texttt{CP-20}, \texttt{CP-22} \\
+\addlinespace
+
+RF-18 & Dashboard operativo y pantalla En vivo & A &
+(1) Dashboard OWL con 5 pestañas (Resumen, Flota, Rutas, Historial, Software), 3 gráficos Chart.js, fórmulas bajo demanda y filtros por fecha, ruta, bus y origen de datos. (2) Pantalla \textit{Inicio} compacta y pantalla \textit{En vivo} con cuenta regresiva, progreso por tramo e indicador de confianza. &
+\texttt{CP-17}, \texttt{CP-25}, \texttt{CP-26}, \texttt{CP-27} \\
+\addlinespace
+
+RF-19 & Mapas interactivos Leaflet & A &
+(1) Mapa de buses con ubicación actual y estado de señal. (2) Mapa GPS de viaje con polilínea del trazado real y marcadores de paradas coloreados por estado y radio. (3) Mapa de rutas con trazado de referencia y KPIs históricos por línea. (4) Leaflet 1.9.4 embebido localmente sin dependencia de CDN. &
+\texttt{CP-20}, \texttt{CP-25}, tests GPS/UI \\
+\addlinespace
+
+RF-20 & Reportes PDF y vistas analíticas & M &
+(1) Informe QWeb PDF por viaje con datos del despacho, control de paradas, métricas de desvío/duración e incidencias. (2) Vistas Pivot y Graph para análisis multidimensional de viajes e incidencias. &
+\texttt{CP-17} (UI) \\
+\addlinespace
+
+RF-21 & Simulación controlada de recorridos & M &
+(1) Asistente \texttt{transporte.calidad.simulacion} genera el plan de 10 recorridos cubriendo 8 escenarios operativos. (2) Todos los viajes, posiciones (IDs negativos) e incidencias generadas llevan \texttt{simulado=True} y cinta visual «SIMULADO». &
+\texttt{CP-13}, \texttt{CP-17} \\
+\addlinespace
+
+RF-22 & Tolerancias parametrizables y reevaluación & A &
+(1) Configurar en \textit{Ajustes de calidad}: retraso, adelanto, ancho de corredor, consecutivas fuera, hueco de señal y diferencia de duración. (2) Acción \textit{Guardar y reevaluar} recalcula todos los viajes evaluados con las nuevas tolerancias. &
+\texttt{CP-15}, \texttt{res\_config\_settings.py} \\
+\end{longtable}
+
+\subsubsection{Análisis Profundo de Reglas de Negocio Clave}
+
+Para eliminar cualquier ambigüedad en la implementación de los requisitos funcionales, el documento de análisis y el código puro de \texttt{addons/transporte\_calidad/lib/reglas.py} formalizan las fronteras matemáticas de decisión:
+
+\begin{enumerate}
+    \item \textbf{Clasificación de puntualidad en paradas (\texttt{RF-11}):} dado $\Delta t = t_{\text{real}} - t_{\text{plan}}$ en minutos, con tolerancia de retraso $\tau_r > 0$ y de adelanto $\tau_a > 0$:
+    \begin{equation}
+        \text{puntualidad}(\Delta t) =
+        \begin{cases}
+            \text{omitida} & \text{si estado} = \text{omitida} \\
+            \text{atrasada} & \text{si } \Delta t > \tau_r \\
+            \text{adelantada} & \text{si } \Delta t < -\tau_a \\
+            \text{puntual} & \text{si } -\tau_a \le \Delta t \le \tau_r
+        \end{cases}
+    \end{equation}
+    Los límites son estrictamente inclusivos para la puntualidad: con $\tau_r = \SI{5,0}{min}$ y $\tau_a = \SI{2,0}{min}$, un arribo a $+5{,}00\text{ min}$ o $-2{,}00\text{ min}$ se clasifica como \texttt{puntual}, mientras que $+5{,}01\text{ min}$ o $-2{,}01\text{ min}$ dispara incidencia.
+
+    \item \textbf{Escala de severidad de retrasos (\texttt{RF-11}):} para todo retraso $\Delta t > \tau_r$:
+    \begin{equation}
+        \text{severidad}(\Delta t, \tau_r) =
+        \begin{cases}
+            \text{media} & \text{si } \Delta t \le 2\,\tau_r \\
+            \text{alta} & \text{si } 2\,\tau_r < \Delta t \le 4\,\tau_r \\
+            \text{critica} & \text{si } \Delta t > 4\,\tau_r
+        \end{cases}
+    \end{equation}
+
+    \item \textbf{Condición compuesta de diferencia de tiempo (\texttt{RF-13}):} la regla exige doble condición simultánea para evitar falsas alarmas en recorridos muy cortos donde una variación de 1 o 2 minutos supera el porcentaje límite:
+    \begin{equation}
+        \text{dispara\_diferencia\_tiempo} \iff \text{completo} \land \left(\left|\frac{D_{\text{real}} - D_{\text{est}}}{D_{\text{est}}}\right|\cdot 100 > \tau_{\text{dur}}\right) \land \left(|D_{\text{real}} - D_{\text{est}}| > \tau_r\right)
+    \end{equation}
+
+    \item \textbf{Veredicto global del viaje (\texttt{RF-11}--\texttt{RF-15}):} un viaje finalizado obtiene \texttt{cumple\_ruta = True} si y solo si alcanza el destino (\texttt{completo}), registra 0 paradas omitidas y 0 tramos de desviación; obtiene \texttt{puntual = True} si es completo, sin paradas atrasadas ni adelantadas y sin retraso en la llegada a destino. El resultado global es \texttt{cumple} únicamente cuando $\text{cumple\_ruta} \land \text{puntual}$.
+\end{enumerate}
+
+\subsection{Especificación Detallada de Requisitos No Funcionales (\texttt{RNF-01} a \texttt{RNF-12})}
+
+Cada requisito no funcional está directamente vinculado a una característica y subcaracterística de la norma internacional ISO/IEC 25010 \cite{iso25010}, garantizando que los atributos de calidad interna y externa sean cuantificables y auditables.
+
+\begin{longtable}{>{\bfseries}p{1.3cm} p{3.1cm} p{2.7cm} p{4.6cm} p{2.3cm}}
+\caption{Especificación de Requisitos No Funcionales alineados a ISO/IEC 25010.} \label{tab:requisitos_no_funcionales} \\
+\toprule
+ID & Característica ISO/IEC 25010 & Requisito & Criterio de aceptación medible & Verificación \\
+\midrule
+\endfirsthead
+\toprule
+ID & Característica ISO/IEC 25010 & Requisito & Criterio de aceptación medible & Verificación \\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+RNF-01 & Seguridad -- Confidencialidad & Control de acceso por roles (RBAC) & El rol \textit{Usuario / Consulta} posee solo acceso de lectura en catálogos, flota y dashboard; cualquier intento de crear incidencias o editar trazados lanza \texttt{AccessError}. & \texttt{CP-18}, \texttt{CP-21}, \texttt{CP-23} \\
+\addlinespace
+
+RNF-02 & Seguridad -- Autenticidad & Autenticación de webhook en tiempo constante & Peticiones a \texttt{/api/v1/traccar/webhook} sin cabecera \texttt{Authorization: Bearer <secreto>} válida devuelven HTTP 401. Comparación mediante \texttt{hmac.compare\_digest} \cite{rfc2104, rfc6750}. & tests \texttt{transporte\_gps\_traccar} \\
+\addlinespace
+
+RNF-03 & Eficiencia de desempeño -- Comportamiento temporal & Tiempo de respuesta acotado & Consultas de recorridos, trazado de mapa y cálculo de métricas del dashboard responden en $< \SI{3000}{ms}$ con 60 recorridos y $\sim 8\,664$ posiciones GPS. & \texttt{CP-16}, \texttt{prueba\_rendimiento.py} \\
+\addlinespace
+
+RNF-04 & Fiabilidad -- Integridad de datos & Idempotencia y concurrencia sin duplicados & Índice \texttt{UNIQUE(traccar\_position\_id)} en PostgreSQL; inserción envuelta en \texttt{savepoint} para que colisiones simultáneas cron/webhook no aborten la transacción. & \texttt{CP-14}, \texttt{gps\_posicion.py} \\
+\addlinespace
+
+RNF-05 & Fiabilidad -- Tolerancia a fallos & Degradación elegante ante caída de Traccar & Errores de red, timeout o HTTP $\ne 200$ de Traccar quedan registrados en \texttt{transporte.gps.sync.log.error} sin interrumpir el cron ni bloquear la operación manual en Odoo. & tests \texttt{transporte\_gps\_traccar} \\
+\addlinespace
+
+RNF-06 & Adecuación funcional -- Corrección / Exactitud & Fidelidad de telemetría Traccar $\leftrightarrow$ Odoo & Verificación automática \texttt{verificar\_exactitud\_sync()} compara latitud y longitud (tolerancia $10^{-6}$ grados), fecha UTC y velocidad; umbral objetivo $\ge 99\%$. & \texttt{CP-19}, \texttt{CP-24} \\
+\addlinespace
+
+RNF-07 & Mantenibilidad -- Modularidad & Dependencias unidireccionales y lógica pura & Grafo acíclico de 4 módulos: \texttt{transporte\_core} no importa ni conoce módulos superiores; reglas matemáticas aisladas en \texttt{lib/} sin dependencias del ORM de Odoo. & Revisión arquitectónica, SonarQube \\
+\addlinespace
+
+RNF-08 & Mantenibilidad -- Capacidad de prueba & Cobertura y automatización reproducible & Cobertura de ramas en lógica pura (\texttt{lib/}) $\ge 90\%$ con \texttt{pytest-cov}; 0 fallos y 0 pruebas saltadas al ejecutar \texttt{scripts/ejecutar\_pruebas.sh}. & \texttt{ejecutar\_pruebas.sh}, \texttt{CP-01}--\texttt{CP-27} \\
+\addlinespace
+
+RNF-09 & Seguridad -- Gestión de secretos & Cero credenciales versionadas & Contraseñas de PostgreSQL, Odoo, Traccar y tokens residen únicamente en \texttt{.env}, \texttt{config/odoo.conf}, \texttt{*.local} (ignorados en \texttt{.gitignore}) o en \texttt{ir.config\_parameter}. & Auditoría Git, \texttt{sonar-project.properties} \\
+\addlinespace
+
+RNF-10 & Portabilidad -- Instalabilidad & Despliegue contenedorizado reproducible & Levantar la pila completa con \texttt{docker compose up -d} e instalar \texttt{transporte\_ui} arrastra los 4 módulos y deja el servicio operativo en puerto \texttt{8070}/\texttt{8082}/\texttt{5055}. & \texttt{GUIA\_INSTALACION.md}, \texttt{DESPLIEGUE\_EQUIPO.md} \\
+\addlinespace
+
+RNF-11 & Compatibilidad -- Interoperabilidad & Estándar OsmAnd y túnel HTTPS & \textit{Traccar Client} transmite por datos móviles mediante protocolo HTTP OsmAnd encapsulado en TLS 443 por Cloudflare Tunnel hacia \texttt{traccar:5055}. & \texttt{GUIA\_CLOUDFLARE.md}, \texttt{PASOS\_TRACCAR.md} \\
+\addlinespace
+
+RNF-12 & Usabilidad -- Reconocibilidad & Transparencia entre datos reales y simulados & Todo registro simulado exhibe cinta/insignia «SIMULADO», aviso explícito en \textit{Inicio}, conteo separado y filtro «Solo reales» en el dashboard. & \texttt{CP-17}, \texttt{CP-22} \\
+\end{longtable}
+
+\subsection{Restricciones Operativas y Supuestos de Diseño}
+
+De acuerdo con la sección 4 de \texttt{docs/REQUISITOS.md}, la especificación delimita explícitamente cuatro restricciones y supuestos fundamentales que gobiernan la interpretación de los resultados:
+
+\begin{enumerate}
+    \item \textbf{Emulación de unidades mediante teléfonos móviles:} al no disponerse de hardware AVL embarcado en buses institucionales ni de una dirección IP pública estática en el servidor de pruebas, los teléfonos inteligentes ejecutando \textit{Traccar Client} sobre datos móviles representan a las unidades físicas, y la exposición segura hacia Internet se resuelve mediante Cloudflare Tunnel (\texttt{cloudflared\_gps}).
+    \item \textbf{Gestión de zonas horarias (UTC vs. hora local):} Odoo persiste todo campo \texttt{Datetime} en tiempo universal coordinado (UTC) dentro de PostgreSQL y realiza la conversión visual según el perfil del usuario (\texttt{America/Guayaquil}, UTC$-$5). Por ello, toda comparación temporal interna en \texttt{lib/reglas.py} y \texttt{lib/traccar\_parser.py} opera sobre \texttt{datetime} ingenuos en UTC, evitando desplazamientos de 5 horas en retrasos o en la evaluación de paradas.
+    \item \textbf{Alcance condicional de reglas telemáticas:} las reglas de desviación de corredor (\texttt{RF-14}) y pérdida de señal (\texttt{RF-15}) se aplican únicamente cuando el vehículo dispone de telemetría GPS asociada (\texttt{tiene\_gps = True}). Un viaje gestionado completamente en modo manual se evalúa exclusivamente sobre cumplimiento de horarios y registro manual de paradas, garantizando la operatividad autónoma de \texttt{transporte\_core}.
+    \item \textbf{Naturaleza analítica de la pérdida de señal:} una interrupción de reportes GPS (\textit{Pérdida de señal GPS}) constituye una incidencia de \textit{calidad del dato telemático}, no una falta operativa imputable automáticamente al recorrido; por tanto, se registra en el historial y alimenta los gráficos de Pareto, pero no transforma por sí sola un viaje puntual en \textit{Incumple} (decisión documentada tras la corrección del defecto \texttt{D-06}).
+\end{enumerate}
+
+\subsection{Matriz de Trazabilidad Completa: Necesidad -- Requisito -- Módulo -- Prueba}
+
+La Tabla~\ref{tab:trazabilidad_completa} consolida la trazabilidad integral del sistema SGM-TB, demostrando que no existen requisitos huérfanos sin implementación ni código funcional sin requisito ni validación.
+
+\begin{longtable}{p{1.2cm} p{3.5cm} p{3.5cm} p{3.4cm} p{2.4cm}}
+\caption{Matriz de trazabilidad bidireccional entre requisitos, artefactos de código y verificación.} \label{tab:trazabilidad_completa} \\
+\toprule
+Req. & Necesidad origen & Módulo / Archivo principal & Modelo / Función clave & Caso de prueba \\
+\midrule
+\endfirsthead
+\toprule
+Req. & Necesidad origen & Módulo / Archivo principal & Modelo / Función clave & Caso de prueba \\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+RF-01 & Inventario confiable de flota & \texttt{transporte\_core/models/fleet\_vehicle.py} & \texttt{fleet.vehicle}, \texttt{\_check\_capacidad} & CP-01 \\
+RF-02 & Identificación inequívoca de GPS & \texttt{transporte\_gps\_traccar/models/fleet\_vehicle.py} & \texttt{traccar\_device\_id}, \texttt{EXCLUDE} & tests GPS \\
+RF-03 & Definición formal de líneas & \texttt{transporte\_core/models/transporte\_ruta.py} & \texttt{transporte.ruta}, \texttt{action\_sugerir\_distancia} & CP-02 \\
+RF-04 & Puntos de control georreferenciados & \texttt{transporte\_core/models/transporte\_parada.py} & \texttt{transporte.parada}, \texttt{radio\_deteccion} & CP-03 \\
+RF-05 & Integridad de horarios históricos & \texttt{transporte\_core/models/transporte\_viaje.py} & \texttt{action\_programar()}, \texttt{transporte.viaje.parada} & tests core \\
+RF-06 & Control de asignaciones y licencias & \texttt{transporte\_core/models/transporte\_viaje.py} & \texttt{\_check\_conflictos\_horarios} & CP-04 \\
+RF-07 & Ingesta telemática sin duplicados & \texttt{transporte\_gps\_traccar/models/gps\_posicion.py} & \texttt{registrar\_posiciones()}, \texttt{webhook()} & CP-14, CP-24 \\
+RF-08 & Monitoreo de frescura de señal & \texttt{transporte\_gps\_traccar/lib/geo\_utils.py} & \texttt{senal\_desactualizada()} & tests GPS \\
+RF-09 & Persistencia de historial por viaje & \texttt{transporte\_gps\_traccar/models/fleet\_vehicle.py} & \texttt{\_procesar\_posiciones\_nuevas()} & CP-24 \\
+RF-10 & Detección automática de paradas & \texttt{transporte\_gps\_traccar/lib/geo\_utils.py} & \texttt{paso\_por\_radio()}, \texttt{proyeccion\_en\_segmento} & CP-12, CP-24 \\
+RF-11 & Medición objetiva de puntualidad & \texttt{transporte\_calidad/lib/reglas.py} & \texttt{clasificar\_parada()}, \texttt{severidad\_retraso} & CP-05, CP-06 \\
+RF-12 & Control de completitud de servicio & \texttt{transporte\_calidad/lib/reglas.py} & \texttt{\_regla\_recorrido\_incompleto} & CP-07, CP-08 \\
+RF-13 & Contraste duración estimada vs. real & \texttt{transporte\_calidad/lib/reglas.py} & \texttt{\_regla\_diferencia\_tiempo} & CP-09 \\
+RF-14 & Control de trazado por corredor & \texttt{transporte\_calidad/lib/reglas.py} & \texttt{analizar\_desviacion()} & CP-10 \\
+RF-15 & Auditoría de continuidad GPS & \texttt{transporte\_calidad/lib/reglas.py} & \texttt{detectar\_huecos()} & CP-10b \\
+RF-16 & Registro auditable de incidencias & \texttt{transporte\_calidad/models/transporte\_incidencia.py} & \texttt{transporte.incidencia}, \texttt{unlink()} & CP-15 \\
+RF-17 & Indicadores en vivo verificables & \texttt{transporte\_calidad/lib/reglas.py} & \texttt{calcular\_kpis\_transporte()} & CP-11, CP-20 \\
+RF-18 & Tableros de control y vista En vivo & \texttt{transporte\_calidad/static/src/js/dashboard.js}, \texttt{transporte\_ui} & \texttt{transporte.calidad.dashboard}, \texttt{transporte.en.vivo} & CP-17, CP-25--27 \\
+RF-19 & Visualización geoespacial local & \texttt{transporte\_gps\_traccar/static/lib/leaflet}, \texttt{mapa\_rutas.js} & \texttt{get\_datos\_mapa()}, \texttt{transporte.ruta} & CP-20, CP-25 \\
+RF-20 & Documentación exportable y pivot & \texttt{transporte\_calidad/report/informe\_viaje.xml} & Reporte QWeb PDF y vistas Pivot/Graph & CP-17 \\
+RF-21 & Entorno seguro de escenarios de prueba & \texttt{transporte\_calidad/lib/simulador.py} & \texttt{transporte.calidad.simulacion} & CP-13 \\
+RF-22 & Adaptabilidad operativa de umbrales & \texttt{transporte\_calidad/models/res\_config\_settings.py} & \texttt{action\_guardar\_y\_reevaluar()} & CP-15 \\
+RNF-01 & Protección contra alteraciones & \texttt{transporte\_core/security/ir.model.access.csv} & Grupos \texttt{user} y \texttt{manager} & CP-18, CP-21 \\
+RNF-02 & Integridad del canal de webhook & \texttt{transporte\_gps\_traccar/controllers/main.py} & \texttt{token\_valido()} (\texttt{hmac.compare\_digest}) & tests GPS \\
+RNF-03 & Escalabilidad y fluidez de consultas & \texttt{transporte\_calidad/tests/test\_rendimiento.py} & Campos almacenados + índices SQL & CP-16 \\
+RNF-04 & Resiliencia transaccional GPS & \texttt{transporte\_gps\_traccar/models/gps\_posicion.py} & \texttt{savepoint()} + \texttt{unique(traccar\_position\_id)} & CP-14 \\
+RNF-05 & Resiliencia ante fallos externos & \texttt{transporte\_gps\_traccar/lib/traccar\_client.py} & Manejo de \texttt{TraccarError} en log & tests GPS \\
+RNF-06 & Validación de exactitud de datos & \texttt{transporte\_calidad/models/transporte\_calidad\_medicion.py} & \texttt{verificar\_exactitud\_sync()} & CP-19, CP-24 \\
+RNF-07 & Mantenibilidad estructural & \texttt{addons/transporte\_*} & Separación \texttt{lib/} vs. modelos Odoo & SonarQube \\
+RNF-08 & Verificabilidad automatizada & \texttt{scripts/ejecutar\_pruebas.sh} & 128 pytest + 102 Odoo + 7 UI + 2 vivo & Suite completa \\
+RNF-09 & Higiene de secretos en VCS & \texttt{.gitignore}, \texttt{.env.example} & Exclusión de credenciales locales & Auditoría Git \\
+RNF-10 & Despliegue reproducible & \texttt{docker-compose.yml} & Servicios \texttt{web}, \texttt{db}, \texttt{traccar}, \texttt{cloudflared} & Instalación \\
+RNF-11 & Conectividad móvil sin IP pública & \texttt{docker-compose.yml} (perfil \texttt{tunel}) & \texttt{cloudflared\_gps} $\rightarrow$ \texttt{traccar:5055} & Campo / curl \\
+RNF-12 & Ética y transparencia analítica & \texttt{transporte\_calidad/views/}, \texttt{transporte\_ui/} & Cinta \texttt{SIMULADO} y filtro \textit{Solo reales} & CP-17, CP-22 \\
+\end{longtable}
+
+\subsection{Fichas Detalladas de Especificación por Dominio Funcional}
+
+Con el propósito de eliminar cualquier margen de interpretación durante el diseño de base de datos, programación en Python/OWL y redacción de pruebas automatizadas, cada bloque funcional de SGM-TB se detalla mediante fichas técnicas normalizadas siguiendo el estándar ISO/IEC/IEEE 29148 \cite{iso29148}. En estas fichas se explicitan precondiciones, entradas, reglas de validación, salidas esperadas y manejo de excepciones.
+
+\subsubsection{Dominio 1: Gestión de Flota, Conductores, Paradas y Rutas (\texttt{RF-01} a \texttt{RF-06})}
+
+\begin{description}[leftmargin=0.6cm, style=nextline]
+    \item[\textbf{Ficha RF-01 — Gestión de Buses de Pasajeros}]
+    El sistema extiende \texttt{fleet.vehicle} en \texttt{addons/transporte\_core/models/fleet\_vehicle.py}.
+    \begin{itemize}
+        \item \textit{Precondición:} usuario autenticado con rol \texttt{group\_transporte\_manager}.
+        \item \textit{Entradas:} placa (\texttt{license\_plate}), modelo (\texttt{model\_id}), indicador \texttt{es\_bus\_pasajeros}, tipo (\texttt{urbano}, \texttt{padron}, \texttt{articulado}, \texttt{microbus}), \texttt{capacidad\_sentados}, \texttt{capacidad\_pie}, \texttt{estado\_operativo}.
+        \item \textit{Reglas de validación:} la capacidad total se calcula como $C_{\text{total}} = C_{\text{sentados}} + C_{\text{pie}}$. Si \texttt{es\_bus\_pasajeros = True}, se exige $C_{\text{sentados}} \ge 0$, $C_{\text{pie}} \ge 0$ y $C_{\text{total}} > 0$. Toda violación lanza \texttt{ValidationError}.
+        \item \textit{Postcondición:} el vehículo queda disponible para asignación en viajes únicamente cuando \texttt{estado\_operativo = 'disponible'}.
+    \end{itemize}
+
+    \item[\textbf{Ficha RF-02 — Asociación Inequívoca Bus $\leftrightarrow$ Dispositivo Traccar}]
+    Extendida sobre \texttt{fleet.vehicle} dentro de \texttt{addons/transporte\_gps\_traccar/models/fleet\_vehicle.py}.
+    \begin{itemize}
+        \item \textit{Precondición:} dispositivo previamente creado en \texttt{traccar\_server} con un identificador numérico interno (por ejemplo, \texttt{1} para \texttt{sgmtb-bus01} y \texttt{2} para \texttt{sgmtb-bus02}).
+        \item \textit{Reglas de integridad:} el campo \texttt{traccar\_device\_id} almacena el entero interno (no la cadena \texttt{uniqueId} del teléfono). La restricción PostgreSQL \texttt{EXCLUDE (traccar\_device\_id WITH =) WHERE (traccar\_device\_id > 0)} garantiza unicidad entre buses activos con GPS, mientras que \texttt{\_check\_traccar\_device\_id} rechaza valores negativos.
+        \item \textit{Postcondición:} toda trama recuperada por cron o webhook para ese ID queda vinculada exclusivamente al bus asociado.
+    \end{itemize}
+
+    \item[\textbf{Ficha RF-03 — Administración de Múltiples Rutas}]
+    Implementada en \texttt{addons/transporte\_core/models/transporte\_ruta.py} mediante los modelos \texttt{transporte.ruta} y \texttt{transporte.ruta.parada}.
+    \begin{itemize}
+        \item \textit{Entradas:} código único (\texttt{codigo}), nombre, tipo (\texttt{urbana}, \texttt{troncal}, \texttt{alimentadora}, \texttt{interurbana}), \texttt{tiempo\_estimado\_min}, \texttt{distancia\_estimada\_km} y secuencia de paradas.
+        \item \textit{Cómputo automático:} los campos almacenados \texttt{origen\_parada\_id} y \texttt{destino\_parada\_id} se derivan ordenando \texttt{parada\_ids} por \texttt{secuencia}. El método \texttt{action\_sugerir\_distancia()} calcula la suma de distancias Haversine entre paradas consecutivas en kilómetros redondeada a 3 decimales como cota inferior editable.
+        \item \textit{Excepciones:} códigos duplicados (comparación insensible a mayúsculas con \texttt{=ilike}), tiempos negativos o distancias negativas disparan \texttt{ValidationError}.
+    \end{itemize}
+
+    \item[\textbf{Ficha RF-04 — Registro Georreferenciado de Paradas}]
+    Implementada en \texttt{addons/transporte\_core/models/transporte\_parada.py}.
+    \begin{itemize}
+        \item \textit{Entradas:} código único (\texttt{codigo}), nombre, \texttt{latitude}, \texttt{longitude} en WGS84 \cite{wgs84} y \texttt{radio\_deteccion} en metros.
+        \item \textit{Restricciones:} $\text{latitude} \in [-90{,}0;\, 90{,}0]$, $\text{longitude} \in [-180{,}0;\, 180{,}0]$ y $\text{radio\_deteccion} > 0$. En campo se recomiendan radios de \SI{30}{m} a \SI{40}{m} en vías urbanas y \SI{50}{m} en giros cerrados o avenidas rápidas.
+    \end{itemize}
+
+    \item[\textbf{Ficha RF-05 — Horarios Programados e Instantánea Inmutable}]
+    Implementada en \texttt{transporte.viaje.action\_programar()}.
+    \begin{itemize}
+        \item \textit{Flujo:} al pasar un viaje de \texttt{draft} a \texttt{scheduled}, el sistema recorre \texttt{ruta\_id.parada\_ids.sorted('secuencia')} y crea registros independientes en \texttt{transporte.viaje.parada} calculando:
+        \[
+            \text{hora\_planificada}_i = \text{hora\_salida\_planificada} + \text{timedelta}(\text{minutes} = \text{tiempo\_desde\_origen\_min}_i)
+        \]
+        \item \textit{Inmutabilidad:} los valores quedan congelados en el viaje. Editar posteriormente la ruta maestra no altera las horas planificadas de despachos ya programados, en curso o completados.
+    \end{itemize}
+
+    \item[\textbf{Ficha RF-06 — Despacho, Prevención de Solapamientos y Licencias}]
+    Implementada en \texttt{transporte.viaje.\_check\_conflictos\_horarios()} y \texttt{action\_programar()}.
+    \begin{itemize}
+        \item \textit{Regla de solapamiento:} dos intervalos $[S_A, L_A]$ y $[S_B, L_B]$ colisionan si y solo si $(S_A < L_B) \land (L_A > S_B)$ para viajes en estado \texttt{scheduled} o \texttt{in\_progress}. Se verifica tanto para el \texttt{vehicle\_id} como para el \texttt{driver\_id}.
+        \item \textit{Elegibilidad de conductor:} exige \texttt{es\_conductor = True}, número de licencia registrado y fecha de vencimiento $\ge \text{fecha\_viaje}$ al programar y $\ge \text{hoy}$ al ejecutar \texttt{action\_iniciar()}.
+        \item \textit{Protección de historial:} un viaje en estado \texttt{completed} bloquea la modificación de ruta, bus, conductor y marcas horarias en \texttt{write()}, e impide su borrado en \texttt{unlink()}.
+    \end{itemize}
+\end{description}
+
+\subsubsection{Dominio 2: Telemetría GPS, Sincronización y Geocercas (\texttt{RF-07} a \texttt{RF-10})}
+
+\begin{description}[leftmargin=0.6cm, style=nextline]
+    \item[\textbf{Ficha RF-07 — Ingesta Incremental y Webhook Sin Duplicados}]
+    Implementada en \texttt{traccar\_client.py}, \texttt{traccar\_parser.py}, \texttt{controllers/main.py} y \texttt{gps\_posicion.py}.
+    \begin{itemize}
+        \item \textit{Canal 1 (Pull por Cron):} cada \SI{1}{min}, \texttt{\_cron\_sincronizar\_traccar()} consulta \texttt{/api/positions} desde $(\text{última\_fecha\_real} - 1\text{ min})$ hasta $(\text{ahora} + 1\text{ min})$. El solape de \SI{1}{min} recupera tramas que hayan llegado tardías a Traccar.
+        \item \textit{Canal 2 (Push por Webhook):} \texttt{POST /api/v1/traccar/webhook?db=<bd>} valida el secreto Bearer con \texttt{hmac.compare\_digest()} (HTTP 401 si falla) y procesa tramas en tiempo real.
+        \item \textit{Normalización de unidades:} \texttt{traccar\_parser.parse\_posicion()} convierte la velocidad reportada por Traccar en nudos a km/h mediante $v_{\text{km/h}} = \text{round}(v_{\text{nudos}} \cdot 1{,}852,\, 2)$, y transforma fechas ISO 8601 a \texttt{datetime} ingenuo UTC.
+        \item \textit{Deduplicación:} antes de insertar, filtra duplicados en el lote y existentes en BD; cada inserción individual usa \texttt{with self.env.cr.savepoint()} capturando \texttt{IntegrityError} sobre \texttt{UNIQUE(traccar\_position\_id)}.
+    \end{itemize}
+
+    \item[\textbf{Ficha RF-08 — Estado de Señal y Última Posición Real}]
+    Implementada en \texttt{fleet\_vehicle.\_actualizar\_estado\_senal()} y \texttt{geo\_utils.senal\_desactualizada()}.
+    \begin{itemize}
+        \item \textit{Aislamiento de simulación:} al actualizar \texttt{ultima\_posicion\_id}, la búsqueda filtra explícitamente \texttt{('valida', '=', True)} y \texttt{('simulado', '=', False)}, evitando que posiciones simuladas desplacen la ubicación real del bus en el mapa (defecto \texttt{D-03} corregido).
+        \item \textit{Transiciones de estado:} sin posiciones válidas $\rightarrow$ \texttt{sin\_datos}; si $(\text{ahora} - \text{fecha\_ultima}) > N\text{ min}$ (estricto) $\rightarrow$ \texttt{sin\_senal}; caso contrario $\rightarrow$ \texttt{con\_senal}.
+    \end{itemize}
+
+    \item[\textbf{Ficha RF-09 — Asociación de Telemetría al Recorrido Activo}]
+    Implementada en \texttt{fleet\_vehicle.\_procesar\_posiciones\_nuevas()}.
+    \begin{itemize}
+        \item \textit{Condición de pertenencia:} busca el viaje activo del bus (\texttt{state = 'in\_progress'}) y asigna \texttt{viaje\_id} exclusivamente a las posiciones con $\text{fecha\_gps} \ge \text{hora\_salida\_real}$. Las tramas anteriores al clic de \textit{Iniciar Recorrido} permanecen en el historial del vehículo pero no contaminan el viaje.
+    \end{itemize}
+
+    \item[\textbf{Ficha RF-10 — Detección de Paradas por Radio y Segmento Interpolado}]
+    Implementada en \texttt{geo\_utils.paso\_por\_radio()} y \texttt{transporte\_viaje.\_procesar\_geocercas()}.
+    \begin{itemize}
+        \item \textit{Modo \texttt{punto}:} calcula distancia Haversine \cite{sinnott1984} entre muestra actual y parada; marca atendida si $d \le r$.
+        \item \textit{Modo \texttt{segmento} (por defecto):} si la muestra actual está fuera de $r$ y existe una muestra válida previa separada por $\Delta t \le \SI{360}{s}$, proyecta el centro de la parada sobre el segmento $AB$ en proyección equirectangular local centrada en la parada. Si $d_{\text{seg}} \le r$, marca atendida con hora interpolada $t_A + t \cdot (t_B - t_A)$ donde $t \in [0, 1]$ es la fracción más cercana sobre el tramo.
+    \end{itemize}
+\end{description}
+
+\subsubsection{Dominio 3: Motor de Reglas, Incidencias y Parametrización (\texttt{RF-11} a \texttt{RF-16}, \texttt{RF-22})}
+
+\begin{description}[leftmargin=0.6cm, style=nextline]
+    \item[\textbf{Ficha RF-11 — Reglas de Puntualidad en Salida, Paradas y Llegada}]
+    Evaluadas en \texttt{lib/reglas.py}:
+    \begin{itemize}
+        \item \textit{Retraso de salida:} dispara \texttt{retraso\_inicio} si $(\text{salida\_real} - \text{salida\_plan}) > \tau_r$.
+        \item \textit{Retraso/Adelanto en parada:} cada parada atendida se evalúa contra su \texttt{hora\_planificada} congelada, generando \texttt{retraso\_parada} o \texttt{adelanto\_parada} (severidad \texttt{baja}).
+        \item \textit{Retraso en llegada:} se evalúa solo cuando el viaje finalizó y alcanzó la parada de destino (\texttt{destino\_atendido = True}), comparando su hora de llegada real contra \texttt{llegada\_plan}.
+    \end{itemize}
+
+    \item[\textbf{Ficha RF-12 — Paradas Omitidas y Recorridos Incompletos}]
+    \begin{itemize}
+        \item Toda parada en estado \texttt{omitida} al finalizar genera \texttt{parada\_omitida} (severidad \texttt{alta}).
+        \item Si el viaje finaliza en estado \texttt{cancelled} habiendo salido, o en \texttt{completed} sin haber atendido la última parada de la ruta, se genera \texttt{recorrido\_incompleto} (severidad \texttt{alta}) indicando cuántas paradas fueron visitadas del total programado.
+    \end{itemize}
+
+    \item[\textbf{Ficha RF-13 — Variación de Duración Total}]
+    \begin{itemize}
+        \item Solo aplicable si el viaje está completo y tiene duración estimada $> 0$. Calcula $\Delta D = D_{\text{real}} - D_{\text{est}}$ y $\% \Delta D = \frac{\Delta D}{D_{\text{est}}}\cdot 100$. Dispara \texttt{diferencia\_tiempo} (severidad \texttt{media}) si $|\% \Delta D| > \tau_{\text{dur}}$ y $|\Delta D| > \tau_r$.
+    \end{itemize}
+
+    \item[\textbf{Ficha RF-14 — Desviación del Corredor de Referencia}]
+    \begin{itemize}
+        \item Evalúa la polilínea de referencia (\texttt{trazado\_referencia} JSON de la ruta, o en su ausencia las líneas entre paradas ordenadas). Una posición está fuera del corredor si su distancia mínima a cualquier segmento del trazado supera \texttt{ancho\_corredor\_m} (defecto \SI{150}{m}).
+        \item Exige una racha continua de al menos \texttt{fuera\_consecutivas} (defecto 3) posiciones fuera del corredor para generar \texttt{desviacion\_ruta}; si el alejamiento máximo supera $3 \times \text{corredor}$, eleva severidad a \texttt{alta}.
+    \end{itemize}
+
+    \item[\textbf{Ficha RF-15 — Huecos de Señal GPS Durante el Recorrido}]
+    \begin{itemize}
+        \item Construye la lista ordenada de marcas temporales $[\text{salida\_real}, f_1, f_2, \dots, f_k, \text{fin\_ventana}]$ y mide cada brecha $\Delta t_i = f_{i+1} - f_i$. Todo intervalo con $\Delta t_i > \text{gap\_senal\_min}$ (defecto \SI{3}{min}) es reportado; si existen huecos, genera una incidencia \texttt{perdida\_senal} registrando la duración máxima y total (severidad \texttt{alta} si supera $3 \times \text{gap\_senal\_min}$). Un viaje con GPS pero 0 posiciones genera automáticamente un hueco igual a toda la duración del recorrido.
+    \end{itemize}
+
+    \item[\textbf{Ficha RF-16 y RF-22 — Idempotencia de Incidencias y Ajuste de Tolerancias}]
+    \begin{itemize}
+        \item El método de sincronización de incidencias en \texttt{transporte\_calidad/models/transporte\_viaje.py} identifica cada incidencia automática mediante la clave única $(\text{tipo}, \text{viaje\_parada\_id})$. Al reevaluar, actualiza incidencias abiertas existentes, conserva intactas aquellas en estado \texttt{en\_atencion}, \texttt{resuelta} o \texttt{descartada}, y elimina (con contexto \texttt{reevaluacion=True}) solo las incidencias \texttt{abierta} cuya regla dejó de cumplirse tras un cambio de tolerancias.
+        \item \texttt{res.config.settings} persiste las seis tolerancias en \texttt{ir.config\_parameter} y expone \texttt{action\_guardar\_y\_reevaluar()} para recalcular en lote los viajes evaluados.
+    \end{itemize}
+\end{description}
+
+\subsubsection{Dominio 4: Analítica, Visualización, Reportes y Simulación (\texttt{RF-17} a \texttt{RF-21})}
+
+\begin{description}[leftmargin=0.6cm, style=nextline]
+    \item[\textbf{Ficha RF-17 y RF-18 — Motor KPI en Vivo, Dashboard, Inicio y En Vivo}]
+    \begin{itemize}
+        \item \texttt{transporte.calidad.dashboard.get\_dashboard\_data(filtros)} recibe rango de fechas, \texttt{ruta\_id}, \texttt{vehicle\_id} y filtro de origen de datos (\texttt{todos}, \texttt{reales}, \texttt{simulados}), devolviendo los 8 KPIs de transporte, los 4 KPIs de calidad de software, el estado en vivo de la flota, la comparativa por rutas, la evolución temporal por día y el análisis de Pareto.
+        \item La acción cliente \texttt{transporte\_ui\_inicio} presenta los indicadores de los últimos 7 días, buses en ruta, incidencias frecuentes y accesos filtrados según \texttt{ir.ui.menu.\_visible\_menu\_ids()}.
+        \item La vista \texttt{transporte\_ui\_en\_vivo} refresca cada \SI{15}{s} y ejecuta cuenta regresiva segundo a segundo hacia la próxima parada con indicador de confianza (verde/ámbar/gris).
+    \end{itemize}
+
+    \item[\textbf{Ficha RF-19 y RF-20 — Mapas Leaflet e Informe PDF QWeb}]
+    \begin{itemize}
+        \item Los mapas embeben Leaflet 1.9.4 localmente y escapan cadenas HTML en los popups para evitar XSS almacenado.
+        \item El reporte \texttt{informe\_viaje.xml} genera un PDF formal mediante \texttt{wkhtmltopdf} con cabecera institucional, cronograma parada por parada, desviación máxima, distancias y detalle de incidencias.
+    \end{itemize}
+
+    \item[\textbf{Ficha RF-21 — Asistente de Recorridos Simulados}]
+    \begin{itemize}
+        \item \texttt{transporte.calidad.simulacion} genera 10 recorridos deterministas (mediante semilla reproducible en \texttt{lib/simulador.py}) cubriendo 8 escenarios: puntual, salida tarde, congestión creciente, parada omitida, desvío de ruta, recorrido incompleto, pérdida de señal GPS y muestreo disperso.
+        \item Asigna IDs de posición negativos (secuencia descendente desde $-1$) para evitar colisiones con IDs positivos reales de Traccar, marca \texttt{simulado = True} en viaje/posiciones/incidencias y muestra cinta \texttt{SIMULADO}.
+    \end{itemize}
+\end{description}
+
+\subsection{Análisis de Riesgos en la Especificación de Requisitos}
+
+Durante la fase A1 se identificaron cinco riesgos potenciales vinculados a la interpretación o evolución de los requisitos, estableciendo controles tempranos en la especificación:
+
+\begin{table}[H]
+\centering
+\caption{Matriz de riesgos asociados a los requisitos y estrategias de mitigación.}
+\label{tab:riesgos_requisitos}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{1.2cm} p{3.6cm} c X}
+\toprule
+ID & Riesgo de requisito & Impacto & Estrategia de mitigación incorporada en la especificación \\
+\midrule
+RQ-01 & Ambigüedad en los límites exactos de puntualidad (ej. retraso de exactamente 5 min). & Alto & Se definió explícitamente en \texttt{RF-11} que los intervalos $[-2{,}0;\, +5{,}0]\text{ min}$ son inclusivos, verificado por \texttt{CP-06}. \\
+\addlinespace
+RQ-02 & Falsificación o confusión involuntaria entre recorridos simulados y recorridos reales de campo. & Crítico & Se introdujo \texttt{RF-21} y \texttt{RNF-12} exigiendo bandera \texttt{simulado}, cinta visual, aviso en Inicio y filtro «Solo reales» en el dashboard. \\
+\addlinespace
+RQ-03 & Contaminación de estadísticas históricas cuando un administrador modifica paradas o tiempos de una ruta. & Alto & Se impuso \texttt{RF-05} mediante congelación de instantáneas (\texttt{transporte.viaje.parada}) al programar el viaje. \\
+\addlinespace
+RQ-04 & Penalización injusta de cumplimiento por fallos de red móvil (pérdida de señal GPS). & Medio & Se estableció como supuesto explícito en §4 de \texttt{REQUISITOS.md} que \texttt{perdida\_senal} es incidencia de calidad de dato y no hace incumplir el viaje. \\
+\addlinespace
+RQ-05 & Desfases horarios de $\pm 5$ horas entre GPS (UTC) y registros de Odoo en Ecuador. & Crítico & Se normó que todo cálculo interno opere en UTC ingenuo y la presentación al usuario use \texttt{America/Guayaquil}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Ejemplo Normativo de Código de Validación en Modelo Core}
+
+Para evidenciar cómo los requisitos \texttt{RF-04} y \texttt{RF-06} se materializan directamente en restricciones verificables de Odoo 16, el Listado~\ref{lst:validaciones_core} muestra las validaciones declaradas en \texttt{transporte\_parada.py} y \texttt{transporte\_viaje.py}.
+
+\begin{lstlisting}[language=Python, caption={Materialización de RF-04 (validación geográfica) y RF-06 (control de solapamientos) en transporte\_core.}, label={lst:validaciones_core}]
+@api.constrains('latitude', 'longitude')
+def _check_coordenadas(self):
+    for record in self:
+        if not (-90.0 <= record.latitude <= 90.0):
+            raise ValidationError(
+                f"La latitud ({record.latitude}) debe estar entre -90 y 90 grados."
+            )
+        if not (-180.0 <= record.longitude <= 180.0):
+            raise ValidationError(
+                f"La longitud ({record.longitude}) debe estar entre -180 y 180 grados."
+            )
+
+def _check_conflictos_horarios(self):
+    for record in self:
+        if record.state == 'cancelled':
+            continue
+        conflictos_bus = self.search([
+            ('id', '!=', record.id),
+            ('vehicle_id', '=', record.vehicle_id.id),
+            ('state', 'in', ['scheduled', 'in_progress']),
+            ('hora_salida_planificada', '<', record.hora_llegada_planificada),
+            ('hora_llegada_planificada', '>', record.hora_salida_planificada),
+        ])
+        if conflictos_bus:
+            otro = conflictos_bus[0]
+            raise ValidationError(
+                f"Conflicto de horario: El bus '{record.vehicle_id.name}' "
+                f"ya esta asignado al viaje '{otro.name}'."
+            )
+\end{lstlisting}
+
+\subsection{Especificación Granular de Criterios de Aceptación y Casos Límite (\texttt{RF-01}--\texttt{RF-22} y \texttt{RNF-01}--\texttt{RNF-12})}
+
+Para garantizar la repetibilidad de las auditorías académicas y técnicas, se desglosan a continuación los parámetros de entrada, condiciones de frontera, resultados esperados y criterios de rechazo para cada requisito individual del sistema.
+
+\subsubsection{Criterios Granulares de Requisitos Funcionales}
+
+\begin{longtable}{>{\bfseries}p{1.4cm} p{3.8cm} p{4.2cm} p{4.4cm}}
+\caption{Criterios de frontera y validación granular por requisito funcional.} \label{tab:fronteras_rf} \\
+\toprule
+ID & Parámetros de entrada & Condición válida (Acepta) & Condición límite / inválida (Rechaza) \\
+\midrule
+\endfirsthead
+\toprule
+ID & Parámetros de entrada & Condición válida (Acepta) & Condición límite / inválida (Rechaza) \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+RF-01 & \texttt{capacidad\_sentados}, \texttt{capacidad\_pie}, \texttt{es\_bus\_pasajeros} & Ambos enteros $\ge 0$ y su suma $> 0$; estado \texttt{disponible} al programar. & Suma $\le 0$ o cualquier capacidad negativa $\rightarrow$ \texttt{ValidationError} (\texttt{CP-01}). \\
+\addlinespace
+RF-02 & \texttt{traccar\_device\_id} (int) & Entero $\ge 0$; si $> 0$, no asignado a ningún otro bus en la BD. & Entero $< 0$ o duplicado con otro bus $> 0$ $\rightarrow$ error de restricción SQL/modelo. \\
+\addlinespace
+RF-03 & \texttt{codigo}, \texttt{tiempo\_estimado\_min}, \texttt{distancia\_estimada\_km} & Código único ignorando mayúsculas; tiempo $\ge 0$; distancia $\ge 0$. & Código duplicado (\texttt{=ilike}), tiempo $< 0$ o distancia $< 0$ $\rightarrow$ \texttt{ValidationError} (\texttt{CP-02}). \\
+\addlinespace
+RF-04 & \texttt{latitude}, \texttt{longitude}, \texttt{radio\_deteccion} & $\text{lat} \in [-90, 90]$, $\text{lon} \in [-180, 180]$, radio $> 0\text{ m}$. & $\text{lat}=91$, $\text{lon}=-181$ o $\text{radio}=0$ $\rightarrow$ \texttt{ValidationError} (\texttt{CP-03}). \\
+\addlinespace
+RF-05 & \texttt{hora\_salida\_planificada}, \texttt{tiempo\_desde\_origen\_min} & Al programar, genera líneas en \texttt{transporte.viaje.parada} con suma acumulada. & Editar ruta luego de programar no propaga cambios a instantáneas congeladas. \\
+\addlinespace
+RF-06 & \texttt{vehicle\_id}, \texttt{driver\_id}, ventana horaria, \texttt{licencia\_fecha\_vencimiento} & Llegada $> $ salida; licencia vigente; intervalos disjuntos. & Solape horario bus/chofer, licencia vencida o ruta vacía $\rightarrow$ \texttt{ValidationError} (\texttt{CP-04}). \\
+\addlinespace
+RF-07 & JSON Traccar (\texttt{id}, \texttt{deviceId}, \texttt{latitude}, \texttt{longitude}, \texttt{fixTime}) & Payload válido con token Bearer en webhook o respuesta HTTP 200 REST. & Sin token/token erróneo $\rightarrow$ HTTP 401; posición $(0,0)$ marcada \texttt{valida=False}; ID repetido descartado. \\
+\addlinespace
+RF-08 & \texttt{ultima\_posicion\_fecha}, \texttt{minutos\_sin\_senal} & Antigüedad $\le N\text{ min}$ (límite inclusivo) $\rightarrow$ \texttt{con\_senal}. & Antigüedad $> N\text{ min}$ $\rightarrow$ \texttt{sin\_senal}; sin posiciones válidas $\rightarrow$ \texttt{sin\_datos}. \\
+\addlinespace
+RF-09 & \texttt{fecha\_gps}, \texttt{hora\_salida\_real}, \texttt{state} & Viaje \texttt{in\_progress} y $\text{fecha\_gps} \ge \text{hora\_salida\_real}$. & Posición previa a \texttt{hora\_salida\_real} no se asocia al viaje. \\
+\addlinespace
+RF-10 & Posición $(p_t, p_{t-1})$, radio $r$, hueco $\Delta t$, modo & $d_{\text{Haversine}} \le r$ o segmento cruza círculo con $\Delta t \le \SI{360}{s}$. & Hueco $> \SI{360}{s}$ no interpola; en modo \texttt{punto} ignora cruces intermedios (\texttt{CP-12}). \\
+\addlinespace
+RF-11 & \texttt{retraso\_min}, \texttt{tol\_retraso}, \texttt{tol\_adelanto} & Retraso $\in [-\tau_a, +\tau_r]$ (incluye exactamente $-2{,}0$ y $+5{,}0\text{ min}$). & $+5{,}01\text{ min}$ $\rightarrow$ \texttt{atrasada}; $-2{,}01\text{ min}$ $\rightarrow$ \texttt{adelantada} (\texttt{CP-05}, \texttt{CP-06}). \\
+\addlinespace
+RF-12 & \texttt{estado\_parada}, \texttt{state}, última parada & Todas atendidas y \texttt{completed} $\rightarrow$ \texttt{completo=True}. & Parada sin llegada $\rightarrow$ \texttt{parada\_omitida}; destino sin atender o \texttt{cancelled} $\rightarrow$ \texttt{recorrido\_incompleto}. \\
+\addlinespace
+RF-13 & \texttt{duracion\_real\_min}, \texttt{duracion\_estimada\_min} & $|\%\Delta D| \le 20\%$ o $|\Delta D| \le 5\text{ min}$. & Ambas cotas superadas simultáneamente en viaje completo $\rightarrow$ \texttt{diferencia\_tiempo} (\texttt{CP-09}). \\
+\addlinespace
+RF-14 & Posiciones válidas, \texttt{trazado\_referencia}, \texttt{ancho\_corredor\_m} & Rachas fuera $< 3$ muestras consecutivas. & $\ge 3$ muestras seguidas con $d > \text{corredor}$ $\rightarrow$ \texttt{desviacion\_ruta} (\texttt{CP-10}). \\
+\addlinespace
+RF-15 & Marcas GPS, bordes $[\text{salida\_real}, \text{fin}]$, \texttt{gap\_senal\_min} & Todo intervalo entre reportes consecutivos $\le \SI{3,0}{min}$. & Cualquier intervalo $> \SI{3,0}{min}$ (o viaje GPS sin posiciones) $\rightarrow$ \texttt{perdida\_senal} (\texttt{CP-10b}). \\
+\addlinespace
+RF-16 & Clave $(\text{tipo}, \text{viaje\_parada\_id})$, estado & Reevaluaciones sucesivas conservan 1 sola incidencia y respetan gestionadas. & Intento de \texttt{unlink()} sobre incidencia automática $\rightarrow$ \texttt{UserError} (\texttt{CP-15}). \\
+\addlinespace
+RF-17 & Filtros \texttt{fecha\_desde}, \texttt{fecha\_hasta}, \texttt{ruta\_id}, \texttt{vehicle\_id}, \texttt{datos} & Denominador $> 0$ $\rightarrow$ cálculo numérico a 2 decimales; fecha inicial $\le$ final. & Denominador $= 0$ $\rightarrow$ \texttt{None} (muestra «—» en UI); fecha inicial $>$ final $\rightarrow$ \texttt{UserError}. \\
+\addlinespace
+RF-18 & Carga OWL \textit{Inicio}, \textit{Dashboard}, \textit{En vivo} & 0 errores JS en consola; 5 pestañas operativas; refresco automático. & Cualquier excepción OWL o prueba UI saltada invalida la suite (\texttt{CP-25}--\texttt{CP-27}). \\
+\addlinespace
+RF-19 & Coordenadas trazado, paradas, buses & Polilínea dibujada en Leaflet 1.9.4 local; strings escapados. & Nombres sin escapar rechazados; dependencia de CDN externo prohibida (\texttt{D-08}). \\
+\addlinespace
+RF-20 & Registro \texttt{transporte.viaje} & Generación PDF vía \texttt{wkhtmltopdf} con cabecera, paradas e incidencias. & Falta de datos obligatorios en plantilla QWeb detectada en \texttt{CP-17}. \\
+\addlinespace
+RF-21 & Semilla, número de recorridos, rutas & 10 viajes con 8 escenarios, \texttt{simulado=True}, IDs GPS negativos. & Mezcla de IDs positivos o ausencia de cinta \texttt{SIMULADO} prohibida (\texttt{CP-13}). \\
+\addlinespace
+RF-22 & Parámetros \texttt{transporte\_calidad.*} & Valores numéricos positivos persistidos y reevaluación en lote. & Tolerancias negativas rechazadas; reevaluación debe actualizar resultados (\texttt{CP-15}). \\
+\end{longtable}
+
+\subsubsection{Criterios Granulares de Requisitos No Funcionales}
+
+\begin{longtable}{>{\bfseries}p{1.4cm} p{3.6cm} p{4.2cm} p{4.6cm}}
+\caption{Protocolo de medición y umbrales de aceptación para requisitos no funcionales.} \label{tab:protocolo_rnf} \\
+\toprule
+ID & Métrica verificada & Instrumento / Técnica de medición & Criterio estricto de aprobación \\
+\midrule
+\endfirsthead
+\toprule
+ID & Métrica verificada & Instrumento / Técnica de medición & Criterio estricto de aprobación \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+RNF-01 & Permisos CRUD por grupo & Pruebas automatizadas \texttt{TestSeguridad} con usuario \texttt{group\_transporte\_user}. & 100\% de operaciones de escritura no autorizadas lanzan \texttt{AccessError} (\texttt{CP-18}, \texttt{CP-21}). \\
+\addlinespace
+RNF-02 & Rechazo de peticiones no autenticadas & Peticiones HTTP POST sin cabecera o con secreto incorrecto a \texttt{/api/v1/traccar/webhook}. & Código de respuesta exactamente \texttt{401}; comparación en tiempo constante con \texttt{hmac.compare\_digest}. \\
+\addlinespace
+RNF-03 & Latencia p95 y máxima de consultas & \texttt{test\_rendimiento.py} y \texttt{prueba\_rendimiento.py} sobre 60 viajes / 8\,664 posiciones. & Todas las operaciones $< \SI{3000}{ms}$ (observado: máx. \SI{347}{ms} en servidor y \SI{48,8}{ms} en JSON-RPC). \\
+\addlinespace
+RNF-04 & Tasa de duplicación GPS bajo concurrencia & Re-sincronizaciones repetidas (3 ciclos seguidos) y prueba de colisión con \textit{savepoint}. & 0 registros duplicados; \texttt{IntegrityError} controlado sin revertir lote completo. \\
+\addlinespace
+RNF-05 & Supervivencia del cron ante fallo de Traccar & Simulación de \texttt{ConnectionError} / HTTP 500 en \texttt{TraccarClient}. & Registro de error en \texttt{transporte.gps.sync.log} sin excepción no capturada al cron. \\
+\addlinespace
+RNF-06 & Concordancia campo a campo Traccar $\leftrightarrow$ Odoo & \texttt{verificar\_exactitud\_sync()} contrastando lat/lon ($10^{-6}$), fecha UTC y velocidad. & Exactitud $= 100\%$ en prueba controlada contra Traccar 6.17 (\texttt{CP-24}) y $\ge 99\%$ en campo. \\
+\addlinespace
+RNF-07 & Acoplamiento modular y complejidad & Inspección de \texttt{\_\_manifest\_\_.py} + análisis estático SonarQube (\texttt{python:S3776}). & Grafo acíclico estricto; complejidad cognitiva $\le 15$ en reglas centrales. \\
+\addlinespace
+RNF-08 & Cobertura y tasa de aprobación automatizada & Ejecución completa de \texttt{scripts/ejecutar\_pruebas.sh}. & Cobertura $\ge 90\%$ en \texttt{lib/} (observado 97\%--99\%); 0 fallos, 0 errores, 0 saltadas. \\
+\addlinespace
+RNF-09 & Exposición de secretos en historial Git & Auditoría de commits y reglas en \texttt{.gitignore} / \texttt{sonar-project.properties}. & 0 credenciales reales en el repositorio; \texttt{xml:S2068} justificado como falso positivo. \\
+\addlinespace
+RNF-10 & Tiempo y éxito de aprovisionamiento & Despliegue limpio en contenedores con \texttt{docker compose up -d} e instalación \texttt{-i transporte\_ui}. & Todos los servicios \texttt{Up} y módulos instalados sin errores de migración. \\
+\addlinespace
+RNF-11 & Comunicación externa por protocolo OsmAnd & Envío HTTPS desde red externa (4G/5G o \texttt{curl}) vía Cloudflare Tunnel a \texttt{traccar:5055}. & Respuesta \texttt{HTTP/2 200} y persistencia visible en Traccar web y Odoo. \\
+\addlinespace
+RNF-12 & Trazabilidad visual de datos sintéticos & Inspección DOM en Chromium headless (\texttt{test\_ui.py}) y \texttt{test\_inicio\_coincide\_con\_registros}. & Presencia verificada de insignia \texttt{SIMULADO}, contador separado y filtro \textit{Solo reales}. \\
+\end{longtable}
+
+\subsection{Análisis de Evolución de Requisitos y Control de Cambios}
+
+A lo largo del desarrollo iterativo del proyecto (PRs \#1 a \#13 en la rama \texttt{develop}), la especificación de requisitos evolucionó de manera controlada para incorporar aprendizajes empíricos obtenidos durante las pruebas e inspecciones de calidad. La Tabla~\ref{tab:evolucion_requisitos} resume las incorporaciones y refinamientos más significativos aplicados sobre la línea base inicial.
+
+\begin{table}[H]
+\centering
+\caption{Registro de refinamientos y evolución controlada de requisitos en SGM-TB.}
+\label{tab:evolucion_requisitos}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{2.2cm} p{2.8cm} X p{3.2cm}}
+\toprule
+Versión / Hito & Requisito impactado & Ajuste incorporado a la especificación & Origen del cambio \\
+\midrule
+PR \#3 (GPS) & \texttt{RF-10} & Ampliación del algoritmo de geocerca del modo \texttt{punto} al modo \texttt{segmento} con interpolación temporal y corte de huecos $> \SI{360}{s}$. & Ciclo PDCA 1 (detección de falsas omisiones en intervalos largos). \\
+\addlinespace
+PR \#4 (Calidad) & \texttt{RF-15}, \texttt{RF-21} & Separación explícita entre incumplimiento operativo e incidencia de calidad de datos (\texttt{perdida\_senal}); reemplazo de disponibilidad por los 8 KPIs del enunciado. & Revisión de reglas en \texttt{lib/reglas.py} (defecto \texttt{D-06}). \\
+\addlinespace
+PR \#6--\#8 (UI) & \texttt{RF-18}, \texttt{RF-19}, \texttt{RNF-08} & Incorporación de módulo \texttt{transporte\_ui}, empaquetado local de Leaflet 1.9.4 y bloqueo de pruebas UI saltadas en el script de pruebas. & Ciclo PDCA 2 y defectos \texttt{D-07}, \texttt{D-08}. \\
+\addlinespace
+PR \#11 (Rediseño) & \texttt{RF-18} & Reestructuración del dashboard en 5 pestañas y fórmulas bajo demanda para reducir sobrecarga cognitiva inicial. & Retroalimentación del equipo y usabilidad. \\
+\addlinespace
+PR \#12 (En vivo) & \texttt{RF-18} & Incorporación de pantalla \textit{En vivo} (\texttt{CP-27}) con vista tipo metro, cuenta regresiva y semáforo de confianza del dato GPS. & Ciclo PDCA 3 (\textit{benchmarking} contra Moovit). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Mecanismos de Validación de Calidad en la Especificación}
+
+Siguiendo la taxonomía de propiedades de una buena especificación de requisitos definida por el estándar IEEE Std 830 \cite{ieee830}, la especificación del sistema SGM-TB fue auditada frente a ocho criterios de calidad antes de dar por cerrada la actividad A1:
+
+\begin{enumerate}
+    \item \textbf{Correctitud:} todo requisito funcional y no funcional responde directamente a una necesidad del enunciado oficial o a una restricción técnica verificada de Odoo 16, Traccar o Cloudflare Tunnel.
+    \item \textbf{No ambigüedad:} cada regla de negocio incorpora fórmulas algebraicas exactas, signos de desigualdad explícitos (inclusivo $\le$ frente a estricto $>$) y unidades físicas especificadas (metros, kilómetros, minutos, segundos, grados decimales WGS84, nudos convertidos a km/h, milisegundos).
+    \item \textbf{Completitud:} se cubren los flujos nominales, los flujos alternativos (operación manual sin GPS, cancelación en ruta, reevaluación tras ajuste de tolerancias) y los casos excepcionales (payloads malformados, coordenadas $(0,0)$, carreras concurrentes cron/webhook, caída de Traccar).
+    \item \textbf{Consistencia:} las definiciones temporales (UTC interno, \texttt{America/Guayaquil} en vista), nombres de modelos, estados de viaje (\texttt{draft}, \texttt{scheduled}, \texttt{in\_progress}, \texttt{completed}, \texttt{cancelled}) e identificadores de dispositivos son homogéneos a lo largo de los cuatro módulos y de la documentación.
+    \item \textbf{Clasificación por importancia y estabilidad:} cada requisito funcional distingue prioridad alta (\textbf{A}) de deseable (\textbf{M}), orientando el orden de integración por fases en \texttt{docs/PLAN\_INTEGRACION.md}.
+    \item \textbf{Verificabilidad:} ninguno de los 34 requisitos carece de mecanismo de prueba; todos están enlazados a \texttt{CP-01}--\texttt{CP-27}, pruebas \texttt{pytest}, scripts de rendimiento o auditorías reproducibles.
+    \item \textbf{Modificabilidad:} la separación entre parámetros configurables (\texttt{ir.config\_parameter}), reglas puras (\texttt{lib/reglas.py}) y vistas OWL/XML evita duplicación de especificaciones ante futuros cambios de tolerancias.
+    \item \textbf{Trazabilidad:} la Tabla~\ref{tab:trazabilidad_completa} garantiza trazabilidad hacia atrás (hacia las 9 necesidades del diagnóstico) y hacia adelante (hacia módulos Python, modelos ORM y casos de prueba).
+\end{enumerate}
+
+\subsection{Especificación de Casos de Uso Principales del Sistema}
+
+Para complementar la matriz de requisitos funcionales y facilitar el diseño de pruebas funcionales y de aceptación, se documentan los ocho casos de uso nucleares que articulan la operación diaria de SGM-TB.
+
+\subsubsection{CU-01: Administración de Paradas Georreferenciadas y Rutas}
+\begin{itemize}
+    \item \textbf{Actor primario:} Administrador de Operaciones (\texttt{group\_transporte\_manager}).
+    \item \textbf{Requisitos vinculados:} \texttt{RF-03}, \texttt{RF-04}.
+    \item \textbf{Precondiciones:} usuario autenticado en Odoo 16 con acceso al menú \textit{Rutas y Paradas}.
+    \item \textbf{Flujo principal:}
+    \begin{enumerate}
+        \item El administrador registra las paradas en \texttt{transporte.parada} ingresando código único, nombre descriptivo, latitud y longitud WGS84 (6 decimales) y radio de detección en metros (\SI{30}{m}--\SI{50}{m}).
+        \item El sistema valida $\text{lat} \in [-90, 90]$, $\text{lon} \in [-180, 180]$ y $\text{radio} > 0$.
+        \item El administrador crea la línea en \texttt{transporte.ruta}, asigna código único, tipo de ruta, tiempo estimado total y agrega la secuencia ordenada de paradas con \texttt{tiempo\_desde\_origen\_min}.
+        \item El sistema calcula automáticamente \texttt{origen\_parada\_id} y \texttt{destino\_parada\_id}.
+        \item El administrador ejecuta \textit{Sugerir por paradas} para obtener la distancia lineal base y la ajusta a la distancia real por calles.
+    \end{enumerate}
+    \item \textbf{Flujos alternativos:} si el código ya existe (insensible a mayúsculas) o alguna coordenada sale de rango, el sistema bloquea el guardado con \texttt{ValidationError} describiendo el campo inválido.
+    \item \textbf{Postcondiciones:} la ruta y sus paradas quedan disponibles para despachos y visualización en el Mapa de Rutas.
+\end{itemize}
+
+\subsubsection{CU-02: Planificación, Despacho y Ejecución de Viaje}
+\begin{itemize}
+    \item \textbf{Actor primario:} Administrador de Operaciones.
+    \item \textbf{Requisitos vinculados:} \texttt{RF-01}, \texttt{RF-05}, \texttt{RF-06}.
+    \item \textbf{Precondiciones:} existencia de una ruta con al menos una parada, un bus con \texttt{estado\_operativo = 'disponible'} y \texttt{capacidad\_total > 0}, y un conductor con licencia vigente.
+    \item \textbf{Flujo principal:}
+    \begin{enumerate}
+        \item El administrador crea un registro en \texttt{transporte.viaje} seleccionando ruta, bus, conductor, fecha y hora de salida planificada.
+        \item El método \texttt{\_onchange\_ruta\_o\_salida()} propone la hora de llegada planificada sumando \texttt{tiempo\_estimado\_min}.
+        \item Al pulsar \textit{Programar Despacho} (\texttt{action\_programar()}), el sistema verifica ausencia de solapamientos de horario para el bus y el conductor, verifica vigencia de licencia y congela las líneas de \texttt{transporte.viaje.parada}, pasando a estado \texttt{scheduled}.
+        \item En la parada de origen, el administrador pulsa \textit{Iniciar Recorrido} (\texttt{action\_iniciar()}), fijando \texttt{hora\_salida\_real} en UTC, cambiando el viaje a \texttt{in\_progress} y el bus a \texttt{en\_servicio}.
+        \item Al llegar al destino, el administrador pulsa \textit{Finalizar Viaje} (\texttt{action\_completar()}), marcando cualquier parada aún pendiente como \texttt{omitida}, liberando el bus a \texttt{disponible} (si estaba \texttt{en\_servicio}) y disparando la evaluación de calidad.
+    \end{enumerate}
+    \item \textbf{Flujos alternativos:} si el viaje debe abortarse en ruta, \textit{Cancelar} (\texttt{action\_cancelar()}) libera el bus, marca paradas pendientes como omitidas y deja el viaje disponible para evaluación de recorrido incompleto o restablecimiento a borrador.
+    \item \textbf{Postcondiciones:} el viaje completado queda protegido contra edición de datos operativos en \texttt{write()} y contra eliminación en \texttt{unlink()}.
+\end{itemize}
+
+\subsubsection{CU-03: Sincronización Telemática Incremental y por Webhook}
+\begin{itemize}
+    \item \textbf{Actores:} Cron de Odoo, Traccar Server, \textit{Traccar Client}.
+    \item \textbf{Requisitos vinculados:} \texttt{RF-02}, \texttt{RF-07}, \texttt{RF-08}, \texttt{RNF-02}, \texttt{RNF-04}, \texttt{RNF-05}.
+    \item \textbf{Precondiciones:} URL de Traccar (\texttt{http://traccar:8082}) y credenciales configuradas en \textit{Ajustes Traccar}; bus enlazado a \texttt{traccar\_device\_id > 0}.
+    \item \textbf{Flujo principal:}
+    \begin{enumerate}
+        \item Cada \SI{1}{min}, \texttt{\_cron\_sincronizar\_traccar()} consulta posiciones desde 1 minuto antes de la última fecha real registrada.
+        \item \texttt{traccar\_parser.parse\_posicion()} valida campos obligatorios, convierte velocidad de nudos a km/h, normaliza fecha a UTC y evalúa validez de coordenadas.
+        \item \texttt{registrar\_posiciones()} inserta únicamente los \texttt{traccar\_position\_id} inéditos usando \textit{savepoint} ante posibles colisiones concurrentes con el webhook.
+        \item Las posiciones reales válidas actualizan \texttt{ultima\_posicion\_id} y el estado de señal del bus; las pertenecientes al viaje \texttt{in\_progress} disparan la evaluación de geocercas.
+        \item Se crea un registro en \texttt{transporte.gps.sync.log} con conteos de traídas, nuevas, duplicadas, inválidas y duración en milisegundos.
+    \end{enumerate}
+    \item \textbf{Flujos alternativos:} si Traccar no responde, la excepción \texttt{TraccarError} se captura y almacena en \texttt{log.error} sin abortar el cron. Si el webhook recibe una petición sin Bearer válido, responde HTTP 401 inmediatamente.
+\end{itemize}
+
+\subsubsection{CU-04: Detección Automática de Paradas por Geocerca}
+\begin{itemize}
+    \item \textbf{Actores:} Sistema Odoo (\texttt{transporte\_gps\_traccar}), Telemetría Traccar.
+    \item \textbf{Requisitos vinculados:} \texttt{RF-09}, \texttt{RF-10}.
+    \item \textbf{Precondiciones:} viaje en estado \texttt{in\_progress} con posiciones válidas cuya marca temporal es $\ge \text{hora\_salida\_real}$.
+    \item \textbf{Flujo principal:}
+    \begin{enumerate}
+        \item El sistema ordena cronológicamente las posiciones válidas del viaje.
+        \item Para cada parada aún \texttt{pendiente}, evalúa \texttt{geo\_utils.paso\_por\_radio()} comparando distancia Haversine de la muestra actual contra \texttt{radio\_deteccion}.
+        \item Si la muestra actual está fuera y el modo configurado es \texttt{segmento}, evalúa el segmento entre la muestra previa y la actual (siempre que su separación sea $\le \SI{360}{s}$).
+        \item Cuando el punto o el tramo intercepta el círculo de la parada, registra \texttt{estado\_parada = 'atendida'}, \texttt{metodo\_registro = 'gps'} y \texttt{hora\_llegada\_real} (exacta o interpolada según fracción $t$).
+    \end{enumerate}
+\end{itemize}
+
+\subsubsection{CU-05: Evaluación Automática de Calidad y Registro de Incidencias}
+\begin{itemize}
+    \item \textbf{Actor primario:} Sistema Odoo (\texttt{transporte\_calidad}) o Administrador (manual).
+    \item \textbf{Requisitos vinculados:} \texttt{RF-11}--\texttt{RF-16}.
+    \item \textbf{Flujo principal:}
+    \begin{enumerate}
+        \item Al finalizar, cancelar o recibir posiciones GPS (y cada \SI{5}{min} para viajes en curso), \texttt{transporte.viaje} invoca \texttt{reglas.evaluar\_viaje()}.
+        \item Se evalúan retrasos/adelantos en paradas, retraso de salida, retraso de llegada a destino, diferencia de tiempo, completitud del recorrido, desviaciones del corredor y huecos de señal GPS.
+        \item Se actualizan los campos almacenados de resultado (\texttt{cumple}, \texttt{incumple}, \texttt{en\_curso}) y métricas del viaje.
+        \item Se sincronizan las incidencias automáticas de forma idempotente en \texttt{transporte.incidencia}, asignando secuencia \texttt{INC-XXXXX} y severidad correspondiente.
+    \end{enumerate}
+\end{itemize}
+
+\subsubsection{CU-06: Simulación Controlada de Escenarios Operativos}
+\begin{itemize}
+    \item \textbf{Actor primario:} Administrador de Operaciones.
+    \item \textbf{Requisitos vinculados:} \texttt{RF-21}, \texttt{RNF-12}.
+    \item \textbf{Flujo principal:}
+    \begin{enumerate}
+        \item El administrador abre \textit{Calidad del Servicio $\blacktriangleright$ Generar recorridos simulados}.
+        \item El asistente genera 10 recorridos completos sobre las rutas activas cubriendo 8 escenarios predefinidos (puntual, salida tarde, congestión, parada omitida, desvío, incompleto, pérdida de señal, muestreo disperso).
+        \item Cada viaje y posición recibe \texttt{simulado = True}, IDs de posición negativos y campo \texttt{incidencias\_esperadas} para autoevaluar \texttt{deteccion\_correcta}.
+    \end{enumerate}
+\end{itemize}
+
+\subsubsection{CU-07: Consulta de Dashboard Analítico, En Vivo y Reporte PDF}
+\begin{itemize}
+    \item \textbf{Actor primario:} Administrador o Usuario / Consulta (\texttt{group\_transporte\_user}).
+    \item \textbf{Requisitos vinculados:} \texttt{RF-17}--\texttt{RF-20}, \texttt{RNF-01}, \texttt{RNF-03}.
+    \item \textbf{Flujo principal:}
+    \begin{enumerate}
+        \item El usuario ingresa a \textit{Inicio} para visualizar 4 KPIs clave, buses en ruta y accesos filtrados por sus permisos.
+        \item En \textit{Dashboard de Calidad}, aplica filtros (fechas, ruta, bus, \textit{Solo reales}/\textit{Solo simulados}) y consulta las 5 pestañas (\textit{Resumen}, \textit{Flota}, \textit{Rutas}, \textit{Historial}, \textit{Software}), activando fórmulas bajo demanda si lo requiere.
+        \item En \textit{En vivo}, consulta el progreso por tramo de una línea con cuenta regresiva en segundos y nivel de confianza del dato.
+        \item Desde un viaje evaluado, exporta el informe PDF institucional (\texttt{informe\_viaje.xml}) o abre el mapa Leaflet de trazado.
+    \end{enumerate}
+\end{itemize}
+
+\subsubsection{CU-08: Parametrización de Tolerancias y Reevaluación Masiva}
+\begin{itemize}
+    \item \textbf{Actor primario:} Administrador de Operaciones.
+    \item \textbf{Requisitos vinculados:} \texttt{RF-16}, \texttt{RF-22}.
+    \item \textbf{Flujo principal:}
+    \begin{enumerate}
+        \item El administrador modifica cualquiera de las 6 tolerancias en \textit{Ajustes de calidad} (por ejemplo, incrementar tolerancia de retraso de \SI{5}{min} a \SI{10}{min}).
+        \item Pulsa \textit{Guardar y reevaluar}.
+        \item El sistema persiste los nuevos umbrales en \texttt{ir.config\_parameter} y reevalua todos los viajes evaluados, recalculando resultados e incidencias abiertas sin borrar incidencias ya resueltas o en atención.
+    \end{enumerate}
+\end{itemize}
+
+\subsection{Catálogo de Mensajes de Error, Validación y Reglas de Integridad}
+
+Un requisito transversal de usabilidad y robustez (\texttt{RNF-12} y adecuación funcional) consiste en que toda entrada inválida produzca un diagnóstico claro en español (\texttt{es\_EC}) y detenga la transacción antes de corromper la base de datos. La Tabla~\ref{tab:mensajes_validacion} consolida las validaciones implementadas en \texttt{transporte\_core}, \texttt{transporte\_gps\_traccar} y \texttt{transporte\_calidad}.
+
+\begin{longtable}{>{\bfseries}p{2.8cm} p{3.0cm} p{3.2cm} p{4.6cm}}
+\caption{Catálogo de excepciones de validación y mensajes verificados en SGM-TB.} \label{tab:mensajes_validacion} \\
+\toprule
+Modelo / Punto & Condición disparadora & Excepción / Código & Comportamiento y mensaje al usuario \\
+\midrule
+\endfirsthead
+\toprule
+Modelo / Punto & Condición disparadora & Excepción / Código & Comportamiento y mensaje al usuario \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+\texttt{transporte.parada} & Latitud fuera de $[-90, 90]$ & \texttt{ValidationError} & Rechaza guardado indicando el rango geográfico válido. \\
+\texttt{transporte.parada} & Longitud fuera de $[-180, 180]$ & \texttt{ValidationError} & Rechaza guardado indicando el rango longitudinal válido. \\
+\texttt{transporte.parada} & \texttt{radio\_deteccion} $\le 0$ & \texttt{ValidationError} & Exige radio positivo en metros para habilitar geocerca. \\
+\texttt{transporte.parada} & \texttt{codigo} repetido & \texttt{SQL / ValidationError} & Impide duplicidad de códigos maestros de parada. \\
+\addlinespace
+\texttt{transporte.ruta} & \texttt{codigo} repetido (\texttt{=ilike}) & \texttt{ValidationError} & Rechaza código existente sin distinguir mayúsculas/espacios. \\
+\texttt{transporte.ruta} & \texttt{tiempo\_estimado\_min < 0} & \texttt{ValidationError} & Impide duraciones planificadas negativas. \\
+\texttt{transporte.ruta} & \texttt{distancia\_estimada\_km < 0} & \texttt{ValidationError} & Impide distancias estimadas negativas (\texttt{CP-02}). \\
+\addlinespace
+\texttt{fleet.vehicle} & Bus con capacidad $\le 0$ & \texttt{ValidationError} & Bloquea registro si \texttt{capacidad\_sentados + pie <= 0} (\texttt{CP-01}). \\
+\texttt{fleet.vehicle} & \texttt{traccar\_device\_id < 0} & \texttt{ValidationError} & Rechaza IDs negativos en asociación de dispositivo GPS. \\
+\texttt{fleet.vehicle} & Mismo \texttt{traccar\_device\_id} en 2 buses & \texttt{IntegrityError} & Restricción \texttt{EXCLUDE} impide duplicar dispositivo activo. \\
+\addlinespace
+\texttt{transporte.viaje} & Llegada $\le$ salida planificada & \texttt{ValidationError} & Exige llegada estrictamente posterior a la salida. \\
+\texttt{transporte.viaje} & Ruta sin paradas al programar & \texttt{ValidationError} & Impide despachar viajes vacíos sin puntos de control. \\
+\texttt{transporte.viaje} & Bus no disponible o en mantenimiento & \texttt{ValidationError} & Informa el estado actual del bus que impide el despacho. \\
+\texttt{transporte.viaje} & Conductor sin licencia o vencida & \texttt{ValidationError} & Verifica vigencia respecto a \texttt{fecha\_viaje} y fecha de inicio. \\
+\texttt{transporte.viaje} & Solapamiento horario bus/chofer & \texttt{ValidationError} & Indica código del viaje en conflicto y su franja horaria (\texttt{CP-04}). \\
+\texttt{transporte.viaje} & Edición de viaje \texttt{completed} & \texttt{UserError} & Bloquea cambios en ruta, bus, chofer o marcas horarias. \\
+\texttt{transporte.viaje} & Borrado en \texttt{scheduled/in\_progress/completed} & \texttt{UserError} & Solo permite eliminar viajes en \texttt{draft} o \texttt{cancelled}. \\
+\addlinespace
+\texttt{TraccarWebhook} & Falta parámetro \texttt{db} o JSON malo & \texttt{HTTP 400} & Devuelve JSON con detalle del error de payload. \\
+\texttt{TraccarWebhook} & Bearer ausente o incorrecto & \texttt{HTTP 401} & Rechaza acceso no autorizado tras \texttt{hmac.compare\_digest}. \\
+\texttt{TraccarWebhook} & \texttt{deviceId} sin bus asociado & \texttt{HTTP 404} & Informa que el dispositivo Traccar no tiene vehículo asignado. \\
+\addlinespace
+\texttt{transporte.incidencia} & \texttt{unlink()} en incidencia automática & \texttt{UserError} & Obliga a usar \textit{Descartar} para conservar la pista de auditoría. \\
+\texttt{transporte.calidad.dashboard} & \texttt{fecha\_desde > fecha\_hasta} & \texttt{UserError} & Impide consultas con rango temporal invertido. \\
+\end{longtable}
+
+\subsection{Escenarios de Prueba de Referencia Derivados de los Requisitos}
+
+Con el objeto de comprobar que los requisitos definidos son directamente medibles antes de iniciar la codificación (enfoque \textit{Test-First} / \textit{Acceptance Test-Driven}), se formalizan cinco escenarios numéricos de referencia que sirven de oráculo para las suites automatizadas:
+
+\begin{enumerate}
+    \item \textbf{Oráculo 1 — Ejemplo de puntualidad y retraso del enunciado (\texttt{RF-11}, \texttt{CP-05}):}
+    \begin{itemize}
+        \item \textit{Datos de entrada:} parada programada a las \texttt{08:15:00} (UTC equivalente), tolerancia de retraso configurada en \SI{5,0}{min}, llegada real registrada a las \texttt{08:23:00}.
+        \item \textit{Cálculo esperado:} $\Delta t = (08{:}23 - 08{:}15) = +8{,}00\text{ min}$. Dado $8{,}00 > 5{,}00$, la parada se clasifica como \texttt{atrasada}.
+        \item \textit{Severidad:} dado $5{,}0 < 8{,}0 \le 2 \times 5{,}0$, la severidad asignada es \texttt{media}.
+        \item \textit{Efecto en el viaje:} genera una incidencia automática \texttt{retraso\_parada} y cambia el veredicto global del viaje a \texttt{incumple}.
+    \end{itemize}
+
+    \item \textbf{Oráculo 2 — Fronteras inclusivas de ventana horaria (\texttt{RF-11}, \texttt{CP-06}):}
+    \begin{itemize}
+        \item \textit{Datos de entrada:} tolerancia de retraso $\tau_r = \SI{5,0}{min}$ y tolerancia de adelanto $\tau_a = \SI{2,0}{min}$.
+        \item \textit{Casos evaluados:} retrasos de $+5{,}00\text{ min}$ y $-2{,}00\text{ min}$ deben producir clasificación \texttt{puntual} con $0$ incidencias; retrasos de $+5{,}01\text{ min}$ y $-2{,}01\text{ min}$ deben producir respectivamente \texttt{atrasada} y \texttt{adelantada} con incidencia asociada.
+    \end{itemize}
+
+    \item \textbf{Oráculo 3 — Detección de desviación de ruta con filtrado de ruido (\texttt{RF-14}, \texttt{CP-10}):}
+    \begin{itemize}
+        \item \textit{Datos de entrada:} corredor permitido de \SI{150}{m} y umbral mínimo de \texttt{3} muestras consecutivas fuera del corredor.
+        \item \textit{Escenario A (ruido GPS aislado):} dos muestras consecutivas a \SI{300}{m} del trazado seguidas de una muestra dentro del corredor $\rightarrow$ \texttt{desviado = False}, $0$ incidencias.
+        \item \textit{Escenario B (desvío real sostenido):} tres o más muestras consecutivas a \SI{300}{m} $\rightarrow$ \texttt{desviado = True}, genera incidencia \texttt{desviacion\_ruta}. Si el alejamiento supera \SI{450}{m} ($3 \times \SI{150}{m}$), eleva severidad a \texttt{alta}.
+    \end{itemize}
+
+    \item \textbf{Oráculo 4 — Idempotencia de sincronización y carrera concurrente (\texttt{RF-07}, \texttt{RNF-04}, \texttt{CP-14}):}
+    \begin{itemize}
+        \item \textit{Datos de entrada:} lote de 5 posiciones reales desde Traccar sincronizado tres veces consecutivas con ventana de solape de \SI{1}{min}.
+        \item \textit{Resultado esperado:} primera ejecución registra $5$ nuevas y $0$ duplicadas; segunda y tercera ejecución registran $0$ nuevas y $\ge 5$ duplicadas descartadas, manteniendo exactamente 5 filas en \texttt{transporte.gps.posicion}.
+    \end{itemize}
+
+    \item \textbf{Oráculo 5 — Geocerca por tramo frente a intervalo disperso (\texttt{RF-10}, \texttt{CP-12}):}
+    \begin{itemize}
+        \item \textit{Datos de entrada:} recorrido real sobre parada de radio \SI{35}{m} con muestreo cada \SI{120}{s} donde ninguna muestra cae dentro del círculo pero el segmento entre muestras cruza la parada.
+        \item \textit{Resultado esperado:} en modo \texttt{punto} la parada queda falsamente omitida; en modo \texttt{segmento} la parada queda \texttt{atendida} con \texttt{metodo\_registro = 'gps'} y hora interpolada.
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Análisis Detallado de Entradas, Salidas y Pantallas del Sistema}
+
+Para completar la especificación funcional desde la perspectiva de la interacción humano-computador y las interfaces de programación, la Tabla~\ref{tab:entradas_salidas} relaciona cada módulo o pantalla con sus entradas obligatorias, validaciones ejecutadas y salidas observables por los actores del sistema.
+
+\begin{longtable}{>{\bfseries}p{3.0cm} p{3.6cm} p{3.4cm} p{3.8cm}}
+\caption{Especificación de interfaces de entrada y salida de SGM-TB.} \label{tab:entradas_salidas} \\
+\toprule
+Vista / Endpoint & Entradas principales & Reglas aplicadas & Salidas / Artefactos generados \\
+\midrule
+\endfirsthead
+\toprule
+Vista / Endpoint & Entradas principales & Reglas aplicadas & Salidas / Artefactos generados \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+Formulario de Parada & Código, nombre, latitud, longitud, radio (\si{m}) & Unicidad de código; rango WGS84; radio $> 0$. & Registro activo en \texttt{transporte.parada} disponible para rutas. \\
+\addlinespace
+Formulario de Ruta & Código, tipo, tiempo estimado, secuencia de paradas & Código único; tiempos $\ge 0$; cálculo Haversine sugerido. & Ruta con origen/destino computados y distancia estimada. \\
+\addlinespace
+Formulario de Bus & Placa, modelo, tipo, sentados, pie, ID Traccar & Capacidad total $> 0$; unicidad de dispositivo Traccar. & Unidad habilitada para despacho y sincronización GPS. \\
+\addlinespace
+Formulario de Conductor & Nombre, \texttt{es\_conductor}, licencia, vencimiento & Vigencia de licencia contra fecha de viaje y fecha actual. & Conductor elegible o bloqueado automáticamente. \\
+\addlinespace
+Despacho de Viaje & Ruta, bus, conductor, fecha, salida/llegada planificada & No solapamiento bus/chofer; llegada $>$ salida; snapshot paradas. & Viaje programado (\texttt{VJ/YYYY/XXXXX}) con paradas congeladas. \\
+\addlinespace
+Control de Parada & Clic manual o trama GPS dentro/cruzando radio & Geocerca punto o segmento; interpolación con $\Delta t \le \SI{360}{s}$. & Estado \texttt{atendida}, hora real, retraso y clasificación. \\
+\addlinespace
+Webhook Traccar & JSON \texttt{position}, parámetro \texttt{db}, cabecera Bearer & Validación constante \texttt{hmac}; inserción con \textit{savepoint}. & JSON \texttt{\{nuevas, duplicadas\}} y log de sincronización. \\
+\addlinespace
+Ajustes de Calidad & 6 tolerancias numéricas configurables & Persistencia en \texttt{ir.config\_parameter}; reevaluación en lote. & Actualización inmediata de resultados e incidencias abiertas. \\
+\addlinespace
+Dashboard OWL & Fechas, ruta, bus, filtro \textit{Solo reales/todos} & Agregación SQL/ORM en vivo; separación simulado/real. & 8 KPIs transporte, 4 KPIs software, 3 gráficos y mapa flota. \\
+\addlinespace
+Monitor En Vivo & Selección o búsqueda de línea o parada & Cálculo de tramo actual, retraso acumulado y frescura GPS. & Esquema tipo metro, cuenta regresiva y semáforo de confianza. \\
+\addlinespace
+Informe QWeb PDF & Registro de \texttt{transporte.viaje} evaluado & Plantilla \texttt{informe\_viaje.xml} compilada con \texttt{wkhtmltopdf}. & Documento PDF con métricas, control de paradas e incidencias. \\
+\end{longtable}
+
+\subsubsection{Criterios de Aceptación para la Experiencia de Usuario en Español}
+
+Adicionalmente a la lógica de negocio, la especificación exige que toda la experiencia de interfaz esté localizada al idioma español (\texttt{es\_EC}):
+\begin{itemize}
+    \item \textbf{Formato horario local:} toda marca de tiempo mostrada en formularios, listados, mapas, pantalla \textit{En vivo} e informes PDF debe presentarse en la zona horaria \texttt{America/Guayaquil} (UTC$-$5).
+    \item \textbf{Claridad en ausencia de datos:} cuando un indicador no tiene denominador válido en el rango filtrado (por ejemplo, 0 viajes evaluados en un día específico), el sistema devuelve \texttt{None} y la interfaz muestra «—» en lugar de un falso $0\%$ o una división por cero.
+    \item \textbf{Accesibilidad por rol desde el menú inicial:} la pantalla \textit{Inicio} oculta acciones administrativas (como \textit{Generar recorridos simulados}) a los usuarios de perfil \textit{Consulta}, verificando la coherencia entre interfaz visual y reglas ACL en servidor (\texttt{CP-23}).
+\end{itemize}
+
+\subsection{Alineación con la Rúbrica de Evaluación del Criterio 1}
+
+Para auditar objetivamente el cumplimiento del nivel \textit{Excelente} (10/10 puntos) en el Criterio 1 (\textit{Análisis del problema y requisitos}), la Tabla~\ref{tab:rubrica_c1} contrasta cada exigencia de la rúbrica con los artefactos producidos en el repositorio.
+
+\begin{table}[H]
+\centering
+\caption{Verificación de cumplimiento de la rúbrica para el Criterio 1.}
+\label{tab:rubrica_c1}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{4.0cm} X p{4.2cm}}
+\toprule
+Elemento de la rúbrica & Evidencia técnica verificable en SGM-TB & Estado de cumplimiento \\
+\midrule
+Identificación correcta de las necesidades & Nueve brechas operativas y de calidad de datos analizadas desde la realidad del transporte universitario hasta su mecanismo técnico en \texttt{docs/REQUISITOS.md §1}. & \checkedbox\ Completo (9/9 necesidades) \\
+\addlinespace
+Definición de requisitos funcionales medibles & 22 requisitos (\texttt{RF-01}--\texttt{RF-22}) con umbrales numéricos explícitos (radios, tolerancias, rachas, huecos, límites inclusivos) y asignación de prioridades A/M. & \checkedbox\ Completo (22/22 RF) \\
+\addlinespace
+Definición de requisitos no funcionales medibles & 12 requisitos (\texttt{RNF-01}--\texttt{RNF-12}) mapeados a ISO/IEC 25010 con cotas cuantitativas ($< \SI{3}{s}$, cobertura $\ge 90\%$, exactitud $\ge 99\%$, HTTP 401). & \checkedbox\ Completo (12/12 RNF) \\
+\addlinespace
+Establecimiento de criterios de aceptación & Cada RF y RNF incluye criterios verificables paso a paso y enlace directo a la matriz \texttt{CP-01}--\texttt{CP-27} y suites automatizadas. & \checkedbox\ Completo (100\% trazados) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%------------------------------------------------
+
+\section{Conclusiones}
+
+\begin{itemize}
+    \item El análisis estructurado del dominio permitió descomponer la problemática del transporte universitario en nueve necesidades operativas y telemáticas concretas, evitando soluciones genéricas y atacando desde el diseño tanto el monitoreo en tiempo real como la calidad intrínseca de los datos GPS.
+    \item La especificación de veintidós requisitos funcionales (\texttt{RF-01}--\texttt{RF-22}) con umbrales matemáticos explícitos —destacando la frontera inclusiva de puntualidad $[-2, +5]\text{ min}$, la condición compuesta de duración ($>20\%$ y $>5\text{ min}$) y la racha mínima de tres muestras para desviación— eliminó ambigüedades interpretativas durante el desarrollo y las pruebas.
+    \item La vinculación directa de los doce requisitos no funcionales (\texttt{RNF-01}--\texttt{RNF-12}) con las características de la norma ISO/IEC 25010 dotó al proyecto de criterios objetivos de aceptación en seguridad (RBAC y comparación HMAC en tiempo constante), eficiencia ($< \SI{3}{s}$), fiabilidad (idempotencia mediante restricciones SQL y \textit{savepoints}) y mantenibilidad (cobertura de lógica pura $\ge 90\%$).
+    \item El establecimiento de la matriz de trazabilidad bidireccional entre necesidades, requisitos, módulos (\texttt{transporte\_core}, \texttt{transporte\_gps\_traccar}, \texttt{transporte\_calidad}, \texttt{transporte\_ui}) y casos de prueba (\texttt{CP-01}--\texttt{CP-27}) asegura que el 100\% de los requisitos declarados posea cobertura automatizada verificable.
+    \item La separación explícita de restricciones y supuestos —en particular el tratamiento horario UTC interno con visualización local \texttt{America/Guayaquil}, la operatividad manual independiente del GPS y la clasificación de la pérdida de señal como incidencia de calidad de datos— previno defectos conceptuales de alto impacto y consolidó una línea base sólida para las fases de arquitectura, integración, evaluación y mejora continua.
+\end{itemize}
+
+\bibliographystyle{IEEEtran}
+\bibliography{biblio}
+\nocite{*}
+
+\end{document}
