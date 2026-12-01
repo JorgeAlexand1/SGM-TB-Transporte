@@ -90,7 +90,10 @@
                     <p class="o_sgm_publico_nota">La información GPS se considera desactualizada tras
                         <t t-esc="datos['minutos_sin_senal']"/> min sin posiciones. Esta página no solicita ni registra tu ubicación.</p>
                 </section>
-                <footer class="o_sgm_publico_pie"><a href="/web/login">Acceso del personal</a></footer>
+                <footer class="o_sgm_publico_pie">
+                    <a href="/transporte/app">Abrir la app móvil (se puede instalar en el teléfono)</a> ·
+                    <a href="/web/login">Acceso del personal</a>
+                </footer>
             </main>
         </t>
     </template>
