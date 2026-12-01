@@ -1,0 +1,1001 @@
+\documentclass{article}
+
+\usepackage[spanish]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[letterpaper,top=2cm,bottom=5cm,left=3cm,right=3cm,marginparwidth=1.75cm]{geometry}
+
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{placeins}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[colorlinks=true, allcolors=blue]{hyperref}
+\usepackage{amssymb,stackengine}
+\usepackage{fancyhdr}
+\usepackage{multicol}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    keywordstyle=\color{blue!70!black},
+    commentstyle=\color{green!45!black},
+    stringstyle=\color{orange!65!black},
+    showstringspaces=false,
+    literate=
+        {á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+        {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+        {ñ}{{\~n}}1 {Ñ}{{\~N}}1 {ü}{{\"u}}1 {Ü}{{\"U}}1
+        {¿}{{?`}}1 {¡}{{!`}}1 {–}{{--}}1 {—}{{---}}1
+}
+
+\pagestyle{fancy}
+\setlength{\parindent}{0pt}
+\newcommand{\checkedbox}{\stackinset{c}{0pt}{c}{0pt}{\checkmark}{$\square$}}
+
+\fancyhf{}
+\setlength{\headheight}{70pt}
+
+\fancyhead[C]{%
+    \begin{minipage}[c]{2.5cm}
+        \centering
+        \includegraphics[width=2.2cm]{imagenes/uta.png}
+    \end{minipage}%
+    \hfill
+    \begin{minipage}[c]{8cm}
+        \centering
+        \small {\textbf{UNIVERSIDAD TÉCNICA DE AMBATO}} \\[0.1cm]
+        \scriptsize \textit{FACULTAD DE INGENIERÍA EN SISTEMAS, ELECTRÓNICA E INDUSTRIAL} \\[0.1cm]
+        \scriptsize \textbf{PERIODO ACADÉMICO: ENERO - JULIO 2026}
+    \end{minipage}%
+    \hfill
+    \begin{minipage}[c]{2.5cm}
+        \centering
+        \includegraphics[width=2.2cm]{imagenes/fisei.png}
+    \end{minipage}%
+}
+
+\begin{document}
+
+\begin{center}
+    {\large \textbf{TAREA DE INVESTIGACIÓN — INFORME 07}} \\
+\end{center}
+
+\section{Portada}
+
+\begin{flushleft}
+\begin{tabular}{ l l }
+    \textbf{Alumnos participantes:} & Aguilar Erick \\
+    & Falcon Alejandro \\
+    & Mariño Jaim \\
+    & Sailema Jorge \\
+    \textbf{Carrera:} & Software \\
+    \textbf{Nivel y Paralelo:} & 7mo - A \\
+    \textbf{Asignatura:} & Gestión de Calidad del Software \\
+    \textbf{Docente:} & Ing. Alex Maigua Mg. \\
+    \textbf{Tema:} & Pruebas funcionales, caja negra, caja blanca, integración, interfaz y rendimiento \\
+\end{tabular}
+\end{flushleft}
+
+%------------------------------------------------
+
+\section{Objetivos}
+
+\subsection{Objetivo General}
+
+Diseñar, automatizar y ejecutar la estrategia integral de verificación y validación del sistema SGM-TB abarcando pruebas unitarias de caja blanca, pruebas funcionales de caja negra y valores límite, pruebas de integración con mocks y contra un servidor Traccar real, pruebas de interfaz en navegador headless y pruebas de rendimiento extremo a extremo, documentando resultados cuantitativos y trazabilidad completa.
+
+\subsection{Objetivos Específicos}
+
+\begin{itemize}
+    \item Verificar la lógica matemática pura (\texttt{lib/}) mediante 128 pruebas unitarias automatizadas con \texttt{pytest} y medición de cobertura por ramas ($\ge 97\%$).
+    \item Validar los modelos ORM, reglas de seguridad RBAC y flujos de negocio de Odoo 16 con 102 pruebas funcionales e integradas en una base de datos aislada y desechable (\texttt{sgmtb\_test}).
+    \item Comprobar la integración real extremo a extremo (protocolo OsmAnd $\rightarrow$ Traccar 6.17.0 $\rightarrow$ API REST $\rightarrow$ Odoo $\rightarrow$ geocercas $\rightarrow$ exactitud 100\%) sin mocks mediante \texttt{scripts/prueba\_integracion\_traccar.sh}.
+    \item Garantizar el renderizado sin errores JavaScript ni omisiones silenciosas en Chromium headless (7 pruebas de interfaz sobre Inicio, Dashboard, Mapa de rutas, En vivo, formulario de viaje e informe PDF).
+    \item Medir los tiempos de respuesta internos y vía JSON-RPC (\texttt{scripts/prueba\_rendimiento.py}) bajo cargas de hasta 60 recorridos y 8\,664 posiciones frente al umbral \texttt{RNF-03} ($< \SI{3000}{ms}$).
+\end{itemize}
+
+%------------------------------------------------
+
+\section{Introducción}
+
+En ingeniería de calidad del software, las pruebas no pueden limitarse a verificaciones manuales aisladas ni depender de ejecuciones ad hoc difíciles de reproducir \cite{sommerville2016, pressman2020}. De acuerdo con el Criterio 7 de la rúbrica de evaluación (\textit{Pruebas funcionales, integración y rendimiento}, ponderación 10/100 puntos), el proyecto debe demostrar la ejecución sistemática de pruebas de caja negra, caja blanca, integración, rendimiento y pruebas automatizadas con resultados y evidencias verificables.
+
+Para responder integralmente a esta exigencia, SGM-TB implementa un pipeline automatizado y reproducible en un único comando (\texttt{bash scripts/ejecutar\_pruebas.sh}) que orquesta cinco niveles de verificación sobre la base de datos desechable \texttt{sgmtb\_test}, protegiendo intacta la base de datos operativa \texttt{transporte\_universitario\_gc}. A diferencia de suites que silencian pruebas omitidas por falta de dependencias de navegador, el script trata explícitamente cualquier prueba de interfaz o integración saltada como un fallo bloqueante (corrección derivada del defecto \texttt{D-07}). Este informe documenta la arquitectura de pruebas, la matriz completa de los 28 casos de prueba (\texttt{CP-01} a \texttt{CP-27}, incluyendo \texttt{CP-10b}), los resultados cuantitativos de ejecución y rendimiento, el código de los scripts de automatización y el registro de los diez defectos detectados y corregidos (\texttt{D-01} a \texttt{D-10}).
+
+%------------------------------------------------
+
+\section{Desarrollo}
+
+\subsection{Estrategia Piramidal y Automatizada de Pruebas}
+
+La estrategia de verificación de SGM-TB combina cinco niveles complementarios documentados en \texttt{docs/PLAN\_PRUEBAS.md} y resumidos en la Tabla~\ref{tab:estrategia_pruebas}.
+
+\begin{table}[H]
+\centering
+\caption{Niveles de prueba, herramientas y resultados globales consolidados en SGM-TB.}
+\label{tab:estrategia_pruebas}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.0cm} p{2.8cm} c p{2.4cm} X}
+\toprule
+Nivel / Tipo & Herramienta & Casos & Resultado & Qué valida exactamente \\
+\midrule
+Caja blanca (lógica pura) & \texttt{pytest} + \texttt{pytest-cov} & 128 & 128/128 (97--99\% ramas) & Funciones puras en \texttt{lib/}: geodesia, parser/cliente Traccar, 9 reglas, KPIs, Pareto y simulador. \\
+\addlinespace
+Funcional y caja negra ORM & Runner Odoo (\texttt{TransactionCase}) & 102 & 0 fallos, 0 errores & Modelos reales, restricciones SQL/Python, RBAC, idempotencia de incidencias, inicio y En vivo. \\
+\addlinespace
+Rendimiento servidor y RPC & Tag \texttt{rendimiento} + \texttt{prueba\_rendimiento.py} & 1 (12 med.) + 9 RPC & Máx. \SI{347}{ms} / \SI{48,8}{ms} & Latencias con 10, 30 y 60 recorridos (hasta 8\,664 posiciones) frente a cota \SI{3000}{ms}. \\
+\addlinespace
+Interfaz navegador & \texttt{HttpCase} + Chromium headless & 7 & 7/7 (0 saltadas) & Inicio, Dashboard (5 pestañas y fórmulas), En vivo, Mapa de rutas, formulario e informe PDF. \\
+\addlinespace
+Integración en vivo real & Traccar 6.17 efímero (\texttt{traccar\_vivo}) & 2 & 2/2 (100\% exactitud) & OsmAnd puerto 5055 $\rightarrow$ Traccar real $\rightarrow$ API REST $\rightarrow$ Odoo $\rightarrow$ geocercas $\rightarrow$ exactitud. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Arquitectura de Entorno de Pruebas y Aislamiento de Datos}
+
+Un principio rector de calidad en SGM-TB es que la ejecución completa de pruebas automatizadas jamás debe contaminar, bloquear ni sobrescribir los registros reales de la base de datos operativa \texttt{transporte\_universitario\_gc}. Para lograrlo, el entorno de pruebas implementa cuatro mecanismos de aislamiento:
+
+\begin{enumerate}
+    \item \textbf{Base de datos efímera dedicada (\texttt{sgmtb\_test}):} al inicio del paso 2 en \texttt{scripts/ejecutar\_pruebas.sh}, el contenedor \texttt{odoo16\_db} destruye cualquier instancia previa de \texttt{sgmtb\_test} (\texttt{dropdb --if-exists --force}) y Odoo crea una base limpia instalando \texttt{transporte\_ui} con \texttt{--test-enable}.
+    \item \textbf{Puerto HTTP separado para pruebas:} el runner de Odoo durante las pruebas se levanta en \texttt{--http-port=8099} y con \texttt{--stop-after-init}, evitando conflictos con la instancia productiva que atiende peticiones reales en el puerto \texttt{8069} (mapeado al \texttt{8070}).
+    \item \textbf{Servidor Traccar efímero sin puertos expuestos:} el paso 5 (\texttt{scripts/prueba\_integracion\_traccar.sh}) levanta un contenedor temporal \texttt{sgmtb\_traccar\_prueba} (\texttt{traccar/traccar:latest}) conectado únicamente a la red interna de Docker Compose bajo alias \texttt{traccar-prueba}, protegiendo el contenedor oficial \texttt{traccar\_server}.
+    \item \textbf{Aislamiento de identificadores en pruebas (\texttt{ID\_BASE}):} las pruebas de integración GPS en Odoo utilizan un rango elevado de enteros (\texttt{ID\_BASE}) para \texttt{traccar\_position\_id}, evitando cualquier colisión con la restricción \texttt{UNIQUE(traccar\_position\_id)} frente a tramas reales o simuladas.
+\end{enumerate}
+
+\subsubsection{Etiquetas de Ejecución (\texttt{--test-tags}) y Segmentación}
+
+Odoo 16 permite ejecutar selectivamente grupos de pruebas mediante etiquetas \texttt{@tagged}:
+\begin{itemize}
+    \item \texttt{/transporte\_core,/transporte\_gps\_traccar,/transporte\_calidad,/transporte\_ui}: ejecuta todas las pruebas funcionales, unitarias ORM, seguridad RBAC y consistencia en el servidor.
+    \item \texttt{rendimiento/transporte\_calidad}: ejecuta el benchmark interno de 12 mediciones sobre 10, 30 y 60 recorridos (\texttt{test\_rendimiento.py}).
+    \item \texttt{ui/transporte\_calidad,ui/transporte\_ui}: ejecuta exclusivamente las 7 pruebas de navegador real con Chromium headless (\texttt{HttpCase}).
+    \item \texttt{traccar\_vivo}: ejecuta exclusivamente las 2 pruebas de integración extremo a extremo contra un Traccar 6.17.0 vivo (\texttt{test\_traccar\_vivo.py}).
+\end{itemize}
+
+\subsection{Matriz Completa de Casos de Prueba (\texttt{CP-01} a \texttt{CP-27})}
+
+La Tabla~\ref{tab:matriz_cp} presenta la matriz íntegra de casos de prueba ejecutados y trazados contra los requisitos funcionales y no funcionales del sistema.
+
+\begin{longtable}{>{\bfseries}p{1.2cm} p{2.2cm} p{1.6cm} p{4.2cm} p{4.2cm}}
+\caption{Matriz de trazabilidad y resultados de casos de prueba (\texttt{CP-01} a \texttt{CP-27}).} \label{tab:matriz_cp} \\
+\toprule
+ID & Tipo & Req. & Entrada / Escenario & Resultado esperado y obtenido \\
+\midrule
+\endfirsthead
+\toprule
+ID & Tipo & Req. & Entrada / Escenario & Resultado esperado y obtenido \\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+CP-01 & Caja negra (inv.) & RF-01 & Bus con 0 sentados y 0 de pie; capacidades negativas. & \texttt{ValidationError} (\checkedbox) \\
+CP-02 & Caja negra & RF-03 & Ruta con 7 paradas; luego \texttt{distancia = -1}. & P1 $\rightarrow$ P7, $> \SI{3}{km}$; $-1$ rechazado (\checkedbox) \\
+CP-03 & Valores límite & RF-04 & Latitud/longitud fuera de rango; radio 0. & \texttt{ValidationError} en todos (\checkedbox) \\
+CP-04 & Caja negra (inv.) & RF-06 & Mismo bus o conductor en viajes solapados. & Conflicto horario rechazado (\checkedbox) \\
+CP-05 & Caja blanca + negra & RF-11 & Parada 08:15, tol. 5 min, llegada 08:23. & Retraso \SI{8,0}{min}, atrasada, 1 inc., incumple (\checkedbox) \\
+CP-06 & Valores límite & RF-11 & Retrasos $5{,}00$ / $5{,}01$ / $-2{,}00$ / $-2{,}01$ min. & Puntual / atrasada / puntual / adelantada (\checkedbox) \\
+CP-07 & Caja negra & RF-12 & Viaje con 3.ª parada sin llegada. & 1 \textit{Parada omitida}, cumplimiento 66,67\% (\checkedbox) \\
+CP-08 & Caja negra & RF-12 & Viaje sin llegada a destino o cancelado en ruta. & \textit{Recorrido incompleto} + omitidas (\checkedbox) \\
+CP-09 & Caja blanca & RF-13 & Duración $+40\%$ (\SI{12}{min}) y $+10\%$ (\SI{3}{min}). & Solo la 1.ª genera \textit{Diferencia de tiempo} (\checkedbox) \\
+CP-10 & Caja blanca & RF-14 & 3 muestras seguidas a \SI{300}{m} vs. 2 aisladas. & Desvío solo con racha de 3 (\checkedbox) \\
+CP-10b & Caja blanca & RF-15 & Posiciones min 1, 2, 8, 9 en 10 min; viaje GPS vacío. & Hueco 6 min; hueco 10 min (\checkedbox) \\
+CP-11 & Caja blanca & RF-17 & 2 viajes con oráculo conocido. & Cumpl. 50\%, par. 83,33\%, punt. 80\%, retr. 2,0 (\checkedbox) \\
+CP-12 & Integración & RF-10 & Reportes cada \SI{120}{s}: \texttt{punto} vs. \texttt{segmento}. & Punto falla; segmento 0 omitidas e interpola (\checkedbox) \\
+CP-13 & Integración E2E & RF-21 & Asistente: 10 recorridos, 8 escenarios. & 10/10 (60/60 en 6 días), IDs negativos (\checkedbox) \\
+CP-14 & Integración GPS & RF-07 & 3 syncs repetidas; webhook sin token. & 0 duplicados; HTTP 401 (\checkedbox) \\
+CP-15 & Idempotencia & RF-16/22 & Reevaluar 3 veces; subir tolerancia a 10 min. & 1 inc.; resuelta intacta, viaje pasa a Cumple (\checkedbox) \\
+CP-16 & Rendimiento & RNF-03 & 10 / 30 / 60 recorridos (hasta 8\,664 pos.). & Todas $< \SI{3000}{ms}$ (máx. \SI{347}{ms}) (\checkedbox) \\
+CP-17 & Interfaz UI & RF-18/20 & Dashboard, formulario simulado e informe PDF. & 12 KPIs, 3 gráficos, cinta SIMULADO, PDF OK (\checkedbox) \\
+CP-18 & Seguridad RBAC & RNF-01 & Rol \textit{Consulta} crea incidencia / abre dashboard. & \texttt{AccessError} al crear; lee dashboard (\checkedbox) \\
+CP-19 & Exactitud GPS & RNF-06 & 4 pos. Odoo; Traccar 1 alterada + 1 faltante. & Exactitud 50\%, medición \texttt{ok=False} (\checkedbox) \\
+CP-20 & KPIs por ruta & RF-17/19 & Ruta con 1 cumple y 1 atrasada/omitida. & Cumpl. 50\%, puntualidad ponderada (\checkedbox) \\
+CP-21 & Seguridad ruta & RNF-01 & Rol \textit{Consulta} modifica trazado de ruta. & Lee mapa; \texttt{AccessError} al escribir (\checkedbox) \\
+CP-22 & Consistencia Inicio & RF-17/18 & 10 recorridos simulados + 1 bus en ruta. & Inicio = Dashboard 7 días; aviso SIMULADOS (\checkedbox) \\
+CP-23 & Seguridad Inicio & RNF-01 & Rol \textit{Consulta} vs. \textit{Responsable}. & Acceso simulador oculto a Consulta (\checkedbox) \\
+CP-24 & Integración en vivo & RF-07/10 & 3 tramas OsmAnd reales a Traccar 6.17. & 0 dup., 3 paradas GPS, exactitud 100\% (\checkedbox) \\
+CP-25 & Usabilidad UI & RF-18 & Abrir 5 pestañas y botón Fórmulas en Chromium. & 8 KPIs, mapa solo en Flota, 0 errores JS (\checkedbox) \\
+CP-26 & Usabilidad Inicio & RF-18 & Admin abre pantalla Inicio compacta. & 4 KPIs, 4 datos franja, 6 accesos (\checkedbox) \\
+CP-27 & En vivo (Moovit) & RF-07/18 & Tramo 0 (+8 min), omitida, sin GPS y navegación UI. & ETA +8 min, confianza según señal, UI OK (\checkedbox) \\
+\end{longtable}
+
+\subsubsection{Fichas Individuales de Pruebas Críticas (\texttt{CP-01} a \texttt{CP-15})}
+
+A continuación se documentan las condiciones exactas de entrada, oráculo esperado y evidencia automatizada de los casos nucleares del motor de reglas y modelos:
+
+\begin{itemize}
+    \item \textbf{CP-01 (Capacidad de flota):}
+    \begin{itemize}
+        \item \textit{Entrada:} \texttt{es\_bus\_pasajeros=True, capacidad\_sentados=0, capacidad\_pie=0}.
+        \item \textit{Esperado:} \texttt{ValidationError} en \texttt{test\_02\_rechazo\_capacidades\_negativas\_o\_cero}.
+    \end{itemize}
+    \item \textbf{CP-02 (Topología de ruta):}
+    \begin{itemize}
+        \item \textit{Entrada:} ruta con 7 paradas secuenciales y posterior asignación \texttt{distancia=-1}.
+        \item \textit{Esperado:} origen en P1, destino en P7, distancia sugerida $> \SI{3}{km}$, rechazo de $-1$.
+    \end{itemize}
+    \item \textbf{CP-03 (Límites geográficos):}
+    \begin{itemize}
+        \item \textit{Entrada:} latitud/longitud fuera de $[-90, 90]$ y $[-180, 180]$; radio $= 0$.
+        \item \textit{Esperado:} \texttt{ValidationError} verificado en \texttt{test\_02\_validacion\_coordenadas}.
+    \end{itemize}
+    \item \textbf{CP-04 (Conflictos de horario):}
+    \begin{itemize}
+        \item \textit{Entrada:} dos viajes con franjas superpuestas para mismo bus o conductor.
+        \item \textit{Esperado:} rechazo con \texttt{ValidationError} detallando viaje en conflicto.
+    \end{itemize}
+    \item \textbf{CP-05 (Oráculo del enunciado):}
+    \begin{itemize}
+        \item \textit{Entrada:} parada planificada 08:15, tolerancia 5 min, llegada real 08:23.
+        \item \textit{Esperado:} retraso exacto de \SI{8,0}{min}, estado \texttt{atrasada}, 1 incidencia \texttt{retraso\_parada} y viaje \texttt{incumple}.
+    \end{itemize}
+    \item \textbf{CP-06 (Fronteras inclusivas de puntualidad):}
+    \begin{itemize}
+        \item \textit{Entrada:} retrasos de $+5{,}00$, $+5{,}01$, $-2{,}00$ y $-2{,}01$ minutos.
+        \item \textit{Esperado:} \texttt{puntual}, \texttt{atrasada}, \texttt{puntual} y \texttt{adelantada} respectivamente.
+    \end{itemize}
+    \item \textbf{CP-07 y CP-08 (Completitud):}
+    \begin{itemize}
+        \item \textit{Entrada:} 3.ª parada sin llegada; viaje sin llegada a destino o cancelado en ruta.
+        \item \textit{Esperado:} \texttt{parada\_omitida} (66,67\% cumplimiento) y \texttt{recorrido\_incompleto} sin evaluar retraso de llegada.
+    \end{itemize}
+    \item \textbf{CP-09 (Diferencia de duración):}
+    \begin{itemize}
+        \item \textit{Entrada:} variaciones de $+40\%$ (\SI{12}{min}) frente a $+10\%$ (\SI{3}{min}).
+        \item \textit{Esperado:} solo la primera supera ambos umbrales ($>20\%$ y $>5\text{ min}$).
+    \end{itemize}
+    \item \textbf{CP-10 y CP-10b (Corredor y señal):}
+    \begin{itemize}
+        \item \textit{Entrada:} 3 posiciones seguidas a \SI{300}{m} vs. 2 aisladas; posiciones min 1, 2, 8, 9 en 10 min.
+        \item \textit{Esperado:} desvío únicamente con racha $\ge 3$; hueco detectado de \SI{6}{min}.
+    \end{itemize}
+    \item \textbf{CP-11 a CP-15 (KPIs, geocerca, simulador, sync e idempotencia):}
+    \begin{itemize}
+        \item \textit{Esperado:} fórmulas 100\% acordes al oráculo, geocerca \texttt{segmento} 0 omisiones a \SI{120}{s}, 10/10 escenarios simulados (60/60 en 6 días), 0 duplicados en 3 syncs seguidas y reevaluación sin duplicar ni borrar incidencias resueltas.
+    \end{itemize}
+\end{itemize}
+
+\subsection{Desglose Detallado de Suites por Módulo y Tipo de Prueba}
+
+Con el fin de garantizar trazabilidad granular entre cada módulo de SGM-TB y sus pruebas automatizadas, las subsecciones siguientes detallan la cobertura funcional y estructural alcanzada en las distintas suites.
+
+\subsubsection{Pruebas de Caja Blanca sobre Lógica Pura (\texttt{pytest} + \texttt{pytest-cov})}
+
+Las 128 pruebas de caja blanca se ejecutan de forma aislada fuera del servidor Odoo en menos de dos segundos, validando ramas condicionales, fronteras matemáticas y manejo de excepciones:
+\begin{enumerate}
+    \item \textbf{Módulo \texttt{transporte\_gps\_traccar/tests/pytest/} (54 pruebas, cobertura 99\% por ramas):}
+    \begin{itemize}
+        \item \texttt{geo\_utils.py}: distancia ortodrómica Haversine, simetría entre puntos, inclusión estricta en radio ($d \le r$), rechazo de $(0,0)$ mediante \texttt{CERO\_GPS}, validación de rangos WGS84, conversión nudos $\rightarrow$ km/h, suma de distancia total, límite estricto de frescura de señal (\texttt{minutos\_max}) y proyección ortogonal en segmento ($t=0$, $0<t<1$, $t=1$, segmento degenerado).
+        \item \texttt{traccar\_parser.py}: normalización ISO 8601 con sufijos \texttt{Z}, \texttt{+00:00} y zonas horarias desplazadas hacia UTC ingenuo, prioridad \texttt{fixTime} sobre \texttt{deviceTime}, rechazo por campos obligatorios ausentes o tipos no diccionario, y extracción de payloads \texttt{forward.json}.
+        \item \texttt{traccar\_client.py}: autenticación Bearer vs. Basic Auth, rechazo por URL vacía, manejo de excepciones \texttt{requests.RequestException}, errores HTTP 401/403/500, JSON inválido y obtención de última posición.
+    \end{itemize}
+    \item \textbf{Módulo \texttt{transporte\_calidad/tests/pytest/} (74 pruebas, cobertura 97\% por ramas):}
+    \begin{itemize}
+        \item \texttt{reglas.py}: cálculo de minutos con signo, división segura \texttt{porcentaje()} retornando \texttt{None}, cálculo de percentiles ($P_{95}$), clasificación puntual/atrasada/adelantada/omitida en fronteras exactas ($+5{,}00$ vs. $+5{,}01$; $-2{,}00$ vs. $-2{,}01$), escala de severidad (\texttt{media}, \texttt{alta}, \texttt{critica}), regla de diferencia de tiempo (doble umbral porcentaje y minutos), análisis de desvío con racha mínima consecutiva, detección de huecos de señal incluyendo bordes de viaje, cálculo de los 8 KPIs y tabla de Pareto.
+        \item \texttt{simulador.py}: generación determinista con semilla de los 8 escenarios operativos, verificación de huella SHA-256 invariable tras refactorización y concordancia al 100\% entre incidencias esperadas y detectadas.
+    \end{itemize}
+\end{enumerate}
+
+\subsubsection{Pruebas Funcionales e Integración en Odoo (\texttt{TransactionCase})}
+
+El runner transaccional de Odoo 16 ejecuta 102 pruebas sobre base de datos limpia \texttt{sgmtb\_test}:
+\begin{itemize}
+    \item \textbf{\texttt{transporte\_core} (35 pruebas):} validaciones de capacidad de buses, coordenadas y radios de paradas, códigos únicos insensibles a mayúsculas, cálculo origen/destino y distancia sugerida, vigencia de licencias de conductores, detección de solapamientos horarios, congelación de instantáneas, bloqueo de edición/borrado en viajes completados e idempotencia de \texttt{cargar\_datos\_demo.py}.
+    \item \textbf{\texttt{transporte\_gps\_traccar} (28 pruebas):} sincronización incremental sin duplicados tras 3 llamadas seguidas, manejo de concurrencia cron/webhook con \textit{savepoints}, autenticación Bearer del webhook (401/404/200), geocercas por punto y segmento con límite de \SI{360}{s}, estado \texttt{sin\_senal} en el límite exacto de minutos y conservación de telemetría en viajes cerrados.
+    \item \textbf{\texttt{transporte\_calidad} (33 pruebas):} oráculo oficial $08{:}15 \rightarrow 08{:}23$, generación de los 10 recorridos simulados en un día y 60 en 6 días, idempotencia tras 3 reevaluaciones, preservación de incidencias resueltas, verificación de exactitud contra Traccar simulado (\texttt{CP-19}), indicadores agregados por ruta (\texttt{CP-20}) y control de acceso RBAC (\texttt{CP-18}, \texttt{CP-21}).
+    \item \textbf{\texttt{transporte\_ui} (6 pruebas unitarias + 2 UI):} coherencia de \textit{Inicio} con el Dashboard en 7 días, filtrado de accesos por rol (\texttt{CP-23}), cálculo de tramo actual en \textit{En vivo}, ETA ajustada por retraso, manejo de parada omitida y semáforo de confianza sin GPS (\texttt{CP-27}).
+\end{itemize}
+
+\subsubsection{Especificación Detallada de Casos de Prueba por Categoría}
+
+\begin{description}[leftmargin=0.6cm, style=nextline]
+    \item[\textbf{Bloque A — Núcleo Operativo y Validaciones de Frontera (\texttt{CP-01} a \texttt{CP-04})}]
+    Verifica el comportamiento de \texttt{transporte\_core} frente a entradas válidas, inválidas y límites geométricos:
+    \begin{itemize}
+        \item \texttt{CP-01}: intenta crear buses con \texttt{capacidad\_sentados=0, capacidad\_pie=0} y valores negativos; confirma \texttt{ValidationError}.
+        \item \texttt{CP-02}: construye una ruta de 7 paradas verificando \texttt{origen=P1}, \texttt{destino=P7} y distancia sugerida $> \SI{3}{km}$; luego asigna \texttt{distancia\_estimada\_km=-1} confirmando rechazo.
+        \item \texttt{CP-03}: evalúa latitudes $\{-90{,}1;\, 90{,}1\}$, longitudes $\{-180{,}1;\, 180{,}1\}$ y \texttt{radio\_deteccion = 0}; verifica \texttt{ValidationError} en todos los límites externos.
+        \item \texttt{CP-04}: programa dos viajes con franjas horarias traslapadas para un mismo bus y para un mismo conductor; confirma bloqueo, mientras aprueba turnos contiguos sin solape.
+    \end{itemize}
+
+    \item[\textbf{Bloque B — Reglas de Puntualidad, Desvío, Señal e Incidencias (\texttt{CP-05} a \texttt{CP-15})}]
+    Valida el motor puro \texttt{lib/reglas.py} y su sincronización idempotente en \texttt{transporte\_calidad}:
+    \begin{itemize}
+        \item \texttt{CP-05} y \texttt{CP-06}: comprueban el oráculo $08{:}15 \rightarrow 08{:}23 = \SI{8,0}{min}$ y la inclusividad exacta de los límites $+5{,}00$ y $-2{,}00\text{ min}$.
+        \item \texttt{CP-07} y \texttt{CP-08}: validan la distinción entre omisión de parada intermedia (sin marcar incompleto si alcanza destino) y omisión de destino o cancelación en ruta (\textit{Recorrido incompleto}).
+        \item \texttt{CP-09}: comprueba que una variación de $+10\%$ (\SI{3}{min}) no dispara alerta, mientras $+40\%$ (\SI{12}{min}) sí genera \textit{Diferencia de tiempo}.
+        \item \texttt{CP-10} y \texttt{CP-10b}: comprueban exigencia de racha $\ge 3$ muestras fuera del corredor y detección de huecos de señal en interior y bordes del recorrido.
+        \item \texttt{CP-11}, \texttt{CP-12}, \texttt{CP-13} y \texttt{CP-15}: validan fórmulas de los 8 KPIs contra oráculo manual, superioridad de geocerca \texttt{segmento} sobre \texttt{punto}, generación de 10 escenarios simulados (60/60 en 6 semillas) e idempotencia tras 3 reevaluaciones y cambio de tolerancias.
+    \end{itemize}
+
+    \item[\textbf{Bloque C — Integración GPS, Seguridad RBAC y Rendimiento (\texttt{CP-14}, \texttt{CP-16}, \texttt{CP-18}--\texttt{CP-24})}]
+    \begin{itemize}
+        \item \texttt{CP-14} y \texttt{CP-19}: prueban 3 sincronizaciones repetidas con 0 duplicados, rechazo HTTP 401 en webhook y detección de discrepancias en \texttt{verificar\_exactitud\_sync()} (50\% cuando 1 posición difiere y 1 falta).
+        \item \texttt{CP-18}, \texttt{CP-21} y \texttt{CP-23}: verifican que el perfil \texttt{group\_transporte\_user} puede leer buses, dashboard y mapa de rutas, recibe \texttt{AccessError} al intentar crear incidencias o editar trazados, y no visualiza el acceso directo al simulador en \textit{Inicio}.
+        \item \texttt{CP-24}: prueba en vivo contra Traccar 6.17.0 real con 3 tramas OsmAnd sobre puerto \texttt{5055}, comprobando 0 duplicados, 3 paradas atendidas por GPS y 100\% de exactitud.
+    \end{itemize}
+
+    \item[\textbf{Bloque D — Interfaz Gráfica en Navegador Real (\texttt{CP-17}, \texttt{CP-22}, \texttt{CP-25}--\texttt{CP-27})}]
+    Ejecutadas en Chromium headless verificando ausencia de errores de consola JS, renderizado de los 12 KPIs, 3 gráficos Chart.js, pestañas del dashboard, interruptor de fórmulas, montaje diferido del mapa en Flota, cinta \texttt{SIMULADO}, informe PDF, pantalla \textit{Inicio} compacta y navegación completa de \textit{En vivo}.
+\end{description}
+
+\subsubsection{Desglose de Casos de Prueba Unitarios en \texttt{pytest} por Archivo}
+
+La Tabla~\ref{tab:pytest_detalle} resume la distribución exacta de las 128 pruebas unitarias de caja blanca ejecutadas en la capa pura sin dependencias del ORM de Odoo, alcanzando cobertura de ramas del 99\% en telemetría y 97\% en calidad:
+
+\begin{table}[H]
+\centering
+\caption{Distribución de las 128 pruebas unitarias \texttt{pytest} en SGM-TB.}
+\label{tab:pytest_detalle}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{4.4cm} c p{2.2cm} X}
+\toprule
+Módulo / Archivo de prueba & Cant. & Cobertura ramas & Funciones y fronteras verificadas \\
+\midrule
+\texttt{transporte\_gps\_traccar/tests/pytest/} & 54 & 99\% & \texttt{geo\_utils.py} (Haversine, segmento, $(0,0)$, señal), \texttt{traccar\_parser.py} (UTC, nudos, forward), \texttt{traccar\_client.py} (HTTP, Bearer, errores). \\
+\addlinespace
+\texttt{transporte\_calidad/tests/pytest/} & 74 & 97\% & \texttt{reglas.py} (9 reglas, fronteras $[-2, +5]$, corredor, huecos, KPIs, Pareto) y \texttt{simulador.py} (8 escenarios, determinismo SHA-256). \\
+\midrule
+\textbf{Total pruebas de caja blanca} & \textbf{128} & \textbf{97,2\%} & \textbf{128 aprobadas, 0 fallidas, 0 omitidas} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Criterios de Aceptación de Pruebas de Interfaz en Navegador (\texttt{ui})}
+
+Cada una de las 7 pruebas de navegador (\texttt{HttpCase} sobre Chromium headless) verifica aserciones DOM reales y ausencia total de excepciones no capturadas en consola:
+\begin{enumerate}
+    \item \textbf{Inicio (\texttt{test\_inicio\_renderiza}, \texttt{test\_accesos\_principales}):} comprueba la presencia de 4 tarjetas KPI principales, franja de estado con 4 métricas y 6 tarjetas de acceso directo coherentes con los permisos del usuario conectado.
+    \item \textbf{En vivo (\texttt{test\_en\_vivo\_lista\_y\_vista\_de\_linea}):} navega de la lista de líneas al detalle tipo metro de una línea, regresa a la lista y valida el mensaje de estado vacío al filtrar con una búsqueda inexistente.
+    \item \textbf{Dashboard (\texttt{test\_dashboard\_renderiza\_kpis\_y\_graficos}, \texttt{test\_dashboard\_pestanas\_y\_formulas}):} valida el cambio dinámico entre las 5 pestañas (\textit{Resumen}, \textit{Flota}, \textit{Rutas}, \textit{Historial}, \textit{Software}), activación bajo demanda del bloque de fórmulas y montaje exclusivo del mapa Leaflet dentro de \textit{Flota}.
+    \item \textbf{Mapa de rutas (\texttt{test\_mapa\_rutas\_renderiza}):} verifica que el contenedor horizontal \texttt{.o\_cmr\_cuerpo} tenga dimensiones visibles no colapsadas (resolución de \texttt{D-09}) y dibuje las polilíneas y paradas.
+    \item \textbf{Formulario e Informe PDF:} abre un viaje simulado comprobando la cinta \texttt{SIMULADO}, la pestaña \textit{Evaluación de calidad} y la generación íntegra del reporte QWeb PDF con incidencias (\texttt{CP-17}).
+\end{enumerate}
+
+\subsection{Orquestación Automatizada (\texttt{scripts/ejecutar\_pruebas.sh})}
+
+El script maestro ejecuta los cinco bloques de pruebas en secuencia garantizando que ningún resultado engañoso pase inadvertido:
+
+\begin{lstlisting}[language=bash, caption={Pipeline completo de pruebas automatizadas en scripts/ejecutar\_pruebas.sh.}]
+# 1/5 pytest + cobertura XML/JUnit
+for m in transporte_gps_traccar transporte_calidad; do
+  (cd "$RAIZ/addons/$m/tests/pytest" && "$RAIZ/.venv/bin/python" -m pytest -q \
+      -p no:cacheprovider --cov=../../lib --cov-branch --cov-report=term \
+      --cov-report=xml:"$SALIDA/coverage-$m.xml" --junitxml="$SALIDA/junit-$m.xml")
+done
+
+# 2/5 Suites Odoo en BD nueva y desechable
+docker exec odoo16_db dropdb -U "${POSTGRES_USER:-odoo}" --if-exists --force "$BD"
+docker exec odoo16_web bash -c "$ODOO -d $BD -i transporte_ui --test-enable \
+  --test-tags /transporte_core,/transporte_gps_traccar,/transporte_calidad,/transporte_ui" \
+  > "$SALIDA/odoo_tests.log" 2>&1 || true
+
+# 3/5 Rendimiento
+docker exec odoo16_web bash -c "$ODOO -d $BD -u transporte_calidad --test-enable \
+  --test-tags rendimiento/transporte_calidad" > "$SALIDA/odoo_rendimiento.log" 2>&1 || true
+
+# 4/5 Interfaz (falla si alguna prueba se salta por falta de Chromium/websocket)
+if docker exec odoo16_web which chromium >/dev/null 2>&1 \
+   && docker exec odoo16_web python3 -c "import websocket" >/dev/null 2>&1; then
+  docker exec odoo16_web bash -c "$ODOO -d $BD -u transporte_calidad --test-enable \
+    --test-tags ui/transporte_calidad,ui/transporte_ui" > "$SALIDA/odoo_ui.log" 2>&1 || true
+  if grep -q " skipped " "$SALIDA/odoo_ui.log" || ! grep -q "0 failed, 0 error" "$SALIDA/odoo_ui.log"; then
+    UI_OK=0
+  fi
+fi
+
+# 5/5 Integracion en vivo con Traccar 6.17 efimero
+bash "$RAIZ/scripts/prueba_integracion_traccar.sh" "$BD" || VIVO_OK=0
+\end{lstlisting}
+
+\subsubsection{Listado Completo de \texttt{scripts/prueba\_integracion\_traccar.sh}}
+
+Para documentar íntegramente el flujo de prueba en vivo contra Traccar 6.17.0 sin mocks, se incluye el código completo de \texttt{scripts/prueba\_integracion\_traccar.sh}:
+
+\begin{lstlisting}[language=bash, caption={Script completo de prueba en vivo Traccar <-> Odoo (scripts/prueba\_integracion\_traccar.sh).}]
+#!/usr/bin/env bash
+set -euo pipefail
+RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
+BD="${1:-sgmtb_test}"
+SALIDA="$RAIZ/backups"
+RED="$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' odoo16_web | awk '{print $1}')"
+NOMBRE=sgmtb_traccar_prueba
+ALIAS=traccar-prueba
+mkdir -p "$SALIDA"
+
+docker rm -f "$NOMBRE" >/dev/null 2>&1 || true
+trap 'docker rm -f "$NOMBRE" >/dev/null 2>&1 || true' EXIT
+docker run -d --rm --name "$NOMBRE" --network "$RED" --network-alias "$ALIAS" traccar/traccar:latest >/dev/null
+echo "== Traccar efimero en la red $RED (alias $ALIAS)"
+
+PASS="$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 20)"
+USUARIO="prueba@sgmtb.local"
+docker exec -i -e PASS="$PASS" -e USUARIO="$USUARIO" odoo16_web python3 - <<'PY'
+import os, sys, time, requests
+url = 'http://traccar-prueba:8082'
+for _ in range(90):
+    try:
+        if requests.get(url + '/api/server', timeout=3).status_code == 200:
+            break
+    except requests.RequestException:
+        pass
+    time.sleep(2)
+else:
+    sys.exit('Traccar efimero no respondio')
+r = requests.post(url + '/api/users', json={'name': 'Prueba SGM-TB',
+    'email': os.environ['USUARIO'], 'password': os.environ['PASS']}, timeout=10)
+r.raise_for_status()
+print('administrador creado; Traccar',
+      requests.get(url + '/api/server', timeout=5).json().get('version'))
+PY
+
+docker exec \
+  -e TRACCAR_VIVO_URL="http://$ALIAS:8082" -e TRACCAR_VIVO_OSMAND="http://$ALIAS:5055" \
+  -e TRACCAR_VIVO_USER="$USUARIO" -e TRACCAR_VIVO_PASSWORD="$PASS" \
+  odoo16_web bash -c "odoo --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
+  --db_host=\$HOST --db_user=\$USER --db_password=\$PASSWORD --http-port=8099 --stop-after-init \
+  -d $BD -u transporte_calidad --test-enable --test-tags traccar_vivo" > "$SALIDA/odoo_traccar_vivo.log" 2>&1 || true
+
+grep -E "tests.result|FAIL:|ERROR:|skipped" "$SALIDA/odoo_traccar_vivo.log" || true
+if grep -q " skipped " "$SALIDA/odoo_traccar_vivo.log" || ! grep -q "0 failed, 0 error(s) of 2 tests" "$SALIDA/odoo_traccar_vivo.log"; then
+  echo "RESULTADO: FALLO (ver $SALIDA/odoo_traccar_vivo.log)"; exit 1
+fi
+echo "RESULTADO: OK (2 pruebas en vivo contra Traccar real)"
+\end{lstlisting}
+
+\subsection{Resultados de Pruebas de Rendimiento (\texttt{CP-16})}
+
+Se midió el comportamiento temporal en dos capas: internamente dentro del servidor Odoo (tag \texttt{rendimiento}) y extremo a extremo desde el exterior a través de HTTP JSON-RPC mediante \texttt{scripts/prueba\_rendimiento.py}.
+
+\begin{table}[H]
+\centering
+\caption{Tiempos de ejecución internos en servidor Odoo bajo escalamiento de carga.}
+\label{tab:rendimiento_interno}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.6cm} r r r r}
+\toprule
+Volumen (recorridos / posiciones) & Dashboard & Consulta recorridos & Mapa de un viaje & Reevaluar todos \\
+\midrule
+10 viajes / 1\,444 posiciones & \SI{15}{ms} & \SI{0}{ms} & \SI{2}{ms} & \SI{47}{ms} \\
+30 viajes / 4\,332 posiciones & \SI{20}{ms} & \SI{1}{ms} & \SI{2}{ms} & \SI{137}{ms} \\
+60 viajes / 8\,664 posiciones & \SI{32}{ms} & \SI{1}{ms} & \SI{3}{ms} & \SI{347}{ms} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Latencias extremo a extremo por JSON-RPC (\texttt{docs/evidencias/rendimiento\_jsonrpc.csv}, 5 repeticiones).}
+\label{tab:rendimiento_rpc}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{4.6cm} r r r c}
+\toprule
+Operación medida & Registros & Promedio & Máximo & Umbral $< \SI{3000}{ms}$ \\
+\midrule
+\texttt{consulta\_recorridos\_10} & 10 & \SI{14,6}{ms} & \SI{15,5}{ms} & \checkedbox\ OK \\
+\texttt{consulta\_recorridos\_100} & 60 & \SI{21,2}{ms} & \SI{22,6}{ms} & \checkedbox\ OK \\
+\texttt{consulta\_recorridos\_1000} & 60 & \SI{21,2}{ms} & \SI{22,2}{ms} & \checkedbox\ OK \\
+\texttt{mapa\_buses} & 0 & \SI{12,3}{ms} & \SI{12,9}{ms} & \checkedbox\ OK \\
+\texttt{mapa\_viaje\_trazado} & 211 & \SI{19,0}{ms} & \SI{23,5}{ms} & \checkedbox\ OK \\
+\texttt{metricas\_dashboard\_1d} & 0 & \SI{19,8}{ms} & \SI{20,8}{ms} & \checkedbox\ OK \\
+\texttt{metricas\_dashboard\_7d} & 60 & \SI{43,4}{ms} & \SI{47,1}{ms} & \checkedbox\ OK \\
+\texttt{metricas\_dashboard\_30d} & 60 & \SI{40,4}{ms} & \SI{46,6}{ms} & \checkedbox\ OK \\
+\texttt{metricas\_dashboard\_90d} & 60 & \SI{42,0}{ms} & \SI{48,8}{ms} & \checkedbox\ OK \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Fichas Individuales de Pruebas de Seguridad, Interfaz y Vivo (\texttt{CP-17} a \texttt{CP-27})}
+
+\begin{itemize}
+    \item \textbf{CP-17 (Renderización integral UI):}
+    \begin{itemize}
+        \item \textit{Validación:} abre Dashboard OWL, formulario de viaje simulado e informe QWeb PDF verificando 12 KPIs, 3 gráficos, cinta \texttt{SIMULADO} y cero errores JavaScript.
+    \end{itemize}
+    \item \textbf{CP-18, CP-21 y CP-23 (Control RBAC transversal):}
+    \begin{itemize}
+        \item \textit{Validación:} usuario \texttt{group\_transporte\_user} puede abrir Dashboard, Mapa de rutas e Inicio, pero recibe \texttt{AccessError} al crear incidencias o editar trazados y no visualiza el acceso al simulador.
+    \end{itemize}
+    \item \textbf{CP-19 y CP-24 (Exactitud Traccar $\leftrightarrow$ Odoo):}
+    \begin{itemize}
+        \item \textit{Validación:} con discrepancia simulada (1 alterada + 1 faltante de 4) registra 50\% (\texttt{ok=False}); contra Traccar 6.17 real por puerto \texttt{5055} registra 100\% (\texttt{ok=True}).
+    \end{itemize}
+    \item \textbf{CP-20 y CP-22 (Agregación por ruta e Inicio):}
+    \begin{itemize}
+        \item \textit{Validación:} verifica ponderación real de puntualidad por ruta y coincidencia exacta de cifras entre \textit{Inicio} (7 días) y el Dashboard.
+    \end{itemize}
+    \item \textbf{CP-25, CP-26 y CP-27 (Usabilidad e interfaz En vivo):}
+    \begin{itemize}
+        \item \textit{Validación:} recorre las 5 pestañas del dashboard en Chromium, prueba el interruptor \textit{Fórmulas}, verifica 4 KPIs y 6 accesos en Inicio, y comprueba tramo, ETA, confianza y navegación completa de \textit{En vivo}.
+    \end{itemize}
+\end{itemize}
+
+\subsubsection{Interpretación de Logs y Verificación de Evidencias de Prueba}
+
+Cada ejecución de \texttt{scripts/ejecutar\_pruebas.sh} genera seis artefactos auditables dentro de la carpeta \texttt{backups/}:
+\begin{itemize}
+    \item \texttt{coverage-transporte\_gps\_traccar.xml} y \texttt{coverage-transporte\_calidad.xml}: informes en formato Cobertura XML consumidos por SonarQube.
+    \item \texttt{junit-transporte\_gps\_traccar.xml} y \texttt{junit-transporte\_calidad.xml}: reportes JUnit XML con el detalle de cada caso \texttt{pytest}.
+    \item \texttt{odoo\_tests.log}: salida completa de las 102 pruebas ORM en Odoo verificando la línea final \texttt{0 failed, 0 error(s)}.
+    \item \texttt{odoo\_rendimiento.log}: tiempos medidos en el servidor para 10, 30 y 60 recorridos.
+    \item \texttt{odoo\_ui.log}: salida del corredor Chromium headless verificando cero errores JS y cero pruebas saltadas.
+    \item \texttt{odoo\_traccar\_vivo.log}: log de las 2 pruebas de integración real contra Traccar 6.17.0 (\texttt{0 failed, 0 error(s) of 2 tests}).
+\end{itemize}
+
+\subsection{Registro de Defectos Detectados y Corregidos (\texttt{D-01} a \texttt{D-10})}
+
+La ejecución disciplinada de las pruebas permitió detectar y resolver diez defectos críticos antes de la entrega final:
+\begin{itemize}
+    \item \textbf{D-01:} paradas visitadas registradas como omitidas en intervalos largos $\rightarrow$ geocerca por tramo e intervalo $\le \SI{30}{s}$.
+    \item \textbf{D-02:} rol \textit{Consulta} bloqueado en lectura de \texttt{fleet.vehicle} $\rightarrow$ ajuste ACL en \texttt{transporte\_core/security}.
+    \item \textbf{D-03:} última posición del bus podía tomarse de registros simulados $\rightarrow$ filtro \texttt{simulado = False}.
+    \item \textbf{D-04:} \texttt{Medicion.registrar()} retornaba recordset no serializable por RPC $\rightarrow$ retorna \texttt{id} entero.
+    \item \textbf{D-05:} \texttt{config/odoo.conf} vacío ignoraba \texttt{/mnt/extra-addons} $\rightarrow$ reconstruido desde plantilla.
+    \item \textbf{D-06:} pérdida de señal hacía incumplir el viaje $\rightarrow$ reclasificada como incidencia de calidad de datos.
+    \item \textbf{D-07:} pruebas de navegador saltadas silenciosamente por falta de \texttt{python3-websocket} $\rightarrow$ dependencia instalada y fallo explícito en script.
+    \item \textbf{D-08:} mapas dependían de CDN jsDelivr $\rightarrow$ Leaflet 1.9.4 empaquetado localmente.
+    \item \textbf{D-09:} panel del Mapa de rutas roto por flex vertical $\rightarrow$ contenedor propio \texttt{.o\_cmr\_cuerpo}.
+    \item \textbf{D-10:} decorador \texttt{@api.depends} perdido en \texttt{\_compute\_trazado\_puntos} $\rightarrow$ restaurado y cubierto por test.
+\end{itemize}
+
+\subsection{Código Fuente Verificado de Pruebas de Rendimiento e Integración en Vivo}
+
+\subsubsection{Benchmark Extremo a Extremo vía JSON-RPC (\texttt{scripts/prueba\_rendimiento.py})}
+
+Para evaluar no solamente el tiempo de consulta dentro de PostgreSQL/Python sino la latencia real percibida por un cliente externo (incluyendo serialización JSON-RPC, pila HTTP de Odoo y autenticación), \texttt{scripts/prueba\_rendimiento.py} ejecuta cinco repeticiones por cada operación y persiste el resultado en \texttt{transporte.calidad.medicion}:
+
+\begin{lstlisting}[language=Python, caption={Implementación completa de medición de latencias JSON-RPC en scripts/prueba\_rendimiento.py.}]
+UMBRAL_MS = 3000  # RNF-03
+
+def medir(call, nombre, registros, repeticiones, funcion):
+    tiempos = []
+    for _ in range(repeticiones):
+        inicio = time.perf_counter()
+        funcion()
+        tiempos.append((time.perf_counter() - inicio) * 1000)
+    fila = {
+        'operacion': nombre,
+        'registros': registros,
+        'repeticiones': repeticiones,
+        'promedio_ms': round(statistics.mean(tiempos), 1),
+        'max_ms': round(max(tiempos), 1),
+        'cumple_umbral': max(tiempos) < UMBRAL_MS,
+    }
+    call('transporte.calidad.medicion', 'registrar',
+         'prueba_rendimiento', fila['promedio_ms'], registros,
+         0.0, fila['cumple_umbral'],
+         'script %s (max %s ms)' % (nombre, fila['max_ms']))
+    return fila
+\end{lstlisting}
+
+\subsubsection{Requisitos de Navegador Headless para Pruebas de Interfaz (\texttt{ui})}
+
+Las 7 pruebas de interfaz (\texttt{HttpCase}) verifican la renderización real del cliente web OWL, gráficos Chart.js, mapas Leaflet, navegación en \textit{En vivo}, cinta \texttt{SIMULADO} e informe QWeb PDF en Chromium sin cabeza. Para evitar que Odoo omita silenciosamente estas pruebas por falta del cliente WebSocket en la imagen base de Debian 11 (defecto \texttt{D-07}), se documenta el aprovisionamiento requerido dentro de \texttt{odoo16\_web}:
+\begin{lstlisting}[language=bash, caption={Instalación de Chromium y python3-websocket en odoo16\_web para pruebas UI reales.}]
+docker exec -u root odoo16_web bash -c '
+  printf "deb http://archive.debian.org/debian bullseye main\n\
+deb http://archive.debian.org/debian-security bullseye-security main\n" \
+    > /etc/apt/sources.list && \
+  apt-get -o Acquire::Check-Valid-Until=false update && \
+  apt-get install -y --no-install-recommends chromium fonts-liberation python3-websocket
+'
+\end{lstlisting}
+
+\subsubsection{Análisis Detallado de Pruebas de Integración en Vivo (\texttt{CP-24})}
+
+El caso \texttt{CP-24} (\texttt{test\_traccar\_vivo.py}, lanzado por \texttt{scripts/prueba\_integracion\_traccar.sh}) valida sin mocks toda la cadena física de protocolos:
+\begin{enumerate}
+    \item Crea un dispositivo en un servidor Traccar 6.17.0 real recién iniciado (\texttt{traccar-prueba}).
+    \item Envía tres peticiones HTTP reales al puerto \texttt{5055} (protocolo OsmAnd de \textit{Traccar Client}) coincidiendo con las coordenadas geográficas de las tres paradas de un viaje activo en Odoo.
+    \item Ejecuta la sincronización REST de Odoo contra \texttt{http://traccar-prueba:8082} comprobando la inserción de las 3 posiciones con fecha GPS exacta.
+    \item Vuelve a ejecutar la sincronización verificando \texttt{0 nuevas} y \texttt{duplicados\_descartados >= 3}.
+    \item Verifica que las 3 paradas del viaje pasaron automáticamente a estado \texttt{atendida} con \texttt{metodo\_registro = 'gps'}.
+    \item Ejecuta \texttt{verificar\_exactitud\_sync()} confirmando un \textbf{100,0\%} de concordancia campo a campo entre Traccar y PostgreSQL.
+\end{enumerate}
+
+\subsubsection{Código Completo de Carga RPC en \texttt{scripts/prueba\_rendimiento.py}}
+
+\begin{lstlisting}[language=Python, caption={Batería completa de escenarios JSON-RPC en scripts/prueba\_rendimiento.py.}]
+def _jsonrpc(url, servicio, metodo, *args):
+    cuerpo = json.dumps({
+        'jsonrpc': '2.0', 'method': 'call', 'id': 1,
+        'params': {'service': servicio, 'method': metodo, 'args': list(args)}
+    }).encode()
+    peticion = urllib.request.Request(
+        url + '/jsonrpc', data=cuerpo, headers={'Content-Type': 'application/json'})
+    with urllib.request.urlopen(peticion, timeout=120) as resp:
+        datos = json.loads(resp.read())
+    if datos.get('error'):
+        raise RuntimeError(datos['error'].get('data', {}).get('message') or datos['error'])
+    return datos['result']
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--repeticiones', type=int, default=5)
+    ap.add_argument('--csv')
+    args = ap.parse_args()
+    call = conectar()
+    r = args.repeticiones
+    filas = []
+    total_viajes = call('transporte.viaje', 'search_count', [])
+    campos = ['name', 'ruta_id', 'vehicle_id', 'hora_salida_planificada',
+              'resultado', 'retraso_llegada_min', 'distancia_recorrida_km', 'incidencia_count']
+    for limite in (10, 100, 1000):
+        n = min(limite, total_viajes)
+        filas.append(medir(
+            call, 'consulta_recorridos_%s' % limite, n, r,
+            lambda lim=limite: call('transporte.viaje', 'search_read', [], fields=campos, limit=lim)))
+    viajes = call('transporte.viaje', 'search_read', [('cantidad_posiciones', '>', 0)],
+                  fields=['cantidad_posiciones'], order='cantidad_posiciones desc', limit=1)
+    filas.append(medir(
+        call, 'mapa_buses', call('fleet.vehicle', 'search_count', [('traccar_device_id', '>', 0)]), r,
+        lambda: call('fleet.vehicle', 'get_datos_mapa', False)))
+    if viajes:
+        v = viajes[0]
+        filas.append(medir(
+            call, 'mapa_viaje_trazado', v['cantidad_posiciones'], r,
+            lambda: call('fleet.vehicle', 'get_datos_mapa', v['id'])))
+    hoy = date.today()
+    for dias in (1, 7, 30, 90):
+        filtros = {'fecha_desde': str(hoy - timedelta(days=dias - 1)), 'fecha_hasta': str(hoy)}
+        n = call('transporte.viaje', 'search_count', [('fecha_viaje', '>=', filtros['fecha_desde'])])
+        filas.append(medir(
+            call, 'metricas_dashboard_%sd' % dias, n, r,
+            lambda f=filtros: call('transporte.calidad.dashboard', 'get_dashboard_data', f)))
+    sys.exit(0 if all(f['cumple_umbral'] for f in filas) else 1)
+\end{lstlisting}
+
+\subsubsection{Análisis de Complejidad Computacional en Escalado}
+
+Los resultados de \texttt{CP-16} permiten caracterizar dos regímenes de complejidad temporal:
+\begin{itemize}
+    \item \textbf{Consultas de tablero, mapa y listados:} operan sobre campos calculados almacenados (\texttt{store=True}) y trazados acotados; su tiempo de respuesta ($12{,}3$--\SI{48,8}{ms}$) escala con el número de viajes del periodo y resulta prácticamente insensible al crecimiento de posiciones GPS crudas.
+    \item \textbf{Reevaluación en lote:} al iterar las posiciones válidas de cada viaje contra los tramos de su trazado de referencia, crece linealmente como $\mathcal{O}(\text{posiciones} \times \text{tramos})$, pasando de \SI{47}{ms} (10 viajes / 1\,444 pos.) a \SI{347}{ms} (60 viajes / 8\,664 pos.), manteniendo un margen de casi 9 veces respecto a la cota de \SI{3000}{ms}.
+\end{itemize}
+
+\subsubsection{Listado Íntegro de Orquestación en \texttt{scripts/ejecutar\_pruebas.sh}}
+
+Para garantizar la reproducibilidad exacta de los cinco niveles de verificación, se reproduce la estructura completa de ejecución y validación de salidas del script maestro \texttt{scripts/ejecutar\_pruebas.sh}:
+
+\begin{lstlisting}[language=bash, caption={Script maestro de ejecución de todas las pruebas (scripts/ejecutar\_pruebas.sh).}]
+#!/usr/bin/env bash
+set -euo pipefail
+RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
+BD="${1:-sgmtb_test}"
+SALIDA="$RAIZ/backups"
+mkdir -p "$SALIDA"
+
+echo "== 1/5 pytest + cobertura"
+if [ ! -x "$RAIZ/.venv/bin/python" ]; then
+  python3 -m venv "$RAIZ/.venv" && "$RAIZ/.venv/bin/pip" -q install pytest pytest-cov requests
+fi
+for m in transporte_gps_traccar transporte_calidad; do
+  (cd "$RAIZ/addons/$m/tests/pytest" && "$RAIZ/.venv/bin/python" -m pytest -q -p no:cacheprovider \
+      --cov=../../lib --cov-branch --cov-report=term --cov-report=xml:"$SALIDA/coverage-$m.xml" \
+      --junitxml="$SALIDA/junit-$m.xml")
+done
+
+ODOO="odoo --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
+  --db_host=\$HOST --db_user=\$USER --db_password=\$PASSWORD --http-port=8099 --stop-after-init"
+
+echo "== 2/5 Suites Odoo en BD nueva '$BD'"
+docker exec odoo16_db dropdb -U "${POSTGRES_USER:-odoo}" --if-exists --force "$BD"
+docker exec odoo16_web bash -c "$ODOO -d $BD -i transporte_ui --test-enable \
+  --test-tags /transporte_core,/transporte_gps_traccar,/transporte_calidad,/transporte_ui" \
+  > "$SALIDA/odoo_tests.log" 2>&1 || true
+grep -E "tests.stats|tests.result" "$SALIDA/odoo_tests.log"
+
+echo "== 3/5 Rendimiento"
+docker exec odoo16_web bash -c "$ODOO -d $BD -u transporte_calidad --test-enable \
+  --test-tags rendimiento/transporte_calidad" > "$SALIDA/odoo_rendimiento.log" 2>&1 || true
+grep -E "RENDIMIENTO|tests.result" "$SALIDA/odoo_rendimiento.log"
+
+echo "== 4/5 Interfaz (navegador headless)"
+UI_OK=1
+if docker exec odoo16_web which chromium >/dev/null 2>&1 \
+   && docker exec odoo16_web python3 -c "import websocket" >/dev/null 2>&1; then
+  docker exec odoo16_web bash -c "$ODOO -d $BD -u transporte_calidad --test-enable \
+    --test-tags ui/transporte_calidad,ui/transporte_ui" > "$SALIDA/odoo_ui.log" 2>&1 || true
+  grep -E "tests.result|FAIL|ERROR:" "$SALIDA/odoo_ui.log"
+  if grep -q " skipped " "$SALIDA/odoo_ui.log" || ! grep -q "0 failed, 0 error" "$SALIDA/odoo_ui.log"; then
+    grep " skipped " "$SALIDA/odoo_ui.log" || true
+    UI_OK=0
+  fi
+else
+  echo "Falta Chromium o python3-websocket en odoo16_web: interfaz NO ejecutada."
+  UI_OK=0
+fi
+
+echo "== 5/5 Integracion en vivo con Traccar efimero"
+VIVO_OK=1
+bash "$RAIZ/scripts/prueba_integracion_traccar.sh" "$BD" || VIVO_OK=0
+
+if ! grep -q "0 failed, 0 error" "$SALIDA/odoo_tests.log"; then echo "RESULTADO: HAY FALLOS"; exit 1; fi
+if [ "$VIVO_OK" != 1 ]; then echo "RESULTADO: INTEGRACION EN VIVO FALLIDA"; exit 1; fi
+if [ "$UI_OK" != 1 ]; then echo "RESULTADO: INTERFAZ CON FALLOS U OMITIDA"; exit 1; fi
+echo "RESULTADO: OK"
+\end{lstlisting}
+
+\subsubsection{Matriz Detallada de Trazabilidad de Defectos Resueltos}
+
+\begin{longtable}{>{\bfseries}p{1.2cm} p{3.6cm} p{3.2cm} p{5.8cm}}
+\caption{Trazabilidad de detección, causa raíz y prueba de regresión para \texttt{D-01}--\texttt{D-10}.} \label{tab:defectos_detalle} \\
+\toprule
+ID & Defecto & Mecanismo de detección & Solución implementada y prueba que lo blinda \\
+\midrule
+\endfirsthead
+\toprule
+ID & Defecto & Mecanismo de detección & Solución implementada y prueba que lo blinda \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+D-01 & Paradas visitadas omitidas & \texttt{CP-12}, \texttt{medir\_deteccion\_paradas.py} & Geocerca por tramo interpolado (\texttt{segmento}) + intervalo $\le \SI{30}{s}$; blindado con \texttt{test\_cp12}. \\
+D-02 & Rol Consulta sin lectura de flota & \texttt{CP-18} (\texttt{TestSeguridad}) & Permiso de lectura añadido en \texttt{transporte\_core/security/ir.model.access.csv}. \\
+D-03 & Posición simulada usada en bus & Revisión técnica de código & Filtro explícito \texttt{('simulado', '=', False)} en \texttt{\_procesar\_posiciones\_nuevas()}. \\
+D-04 & Retorno recordset en RPC & \texttt{prueba\_rendimiento.py} & \texttt{Medicion.registrar()} retorna \texttt{id} entero serializable por JSON/XML-RPC. \\
+D-05 & \texttt{odoo.conf} local vacío & Logs de contenedor Odoo & Reconstruido desde \texttt{odoo.conf.example} con \texttt{addons\_path=/mnt/extra-addons}. \\
+D-06 & Señal perdida hacía incumplir & \texttt{CP-13} (simulación 8 esc.) & Reclasificada \texttt{perdida\_senal} como incidencia de calidad de datos. \\
+D-07 & Pruebas UI saltadas en silencio & Revisión de \texttt{odoo\_ui.log} & Instalación de \texttt{python3-websocket} y fallo explícito ante \texttt{skipped}. \\
+D-08 & Mapas en blanco sin CDN & Capturas headless offline & Leaflet 1.9.4 incluido en \texttt{static/lib/leaflet} con checksum npm verificado. \\
+D-09 & Mapa de rutas invisible (flex) & Inspección visual y DOM & Contenedor \texttt{.o\_cmr\_cuerpo} horizontal y prueba de dimensiones en navegador. \\
+D-10 & \texttt{@api.depends} perdido & Revisión \texttt{git diff} & Decorador restaurado sobre \texttt{\_compute\_trazado\_puntos} y cubierto por test. \\
+\end{longtable}
+
+\subsubsection{Pruebas Manuales Complementarias Pendientes de Evidencia de Campo}
+
+Tal como consigna \texttt{docs/PLAN\_PRUEBAS.md §6}, la automatización en laboratorio cubre el 100\% del código y protocolos, restando únicamente capturar las evidencias físicas con hardware externo en calle:
+\begin{enumerate}
+    \item Ejecución de al menos 10 recorridos reales con teléfonos móviles conectados por datos 4G/5G a través de Cloudflare Tunnel (\texttt{docs/GUIA\_TRABAJO\_CAMPO.md}).
+    \item Ejecución del botón \textit{Verificar exactitud Traccar} sobre las posiciones reales recolectadas en esos viajes de campo.
+    \item Captura de pantalla del tablero SonarQube web (\texttt{http://localhost:9000}) complementando el respaldo JSON existente.
+\end{enumerate}
+
+\subsubsection{Resumen Cuantitativo Consolidado de la Estrategia de Pruebas}
+
+\begin{table}[H]
+\centering
+\caption{Totales consolidados de verificación automatizada en SGM-TB.}
+\label{tab:totales_pruebas}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{4.6cm} r r r c}
+\toprule
+Categoría de verificación & Ejecutadas & Aprobadas & Fallidas / Saltadas & Estado \\
+\midrule
+Pruebas unitarias caja blanca (\texttt{pytest}) & 128 & 128 & 0 / 0 & \checkedbox\ OK \\
+Suites ORM funcionales e integración Odoo & 102 & 102 & 0 / 0 & \checkedbox\ OK \\
+Pruebas de navegador real (\texttt{ui}) & 7 & 7 & 0 / 0 & \checkedbox\ OK \\
+Integración en vivo Traccar 6.17 & 2 & 2 & 0 / 0 & \checkedbox\ OK \\
+Mediciones de rendimiento (servidor + RPC) & 21 & 21 & 0 / 0 & \checkedbox\ OK \\
+\midrule
+\textbf{Total general de comprobaciones} & \textbf{260} & \textbf{260} & \textbf{0 / 0} & \checkedbox\ \textbf{100\%} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Código Fuente Verificado de Pruebas En Vivo y Rendimiento}
+
+\subsubsection{Implementación Completa de \texttt{test\_traccar\_vivo.py}}
+
+Para documentar sin ambigüedad cómo el caso \texttt{CP-24} ejercita toda la cadena real desde el protocolo OsmAnd hasta el cálculo de exactitud en Odoo, el Listado~\ref{lst:traccar_vivo} reproduce los métodos verificados de \texttt{addons/transporte\_calidad/tests/test\_traccar\_vivo.py}:
+
+\begin{lstlisting}[language=Python, caption={Prueba de integración en vivo contra Traccar 6.17 en test\_traccar\_vivo.py.}]
+@tagged('post_install', '-at_install', '-standard', 'traccar_vivo')
+class TestTraccarEnVivo(TransactionCase):
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        faltan = [v for v in ENV if not os.environ.get(v)]
+        if faltan:
+            raise unittest.SkipTest('Traccar en vivo no configurado')
+        cls.url = os.environ['TRACCAR_VIVO_URL'].rstrip('/')
+        cls.osmand = os.environ['TRACCAR_VIVO_OSMAND'].rstrip('/')
+        cls.auth = (os.environ['TRACCAR_VIVO_USER'], os.environ['TRACCAR_VIVO_PASSWORD'])
+        cls.unique_id = 'sgmtb-prueba-%s' % uuid.uuid4().hex[:10]
+        resp = requests.post(
+            cls.url + '/api/devices',
+            json={'name': 'Bus prueba SGM-TB', 'uniqueId': cls.unique_id},
+            auth=cls.auth, timeout=15)
+        resp.raise_for_status()
+        cls.device_id = resp.json()['id']
+
+        env = cls.env
+        param = env['ir.config_parameter'].sudo()
+        param.set_param('transporte_gps.traccar_url', cls.url)
+        param.set_param('transporte_gps.traccar_user', cls.auth[0])
+        param.set_param('transporte_gps.traccar_password', cls.auth[1])
+        param.set_param('transporte_gps.geocerca_modo', 'segmento')
+        # ... creacion de bus, ruta de 3 paradas, conductor y viaje en curso ...
+        cls.enviadas = []
+        for lat, lon, minuto in PARADAS:
+            fecha = cls.salida + timedelta(minutes=minuto + 1)
+            r = requests.get(cls.osmand + '/', params={
+                'id': cls.unique_id, 'lat': lat, 'lon': lon,
+                'speed': 10, 'valid': 'true',
+                'timestamp': calendar.timegm(fecha.timetuple()),
+            }, timeout=15)
+            r.raise_for_status()
+            cls.enviadas.append(fecha)
+        cls.remotas = cls._esperar_posiciones(len(PARADAS))
+
+    def test_01_traccar_recibio_lo_enviado_por_osmand(self):
+        self.assertEqual(len(self.remotas), len(PARADAS))
+        for raw, (lat, lon, _m) in zip(
+                sorted(self.remotas, key=lambda p: p['fixTime']), PARADAS):
+            self.assertAlmostEqual(raw['latitude'], lat, places=6)
+            self.assertAlmostEqual(raw['longitude'], lon, places=6)
+
+    def test_02_cadena_completa_traccar_odoo(self):
+        log = self.bus._sincronizar_traccar('manual')
+        self.assertFalse(log.error, log.error)
+        self.assertEqual(
+            (log.posiciones_traidas, log.posiciones_nuevas),
+            (len(PARADAS), len(PARADAS)))
+        posiciones = self.env['transporte.gps.posicion'].search(
+            [('vehicle_id', '=', self.bus.id)], order='fecha_gps')
+        self.assertEqual(posiciones.mapped('fecha_gps'), self.enviadas)
+        self.assertFalse(posiciones.filtered('simulado'))
+        self.assertEqual(posiciones.mapped('viaje_id'), self.viaje)
+        lineas = self.viaje.parada_line_ids.sorted('secuencia')
+        self.assertEqual(lineas.mapped('estado_parada'), ['atendida'] * len(PARADAS))
+        self.assertEqual(set(lineas.mapped('metodo_registro')), {'gps'})
+        log2 = self.bus._sincronizar_traccar('manual')
+        self.assertEqual(log2.posiciones_nuevas, 0)
+        self.assertGreaterEqual(log2.duplicados_descartados, 1)
+        res = self.env['transporte.calidad.dashboard'].verificar_exactitud_sync()
+        self.assertEqual(res['valor'], 100.0)
+\end{lstlisting}
+
+\subsubsection{Implementación Completa de \texttt{test\_rendimiento.py} (\texttt{CP-16})}
+
+\begin{lstlisting}[language=Python, caption={Pruebas de escalamiento interno en servidor Odoo (test\_rendimiento.py).}]
+UMBRAL_MS = 3000  # RNF-03
+
+@tagged('post_install', '-at_install', '-standard', 'rendimiento')
+class TestRendimiento(CalidadCommon):
+
+    def _medir(self, nombre, funcion, registros):
+        inicio = time.perf_counter()
+        resultado = funcion()
+        ms = int((time.perf_counter() - inicio) * 1000)
+        _logger.info('RENDIMIENTO %-22s registros=%-6s %6d ms', nombre, registros, ms)
+        self.env['transporte.calidad.medicion'].registrar(
+            'prueba_rendimiento', ms, registros=registros, detalle=nombre)
+        self.assertLess(ms, UMBRAL_MS)
+        return resultado
+
+    def test_escalamiento(self):
+        Dashboard = self.env['transporte.calidad.dashboard']
+        Viaje = self.env['transporte.viaje']
+        Bus = self.env['fleet.vehicle']
+        dias_acumulados = 0
+        for dias in (1, 3, 6):
+            nuevo = dias - dias_acumulados
+            inicio = fields.Date.today() - timedelta(days=dias + 1)
+            self._wizard(fecha_inicio=inicio, dias=nuevo).action_generar()
+            dias_acumulados = dias
+            n_viajes = Viaje.search_count([('simulado', '=', True)])
+            n_pos = self.env['transporte.gps.posicion'].search_count(
+                [('simulado', '=', True)])
+            self.env.invalidate_all()
+            filtros = {
+                'fecha_desde': fields.Date.to_string(
+                    fields.Date.today() - timedelta(days=30))
+            }
+            self._medir('dashboard',
+                        lambda: Dashboard.get_dashboard_data(filtros), n_viajes)
+            self._medir('consulta_recorridos',
+                        lambda: Viaje.search_read(
+                            [('simulado', '=', True)],
+                            ['name', 'ruta_id', 'resultado', 'retraso_llegada_min'],
+                            limit=500),
+                        n_viajes)
+            viaje = Viaje.search([('simulado', '=', True)], limit=1)
+            self._medir('mapa_viaje', lambda: Bus.get_datos_mapa(viaje.id), n_pos)
+            self._medir('reevaluar_todos', lambda: Viaje._reevaluar_todos(), n_pos)
+\end{lstlisting}
+
+\subsubsection{Análisis de Cobertura y Trazabilidad de Regresión}
+
+Cada vez que se integra un cambio en la rama \texttt{develop}, la ejecución conjunta de \texttt{pytest}, las 102 pruebas ORM, las 7 pruebas de navegador headless, los benchmarks de rendimiento y la prueba en vivo contra Traccar 6.17 garantiza que ningún refactor rompa el contrato funcional ni degrade los tiempos de respuesta por debajo del estándar establecido.
+
+\subsubsection{Guía Rápida de Comandos de Ejecución Selectiva de Pruebas}
+
+Durante el desarrollo iterativo en ramas \texttt{feature/*}, los desarrolladores pueden ejecutar subconjuntos específicos antes de correr la batería completa:
+
+\begin{table}[H]
+\centering
+\caption{Comandos reproducibles por tipo de prueba en SGM-TB.}
+\label{tab:comandos_pruebas}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.6cm} X}
+\toprule
+Objetivo de prueba & Comando de ejecución \\
+\midrule
+Suite completa automatizada (5 pasos) & \texttt{bash scripts/ejecutar\_pruebas.sh} \\
+\addlinespace
+Solo lógica pura GPS (\texttt{pytest}) & \texttt{pytest addons/transporte\_gps\_traccar/tests/pytest --cov=...} \\
+\addlinespace
+Solo lógica pura Calidad (\texttt{pytest}) & \texttt{pytest addons/transporte\_calidad/tests/pytest --cov=...} \\
+\addlinespace
+Solo integración en vivo Traccar 6.17 & \texttt{bash scripts/prueba\_integracion\_traccar.sh sgmtb\_test} \\
+\addlinespace
+Solo benchmark JSON-RPC externo & \texttt{ODOO\_PASSWORD=... python3 scripts/prueba\_rendimiento.py --repeticiones 5} \\
+\addlinespace
+Solo pruebas de navegador (\texttt{ui}) & \texttt{odoo -d sgmtb\_test -u transporte\_calidad --test-enable --test-tags ui/transporte\_calidad,ui/transporte\_ui} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Validación de Estabilidad e Independencia de Orden en Pruebas}
+
+Todas las pruebas \texttt{pytest} ejecutan con la bandera \texttt{-p no:cacheprovider} y las pruebas de Odoo utilizan transacciones aisladas (\texttt{TransactionCase}) con limpieza automática por \texttt{rollback} al finalizar cada método. Asimismo, las pruebas de \texttt{simulador.py} evalúan semillas múltiples (6 días consecutivos con diferentes desfases) garantizando que los resultados de aprobación no dependen de un único conjunto favorable de datos aleatorios.
+
+\subsubsection{Checklist de Aceptación del Pipeline de Pruebas}
+
+Antes de autorizar cualquier fusión de Pull Request o generar una versión candidata de entrega, el responsable de calidad verifica los seis criterios siguientes sobre la ejecución completa de \texttt{scripts/ejecutar\_pruebas.sh}:
+\begin{enumerate}
+    \item \textbf{Cobertura pura \texttt{pytest}:} 54/54 pruebas aprobadas en \texttt{transporte\_gps\_traccar} (99\% de ramas) y 74/74 aprobadas en \texttt{transporte\_calidad} (97\% de ramas), generando los archivos XML en \texttt{backups/}.
+    \item \textbf{Suites ORM en base limpia:} creación satisfactoria de \texttt{sgmtb\_test} y finalización de las 102 pruebas con \texttt{0 failed, 0 error(s)} en \texttt{backups/odoo\_tests.log}.
+    \item \textbf{Rendimiento dentro de umbral:} las 12 mediciones del tag \texttt{rendimiento} y las 9 operaciones JSON-RPC de \texttt{prueba\_rendimiento.py} deben permanecer estrictamente por debajo de \SI{3000}{ms}.
+    \item \textbf{Pruebas de navegador reales:} 7/7 pruebas \texttt{HttpCase} ejecutadas en Chromium headless con cero errores JS y cero ocurrencias de \texttt{skipped} en \texttt{backups/odoo\_ui.log}.
+    \item \textbf{Integración en vivo real:} ejecución limpia contra el contenedor efímero \texttt{sgmtb\_traccar\_prueba} reportando \texttt{0 failed, 0 error(s) of 2 tests} y exactitud del 100\%.
+    \item \textbf{Protección de base real:} confirmación de que la base de datos operativa \texttt{transporte\_universitario\_gc} permanece intacta durante todo el proceso.
+\end{enumerate}
+
+\subsection{Alineación con la Rúbrica de Evaluación del Criterio 7}
+
+\begin{table}[H]
+\centering
+\caption{Evidencia de cumplimiento frente a la rúbrica del Criterio 7.}
+\label{tab:rubrica_c7}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{4.0cm} X p{4.2cm}}
+\toprule
+Elemento de la rúbrica & Evidencia verificada en SGM-TB & Estado \\
+\midrule
+Pruebas de caja blanca & 128 pruebas \texttt{pytest} cubriendo 97\%--99\% por ramas de \texttt{lib/} con reportes Cobertura XML. & \checkedbox\ Verificado (128/128) \\
+\addlinespace
+Pruebas de caja negra y funcionales & 102 pruebas ORM en Odoo (\texttt{CP-01}--\texttt{CP-27}) cubriendo válidas, inválidas, límites y RBAC. & \checkedbox\ Verificado (102/102) \\
+\addlinespace
+Pruebas de integración y UI & 2 pruebas en vivo contra Traccar 6.17 real + 7 pruebas de navegador Chromium headless sin saltadas. & \checkedbox\ Verificado (2/2 + 7/7) \\
+\addlinespace
+Pruebas de rendimiento y automatización & Script reproducible \texttt{ejecutar\_pruebas.sh} y \texttt{prueba\_rendimiento.py} con todas las operaciones $\le \SI{347}{ms}$. & \checkedbox\ Verificado (\texttt{CP-16}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%------------------------------------------------
+
+\section{Conclusiones}
+
+\begin{itemize}
+    \item La estrategia piramidal de SGM-TB logra una verificación exhaustiva con 128 pruebas de caja blanca en \texttt{pytest}, 102 pruebas funcionales y de integración en Odoo, 7 pruebas de navegador headless y 2 pruebas en vivo contra Traccar 6.17.0 real, todas aprobadas con cero fallos.
+    \item El aislamiento de la base de datos desechable \texttt{sgmtb\_test} dentro de \texttt{scripts/ejecutar\_pruebas.sh} permite repetir toda la batería en cualquier instante sin riesgo para la base operativa \texttt{transporte\_universitario\_gc}.
+    \item El bloqueo explícito de pruebas de interfaz saltadas (\texttt{D-07}) eliminó los falsos positivos silenciosos en la verificación del frontend OWL y mapas Leaflet.
+    \item Las mediciones de rendimiento demuestran escalabilidad lineal y tiempos de respuesta inferiores a \SI{49}{ms} por JSON-RPC y \SI{347}{ms} en reevaluación masiva para 60 recorridos y 8\,664 posiciones, cumpliendo con holgura el límite de \SI{3000}{ms} (\texttt{RNF-03}).
+    \item La detección temprana y resolución documentada de diez defectos (\texttt{D-01}--\texttt{D-10}) confirma la efectividad de combinar pruebas unitarias, de integración en vivo, de interfaz y de rendimiento.
+\end{itemize}
+
+\bibliographystyle{IEEEtran}
+\bibliography{biblio}
+\nocite{*}
+
+\end{document}
