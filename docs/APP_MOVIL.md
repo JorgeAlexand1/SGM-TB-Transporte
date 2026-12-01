@@ -31,14 +31,17 @@ Teléfono (PWA)  ──GET──►  /transporte/consulta/datos  (Odoo, auth='pu
 
 ## Cómo abrirla e instalarla
 
-1. **Enlace corto:** `https://<servidor>/app` (o `/transporte/app`). También hay un enlace al pie de `/transporte/consulta`.
+1. **Enlace para el público:** `https://<servidor>/transporte_ui/static/app/index.html` (funciona siempre: son
+   archivos estáticos y la app elige sola la base de datos). Los enlaces cortos `/app` y `/transporte/app` solo
+   funcionan si el navegador ya tiene la BD fijada (p. ej. tras abrir `/transporte/consulta`); en un teléfono nuevo
+   dan 404 porque el servidor tiene varias bases de datos. También hay un enlace al pie de `/transporte/consulta`.
 2. Para usarla desde fuera de la red local hay que publicar Odoo con el túnel de Cloudflare, que además da el
    **HTTPS** que exige la instalación:
    ```bash
    docker compose --profile tunel up -d cloudflared-odoo
    docker logs cloudflared_odoo 2>&1 | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1
    ```
-   El enlace para el público queda `https://<url-del-túnel>/app`. Se puede convertir en un **código QR** para
+   El enlace para el público queda `https://<url-del-túnel>/transporte_ui/static/app/index.html`. Se puede convertir en un **código QR** para
    pegarlo en las paradas.
 3. **Android (Chrome):** abrir el enlace ▸ pestaña *Info* ▸ **Instalar la app** (o menú ⋮ ▸ *Instalar app*).
    **iPhone (Safari):** *Compartir* ▸ *Agregar a pantalla de inicio*.
