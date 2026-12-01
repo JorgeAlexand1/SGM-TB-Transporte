@@ -1,0 +1,1001 @@
+\documentclass{article}
+
+\usepackage[spanish]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[letterpaper,top=2cm,bottom=5cm,left=3cm,right=3cm,marginparwidth=1.75cm]{geometry}
+
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{placeins}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[colorlinks=true, allcolors=blue]{hyperref}
+\usepackage{amssymb,stackengine}
+\usepackage{fancyhdr}
+\usepackage{multicol}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    keywordstyle=\color{blue!70!black},
+    commentstyle=\color{green!45!black},
+    stringstyle=\color{orange!65!black},
+    showstringspaces=false,
+    literate=
+        {á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+        {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+        {ñ}{{\~n}}1 {Ñ}{{\~N}}1 {ü}{{\"u}}1 {Ü}{{\"U}}1
+        {¿}{{?`}}1 {¡}{{!`}}1 {–}{{--}}1 {—}{{---}}1
+}
+
+\pagestyle{fancy}
+\setlength{\parindent}{0pt}
+\newcommand{\checkedbox}{\stackinset{c}{0pt}{c}{0pt}{\checkmark}{$\square$}}
+
+\fancyhf{}
+\setlength{\headheight}{70pt}
+
+\fancyhead[C]{%
+    \begin{minipage}[c]{2.5cm}
+        \centering
+        \includegraphics[width=2.2cm]{imagenes/uta.png}
+    \end{minipage}%
+    \hfill
+    \begin{minipage}[c]{8cm}
+        \centering
+        \small {\textbf{UNIVERSIDAD TÉCNICA DE AMBATO}} \\[0.1cm]
+        \scriptsize \textit{FACULTAD DE INGENIERÍA EN SISTEMAS, ELECTRÓNICA E INDUSTRIAL} \\[0.1cm]
+        \scriptsize \textbf{PERIODO ACADÉMICO: ENERO - JULIO 2026}
+    \end{minipage}%
+    \hfill
+    \begin{minipage}[c]{2.5cm}
+        \centering
+        \includegraphics[width=2.2cm]{imagenes/fisei.png}
+    \end{minipage}%
+}
+
+\begin{document}
+
+\begin{center}
+    {\large \textbf{TAREA DE INVESTIGACIÓN — INFORME 05}} \\
+\end{center}
+
+\section{Portada}
+
+\begin{flushleft}
+\begin{tabular}{ l l }
+    \textbf{Alumnos participantes:} & Aguilar Erick \\
+    & Falcon Alejandro \\
+    & Mariño Jaim \\
+    & Sailema Jorge \\
+    \textbf{Carrera:} & Software \\
+    \textbf{Nivel y Paralelo:} & 7mo - A \\
+    \textbf{Asignatura:} & Gestión de Calidad del Software \\
+    \textbf{Docente:} & Ing. Alex Maigua Mg. \\
+    \textbf{Tema:} & Almacenamiento consistente, historial operativo y detección automática de incidencias \\
+\end{tabular}
+\end{flushleft}
+
+%------------------------------------------------
+
+\section{Objetivos}
+
+\subsection{Objetivo General}
+
+Implementar y verificar la arquitectura de persistencia consistente, conservación de recorridos históricos y motor automático e idempotente de detección de incidencias en SGM-TB (\texttt{transporte\_calidad} y \texttt{transporte\_gps\_traccar}), asegurando la identificación exacta de retrasos, adelantos, paradas omitidas, recorridos incompletos, desviaciones de ruta, variaciones de duración y pérdidas de señal GPS.
+
+\subsection{Objetivos Específicos}
+
+\begin{itemize}
+    \item Garantizar la persistencia consistente e inmutable de recorridos históricos, instantáneas de paradas, trazados GPS y evaluaciones almacenadas en PostgreSQL 15.
+    \item Formalizar matemáticamente las nueve reglas automáticas de detección de incumplimientos en el módulo puro \texttt{addons/transporte\_calidad/lib/reglas.py}.
+    \item Implementar la detección geométrica de desviaciones respecto de un corredor de referencia configurable (\texttt{trazado\_referencia}) filtrando saltos aislados por ruido multipath mediante racha consecutiva.
+    \item Diseñar el algoritmo de detección de interrupciones de señal GPS dentro de la ventana efectiva del viaje (incluyendo bordes de salida y llegada).
+    \item Asegurar la sincronización idempotente de incidencias en \texttt{transporte.incidencia} respetando estados ya atendidos, bloqueando eliminaciones físicas y soportando reevaluación por ajuste de tolerancias.
+\end{itemize}
+
+%------------------------------------------------
+
+\section{Introducción}
+
+En la auditoría de un servicio de transporte universitario, capturar posiciones GPS en bruto resulta insuficiente si el sistema no transforma esos eventos en un historial relacional consistente y no posee reglas objetivas capaces de diagnosticar incumplimientos de forma automática, reproducible y trazable \cite{tcrp165, pressman2020}. Cuando las evaluaciones dependen de inspecciones manuales, las incidencias se omiten, los criterios cambian según el operador y resulta imposible sostener una base histórica confiable para mejorar el servicio.
+
+De acuerdo con el Criterio 5 de la rúbrica de evaluación (\textit{Almacenamiento, historial y detección de incidencias}, ponderación 10/100 puntos), el sistema debe almacenar información consistente, conservar recorridos históricos y detectar retrasos, desviaciones e incumplimientos automáticamente. En SGM-TB, esta capacidad articula dos planos complementarios: (1) un modelo de persistencia en PostgreSQL 15 \cite{postgresql15} con índices, restricciones de unicidad, bloqueo de edición sobre viajes completados e historial de auditoría; y (2) un motor funcional puro en \texttt{addons/transporte\_calidad/lib/reglas.py} acoplado a \texttt{transporte.viaje} y \texttt{transporte.incidencia} mediante sincronización idempotente. El presente informe documenta integralmente la estructura de almacenamiento histórico, el código verificado y las ecuaciones de las nueve reglas de detección, el protocolo de corredor y trazado de referencia, la gestión del ciclo de vida de incidencias y su validación empírica.
+
+%------------------------------------------------
+
+\section{Desarrollo}
+
+\subsection{Almacenamiento Consistente y Conservación de Historial}
+
+La consistencia histórica de los recorridos en SGM-TB se sostiene sobre cinco mecanismos implementados en PostgreSQL 15 y en el ORM de Odoo 16:
+
+\begin{enumerate}
+    \item \textbf{Inmutabilidad de viajes completados:} en \texttt{transporte\_core/models/transporte\_viaje.py}, los métodos \texttt{write()} y \texttt{unlink()} bloquean cualquier modificación de ruta, vehículo, conductor u horarios sobre viajes en estado \texttt{completed}, así como la eliminación física de viajes programados, en ruta o completados.
+    \item \textbf{Congelación de paradas planificadas:} cada despacho almacena su propia instantánea en \texttt{transporte.viaje.parada}, manteniendo intacta la hora planificada y la secuencia histórica aunque la ruta maestra sea modificada meses después.
+    \item \textbf{Persistencia de posiciones sin duplicados:} \texttt{transporte.gps.posicion} impone \texttt{unique(traccar\_position\_id)} y conserva la bandera \texttt{valida} y la bandera \texttt{simulado}, preservando tanto las tramas limpias como el conteo de lecturas corruptas para auditoría de calidad de datos.
+    \item \textbf{Separación estricta de registros simulados:} todo viaje, posición o incidencia generada por \texttt{transporte.calidad.simulacion} recibe \texttt{simulado = True} e IDs de posición negativos, garantizando que el historial real jamás se mezcle ni sobrescriba con trazas sintéticas.
+    \item \textbf{Trazabilidad en chatter y prohibición de borrado de incidencias:} tanto \texttt{transporte.viaje} como \texttt{transporte.incidencia} heredan \texttt{mail.thread} registrando cambios de estado. Además, \texttt{transporte.incidencia.unlink()} lanza \texttt{UserError} si un usuario intenta eliminar una incidencia de origen \texttt{automatica}, obligando a utilizar el estado \texttt{descartada} para conservar la pista de auditoría.
+\end{enumerate}
+
+\subsubsection{Campos Históricos Almacenados en \texttt{transporte.viaje}}
+
+Cuando un recorrido se evalúa (al completar, al cancelar habiendo salido, al llegar nuevas posiciones o cada \SI{5}{min} mediante cron en viajes \texttt{in\_progress}), \texttt{transporte\_calidad/models/transporte\_viaje.py} persiste los resultados en campos indexados y agregables:
+\begin{itemize}
+    \item \textbf{Banderas de veredicto:} \texttt{resultado} (\texttt{sin\_evaluar}, \texttt{en\_curso}, \texttt{cumple}, \texttt{incumple}), \texttt{evaluado\_en}, \texttt{tiene\_gps}, \texttt{completo}, \texttt{puntual}, \texttt{cumple\_ruta}, \texttt{desviado}.
+    \item \textbf{Métricas de puntualidad:} \texttt{paradas\_omitidas}, \texttt{paradas\_puntuales}, \texttt{paradas\_atrasadas}, \texttt{porcentaje\_paradas}, \texttt{porcentaje\_puntualidad}, \texttt{retraso\_inicio\_min}, \texttt{retraso\_llegada\_min}, \texttt{retraso\_promedio\_min}, \texttt{retraso\_maximo\_min}, \texttt{retraso\_acumulado\_min}.
+    \item \textbf{Métricas de duración, distancia, desvío y señal:} \texttt{duracion\_estimada\_min}, \texttt{duracion\_real\_min}, \texttt{diferencia\_duracion\_min}, \texttt{diferencia\_duracion\_pct}, \texttt{distancia\_estimada\_km}, \texttt{diferencia\_distancia\_km}, \texttt{diferencia\_distancia\_pct}, \texttt{max\_desviacion\_m}, \texttt{porcentaje\_fuera\_corredor}, \texttt{huecos\_senal}, \texttt{max\_hueco\_senal\_min}.
+    \item \textbf{Autoevaluación de escenarios:} \texttt{incidencias\_esperadas}, \texttt{deteccion\_correcta} (\texttt{na}, \texttt{correcta}, \texttt{incorrecta}) y \texttt{deteccion\_detalle}.
+\end{itemize}
+
+\subsection{Orquestación de Evaluación e Integración ORM en \texttt{transporte\_viaje.py}}
+
+La conexión entre los eventos del ciclo de vida del viaje y el motor puro de evaluación se ejecuta en \texttt{addons/transporte\_calidad/models/transporte\_viaje.py}. Cada viaje iniciado se evalúa automáticamente en cuatro momentos: al llegar posiciones nuevas desde Traccar, cada \SI{5}{min} mediante el planificador \texttt{ir.cron}, al pulsar \textit{Finalizar Viaje} (\texttt{action\_completar()}) y al cancelar en ruta (\texttt{action\_cancelar()}).
+
+\begin{lstlisting}[language=Python, caption={Recolección de datos de entrada y persistencia de resultados en transporte\_calidad/models/transporte\_viaje.py.}]
+def _datos_evaluacion(self, tol):
+    self.ensure_one()
+    tiene_gps = self._tiene_telemetria()
+    validas = self.posicion_ids.filtered('valida').sorted(lambda p: (p.fecha_gps, p.id))
+    return {
+        'estado': self.state,
+        'salida_plan': self.hora_salida_planificada,
+        'llegada_plan': self.hora_llegada_planificada,
+        'salida_real': self.hora_salida_real,
+        'llegada_real': self.hora_llegada_real,
+        'paradas': [{
+            'id': l.id, 'secuencia': l.secuencia, 'estado': l.estado_parada,
+            'hora_plan': l.hora_planificada, 'hora_real': l.hora_llegada_real,
+        } for l in self.parada_line_ids],
+        'tiene_gps': tiene_gps,
+        'posiciones': [(p.fecha_gps, p.latitud, p.longitud) for p in validas],
+        'trazado': self.ruta_id._trazado_evaluacion(),
+        'ancho_corredor_m': self.ruta_id.ancho_corredor_m or tol['ancho_corredor_m'],
+        'distancia_estimada_km': self.ruta_id.distancia_estimada_km,
+        'distancia_recorrida_km': (
+            self.distancia_recorrida_km if (tiene_gps and validas) else None
+        ),
+        'ahora': fields.Datetime.now(),
+    }
+
+def _evaluar_calidad(self):
+    tol = self._tolerancias()
+    for rec in self.sudo():
+        if not rec.hora_salida_real or rec.state not in ('in_progress', 'completed', 'cancelled'):
+            continue
+        r = reglas.evaluar_viaje(rec._datos_evaluacion(tol), tol)
+        for fila in r['filas']:
+            linea = rec.parada_line_ids.filtered(lambda l, i=fila['id']: l.id == i)
+            if linea.puntualidad != fila['clase']:
+                linea.write({'puntualidad': fila['clase']})
+        rec._sincronizar_incidencias(r['incidencias'])
+        vals = rec._valores_evaluacion(r)
+        vals.update(rec._valores_deteccion(r))
+        rec.write(vals)
+    return True
+
+def _valores_deteccion(self, r):
+    if not self.incidencias_esperadas or r['resultado'] == 'en_curso':
+        return {'deteccion_correcta': 'na', 'deteccion_detalle': False}
+    comp = reglas.comparar_deteccion(
+        reglas.parsear_tipos(self.incidencias_esperadas),
+        {i['tipo'] for i in r['incidencias']},
+    )
+    detalle = []
+    if comp['falsos_positivos']:
+        detalle.append(_('No esperadas: %s') % ', '.join(comp['falsos_positivos']))
+    if comp['falsos_negativos']:
+        detalle.append(_('No detectadas: %s') % ', '.join(comp['falsos_negativos']))
+    return {
+        'deteccion_correcta': 'correcta' if comp['correcta'] else 'incorrecta',
+        'deteccion_detalle': ' · '.join(detalle) or False,
+    }
+\end{lstlisting}
+
+\subsubsection{Ganchos del Ciclo de Vida y Reseteo Controlado}
+
+Los métodos \texttt{action\_completar()}, \texttt{action\_cancelar()} y \texttt{action\_borrador()} extienden mediante \texttt{super()} las transiciones del núcleo garantizando coherencia entre el estado operativo del viaje y su estado analítico:
+\begin{itemize}
+    \item Al ejecutar \texttt{action\_completar()}, se evalúa inmediatamente el viaje calculando puntualidad final, completitud y eventuales paradas omitidas.
+    \item Al ejecutar \texttt{action\_cancelar()}, solo se evalúan los viajes que ya registraban \texttt{hora\_salida\_real} (viajes cancelados después de salir son marcados como \texttt{recorrido\_incompleto}; viajes cancelados antes de iniciar no generan incumplimiento operativo).
+    \item Al ejecutar \texttt{action\_borrador()} sobre un viaje cancelado, se limpian únicamente las incidencias automáticas (\texttt{with\_context(reevaluacion=True).unlink()}) y se restablece \texttt{resultado = 'sin\_evaluar'}.
+\end{itemize}
+
+\subsection{Motor de Detección Automática: las 9 Reglas en \texttt{lib/reglas.py}}
+
+Toda la lógica evaluativa reside en funciones puras sin dependencias del ORM dentro de \texttt{addons/transporte\_calidad/lib/reglas.py}. La Tabla~\ref{tab:nueve_reglas} resume las nueve reglas automáticas (\texttt{TIPOS\_AUTOMATICOS}), su condición matemática exacta, la severidad asignada y el parámetro de tolerancia aplicable.
+
+\begin{longtable}{>{\bfseries}p{3.0cm} p{5.4cm} p{3.0cm} p{2.4cm}}
+\caption{Catálogo completo de las 9 reglas automáticas de detección de incidencias (A6).} \label{tab:nueve_reglas} \\
+\toprule
+Código / Tipo & Condición exacta de disparo & Severidad & Tolerancia defecto \\
+\midrule
+\endfirsthead
+\toprule
+Código / Tipo & Condición exacta de disparo & Severidad & Tolerancia defecto \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+\texttt{retraso\_inicio} & $\text{salida\_real} - \text{salida\_plan} > \tau_r$ & \texttt{media} ($\le 2\tau_r$), \texttt{alta} ($\le 4\tau_r$), \texttt{critica} ($> 4\tau_r$) & $\tau_r = \SI{5,0}{min}$ \\
+\addlinespace
+\texttt{retraso\_parada} & Parada atendida y $\text{hora\_real} - \text{hora\_plan} > \tau_r$ & \texttt{media} ($\le 2\tau_r$), \texttt{alta} ($\le 4\tau_r$), \texttt{critica} ($> 4\tau_r$) & $\tau_r = \SI{5,0}{min}$ \\
+\addlinespace
+\texttt{adelanto\_parada} & Parada atendida y $\text{hora\_real} - \text{hora\_plan} < -\tau_a$ & \texttt{baja} & $\tau_a = \SI{2,0}{min}$ \\
+\addlinespace
+\texttt{retraso\_llegada} & Viaje finalizado con destino atendido y $\text{llegada\_efectiva} - \text{llegada\_plan} > \tau_r$ & \texttt{media} ($\le 2\tau_r$), \texttt{alta} ($\le 4\tau_r$), \texttt{critica} ($> 4\tau_r$) & $\tau_r = \SI{5,0}{min}$ \\
+\addlinespace
+\texttt{parada\_omitida} & Viaje finalizado y parada sin llegada registrada (\texttt{estado = omitida}) & \texttt{alta} & 0 omitidas \\
+\addlinespace
+\texttt{recorrido\_incompleto} & Viaje finalizado con salida real sin alcanzar destino o cancelado en ruta & \texttt{alta} & Destino atendido \\
+\addlinespace
+\texttt{diferencia\_tiempo} & Viaje completo y $\left|\frac{D_{\text{real}} - D_{\text{est}}}{D_{\text{est}}}\cdot 100\right| > \tau_{\text{dur}}$ \textbf{y} $|D_{\text{real}} - D_{\text{est}}| > \tau_r$ & \texttt{media} & $\tau_{\text{dur}} = 20\%$, $\tau_r = \SI{5}{min}$ \\
+\addlinespace
+\texttt{desviacion\_ruta} & Viaje con GPS y $\ge N$ posiciones consecutivas con $d_{\text{trazado}} > \text{corredor}$ & \texttt{media}; \texttt{alta} si $d_{\text{max}} > 3 \times \text{corredor}$ & \SI{150}{m}, $N = 3$ \\
+\addlinespace
+\texttt{perdida\_senal} & Viaje con GPS y algún intervalo entre marcas en $[\text{salida\_real}, \text{fin}]$ supera $\tau_{\text{gap}}$ & \texttt{media}; \texttt{alta} si $\text{hueco\_max} > 3\tau_{\text{gap}}$ & $\tau_{\text{gap}} = \SI{3,0}{min}$ \\
+\end{longtable}
+
+\subsubsection{Algoritmo de Análisis de Desviación del Corredor (\texttt{analizar\_desviacion})}
+
+Para evitar falsos positivos derivados de errores transitorios del receptor GPS (\textit{multipath} urbano entre edificios), la detección de desvíos evalúa la distancia de cada muestra válida contra la polilínea de referencia de la ruta (\texttt{trazado\_referencia} JSON o, en su ausencia, los segmentos que unen las paradas ordenadas):
+
+\begin{enumerate}
+    \item Para cada posición válida $(lat_i, lon_i)$, calcula la distancia mínima punto-segmento contra todos los tramos del trazado de referencia:
+    \begin{equation}
+        d_i = \min_{(A, B) \in \text{trazado}} \text{distancia\_punto\_segmento\_m}(lat_i, lon_i, A, B)
+    \end{equation}
+    \item Construye el vector booleano $f_i = (d_i > \text{ancho\_corredor\_m})$.
+    \item Agrupa las rachas continuas de valores verdaderos añadiendo un centinela \texttt{False} al final; únicamente las rachas de longitud $\ge \text{min\_consecutivas}$ (defecto 3) conforman un tramo de desvío $(idx_{\text{ini}}, idx_{\text{fin}}, d_{\max})$.
+    \item Calcula el porcentaje global fuera del corredor:
+    \[
+        \%\text{fuera\_corredor} = \frac{\sum_i f_i}{n} \times 100
+    \]
+    y marca \texttt{desviado = bool(tramos)}. Un salto aislado de 1 o 2 muestras fuera del corredor puede incrementar ligeramente el porcentaje, pero \textbf{no} dispara incidencia ni marca el viaje como desviado (\texttt{CP-10}).
+\end{enumerate}
+
+\subsubsection{Algoritmo de Huecos de Señal (\texttt{detectar\_huecos})}
+
+La detección de pérdida de señal cubre tanto interrupciones intermedias como cortes en los extremos del viaje (por ejemplo, si el conductor apagó el teléfono antes de llegar o encendió el GPS 5 minutos después de pulsar \textit{Iniciar Recorrido}):
+\begin{itemize}
+    \item Construye la secuencia temporal acotada: $\text{marcas} = [\text{inicio}] + [f \in \text{fechas} \mid \text{inicio} \le f \le \text{fin}] + [\text{fin}]$.
+    \item Evalúa cada par consecutivo $(a, b)$ midiendo $\Delta t = (b - a)$ en minutos.
+    \item Si $\Delta t > \text{gap\_senal\_min}$ (defecto \SI{3,0}{min}), registra el hueco $(a, b, \Delta t)$.
+    \item Un viaje con telemetría activa (\texttt{tiene\_gps=True}) pero 0 posiciones recibidas genera un hueco igual a la duración total $(\text{fin} - \text{inicio})$.
+    \item Como regla explícita de dominio (\texttt{D-06}), \texttt{perdida\_senal} se clasifica como incidencia de \textit{calidad de datos} y no altera el veredicto de cumplimiento operativo (\texttt{cumple\_ruta} / \texttt{puntual}).
+\end{itemize}
+
+\subsection{Código Fuente Verificado del Motor de Reglas (\texttt{lib/reglas.py})}
+
+Para garantizar transparencia matemática absoluta y facilitar las auditorías de caja blanca, el Listado~\ref{lst:reglas_evaluar} reproduce la implementación verificada de las reglas puras en \texttt{addons/transporte\_calidad/lib/reglas.py}, donde cada regla reside en una función independiente de baja complejidad cognitiva ($\le 15$).
+
+\begin{lstlisting}[language=Python, caption={Implementación completa de reglas de evaluación de viajes en lib/reglas.py.}]
+def clasificar_parada(estado, retraso_min, tol_retraso, tol_adelanto):
+    if estado == 'omitida':
+        return 'omitida'
+    if estado != 'atendida' or retraso_min is None:
+        return 'pendiente'
+    if retraso_min > tol_retraso:
+        return 'atrasada'
+    if retraso_min < -tol_adelanto:
+        return 'adelantada'
+    return 'puntual'
+
+def severidad_retraso(minutos, tolerancia):
+    if minutos <= 2 * tolerancia:
+        return 'media'
+    if minutos <= 4 * tolerancia:
+        return 'alta'
+    return 'critica'
+
+def analizar_desviacion(puntos, trazado, ancho_m, min_consecutivas):
+    vacio = {'max_m': 0.0, 'pct_fuera': None, 'tramos': [], 'desviado': False}
+    if not puntos or not trazado or len(trazado) < 2:
+        return vacio
+    distancias = [distancia_a_trazado_m(la, lo, trazado) for la, lo in puntos]
+    fuera = [d > ancho_m for d in distancias]
+    tramos, inicio = [], None
+    for i, f in enumerate(fuera + [False]):
+        if f and inicio is None:
+            inicio = i
+        elif not f and inicio is not None:
+            if i - inicio >= min_consecutivas:
+                tramos.append((inicio, i - 1, round(max(distancias[inicio:i]), 1)))
+            inicio = None
+    return {
+        'max_m': round(max(distancias), 1),
+        'pct_fuera': porcentaje(sum(fuera), len(fuera)),
+        'tramos': tramos,
+        'desviado': bool(tramos),
+    }
+
+def detectar_huecos(fechas, inicio, fin, gap_min):
+    marcas = [f for f in fechas if (not inicio or f >= inicio) and (not fin or f <= fin)]
+    if inicio:
+        marcas = [inicio] + marcas
+    if fin:
+        marcas = marcas + [fin]
+    huecos = []
+    for a, b in zip(marcas, marcas[1:]):
+        m = minutos_entre(a, b)
+        if m is not None and m > gap_min:
+            huecos.append((a, b, m))
+    return huecos
+
+def _regla_retraso_inicio(r, tol):
+    retraso = r['retraso_inicio_min']
+    if retraso is None or retraso <= tol['retraso_min']:
+        return []
+    return [_incidencia(
+        'retraso_inicio', severidad_retraso(retraso, tol['retraso_min']), retraso, 'min',
+        'Salida con %.1f min de retraso sobre la hora programada.' % retraso,
+        'retraso de salida > %.0f min' % tol['retraso_min'])]
+
+def _regla_retraso_llegada(r, datos, llegada_efectiva, tol):
+    r['retraso_llegada_min'] = minutos_entre(datos.get('llegada_plan'), llegada_efectiva)
+    retraso = r['retraso_llegada_min']
+    if retraso is None or retraso <= tol['retraso_min']:
+        return []
+    return [_incidencia(
+        'retraso_llegada', severidad_retraso(retraso, tol['retraso_min']), retraso, 'min',
+        'Llegada a destino con %.1f min de retraso.' % retraso,
+        'retraso de llegada > %.0f min' % tol['retraso_min'])]
+
+def _regla_diferencia_tiempo(r, datos, llegada_efectiva, tol):
+    r['duracion_real_min'] = minutos_entre(datos.get('salida_real'), llegada_efectiva)
+    if r['duracion_real_min'] is None or not r['duracion_estimada_min']:
+        return []
+    r['diferencia_duracion_min'] = round(r['duracion_real_min'] - r['duracion_estimada_min'], 2)
+    r['diferencia_duracion_pct'] = porcentaje(r['diferencia_duracion_min'], r['duracion_estimada_min'])
+    excede = (abs(r['diferencia_duracion_pct']) > tol['duracion_pct']
+              and abs(r['diferencia_duracion_min']) > tol['retraso_min'])
+    if not (r['completo'] and excede):
+        return []
+    return [_incidencia(
+        'diferencia_tiempo', 'media', r['diferencia_duracion_min'], 'min',
+        'Duracion real %.1f min vs estimada %.1f min (%+.1f %%).'
+        % (r['duracion_real_min'], r['duracion_estimada_min'], r['diferencia_duracion_pct']),
+        '|diferencia| > %.0f %% y > %.0f min' % (tol['duracion_pct'], tol['retraso_min']))]
+
+def _regla_recorrido_incompleto(r, datos):
+    if not datos.get('salida_real') or r['completo']:
+        return []
+    motivo = 'cancelado en ruta' if datos['estado'] == 'cancelled' else 'no llego a destino'
+    return [_incidencia(
+        'recorrido_incompleto', 'alta', r['porcentaje_paradas'] or 0.0, '%',
+        'Recorrido incompleto (%s): %d de %d paradas visitadas.'
+        % (motivo, r['paradas_atendidas'], r['paradas_programadas']),
+        'destino no alcanzado o viaje cancelado despues de iniciar')]
+
+def _veredicto(r, finalizado, tol):
+    llegada_ok = r['retraso_llegada_min'] is None or r['retraso_llegada_min'] <= tol['retraso_min']
+    r['puntual'] = bool(
+        finalizado and r['completo'] and r['paradas_atrasadas'] == 0
+        and r['paradas_adelantadas'] == 0 and llegada_ok
+    )
+    r['cumple_ruta'] = bool(r['completo'] and r['paradas_omitidas'] == 0 and not r['desviado'])
+    if not finalizado:
+        r['resultado'] = 'en_curso'
+    else:
+        r['resultado'] = 'cumple' if (r['cumple_ruta'] and r['puntual']) else 'incumple'
+\end{lstlisting}
+
+\subsubsection{Sincronización Idempotente en \texttt{transporte\_calidad/models/transporte\_viaje.py}}
+
+El enlace entre la lógica pura y las tablas persistentes de Odoo se realiza mediante \texttt{\_evaluar\_calidad()} y \texttt{\_sincronizar\_incidencias()}:
+
+\begin{lstlisting}[language=Python, caption={Sincronización idempotente y preservación de incidencias gestionadas en transporte\_viaje.py.}]
+def _sincronizar_incidencias(self, detectadas):
+    self.ensure_one()
+    Incidencia = self.env['transporte.incidencia'].sudo()
+    existentes = {
+        (i.tipo, i.viaje_parada_id.id or False): i
+        for i in self.incidencia_ids.filtered(lambda i: i.origen == 'automatica')
+    }
+    vistas = set()
+    for inc in detectadas:
+        clave = (inc['tipo'], inc.get('ref') or False)
+        vistas.add(clave)
+        vals = {
+            'severidad': inc['severidad'],
+            'valor': inc['valor'] or 0.0,
+            'unidad': inc['unidad'],
+            'descripcion': inc['descripcion'],
+            'regla': inc['regla'],
+        }
+        if clave in existentes:
+            existentes[clave].write(vals)
+        else:
+            linea = self.parada_line_ids.filtered(
+                lambda l, ref=inc.get('ref'): l.id == ref)
+            vals.update({
+                'tipo': inc['tipo'],
+                'origen': 'automatica',
+                'viaje_id': self.id,
+                'viaje_parada_id': linea.id or False,
+                'parada_id': linea.parada_id.id or False,
+                'fecha': self._fecha_incidencia(inc) or fields.Datetime.now(),
+            })
+            Incidencia.create(vals)
+    obsoletas = Incidencia.browse([
+        i.id for k, i in existentes.items()
+        if k not in vistas and i.estado == 'abierta'
+    ])
+    obsoletas.with_context(reevaluacion=True).unlink()
+\end{lstlisting}
+
+\subsubsection{Evaluación Individual de Paradas y Generación de Incidencias (\texttt{\_evaluar\_paradas} y \texttt{\_evaluar\_gps})}
+
+\begin{lstlisting}[language=Python, caption={Evaluación de paradas y reglas GPS (corredor y pérdida de señal) en lib/reglas.py.}]
+def _evaluar_paradas(paradas, finalizado, tol):
+    filas, incidencias = [], []
+    for p in sorted(paradas, key=lambda x: x['secuencia']):
+        retraso = minutos_entre(p['hora_plan'], p['hora_real']) if p['estado'] == 'atendida' else None
+        clase = clasificar_parada(p['estado'], retraso, tol['retraso_min'], tol['adelanto_min'])
+        filas.append(dict(p, retraso=retraso, clase=clase))
+        if clase == 'atrasada':
+            incidencias.append(_incidencia(
+                'retraso_parada', severidad_retraso(retraso, tol['retraso_min']),
+                retraso, 'min',
+                'Parada %s: llegada con %.1f min de retraso.' % (p['secuencia'], retraso),
+                'retraso > %.0f min de tolerancia' % tol['retraso_min'], p.get('id')))
+        elif clase == 'adelantada':
+            incidencias.append(_incidencia(
+                'adelanto_parada', 'baja', -retraso, 'min',
+                'Parada %s: llegada %.1f min antes de la hora programada.' % (p['secuencia'], -retraso),
+                'adelanto > %.0f min de tolerancia' % tol['adelanto_min'], p.get('id')))
+        elif clase == 'omitida' and finalizado:
+            incidencias.append(_incidencia(
+                'parada_omitida', 'alta', 1, 'parada',
+                'Parada %s no registrada como visitada.' % p['secuencia'],
+                'parada sin llegada al finalizar el viaje', p.get('id')))
+    return filas, incidencias
+
+def _evaluar_gps(datos, fin_ventana, tol):
+    incidencias = []
+    posiciones = datos.get('posiciones') or []
+    ancho = datos.get('ancho_corredor_m') or tol['ancho_corredor_m']
+    desv = analizar_desviacion(
+        [(la, lo) for _f, la, lo in posiciones],
+        datos.get('trazado') or [],
+        ancho, int(tol['fuera_consecutivas']))
+    if desv['desviado']:
+        incidencias.append(_incidencia(
+            'desviacion_ruta', 'alta' if desv['max_m'] > 3 * ancho else 'media',
+            desv['max_m'], 'm',
+            '%d tramo(s) fuera del corredor; alejamiento maximo %.0f m.'
+            % (len(desv['tramos']), desv['max_m']),
+            '>= %d posiciones seguidas a mas de %.0f m' % (tol['fuera_consecutivas'], ancho)))
+    huecos = detectar_huecos(
+        [f for f, _la, _lo in posiciones], datos.get('salida_real'),
+        fin_ventana, tol['gap_senal_min'])
+    if huecos:
+        mayor = max(h[2] for h in huecos)
+        incidencias.append(_incidencia(
+            'perdida_senal', 'alta' if mayor > 3 * tol['gap_senal_min'] else 'media',
+            mayor, 'min',
+            '%d interrupcion(es) GPS; mayor de %.1f min (total %.1f min).'
+            % (len(huecos), mayor, sum(h[2] for h in huecos)),
+            'sin posiciones durante mas de %.0f min' % tol['gap_senal_min']))
+    return desv, huecos, incidencias
+\end{lstlisting}
+
+\subsubsection{Cálculo de Retraso por Parada y Puntualidad (\texttt{transporte\_viaje\_parada.py})}
+
+En \texttt{addons/transporte\_calidad/models/transporte\_viaje\_parada.py}, cada fila del control de paradas expone los campos almacenados \texttt{retraso\_min} y \texttt{puntualidad}. De esta forma, tanto las vistas de formulario como el informe PDF y las consultas SQL del dashboard leen directamente los minutos de adelanto o atraso de cada punto de control sin recalcular en tiempo de visualización.
+
+\subsection{Gestión del Ciclo de Vida e Idempotencia de Incidencias}
+
+El modelo \texttt{transporte.incidencia} (\texttt{addons/transporte\_calidad/models/transporte\_incidencia.py}) soporta trece tipos totales: los nueve automáticos más cuatro manuales operacionales (\texttt{falla\_mecanica}, \texttt{accidente}, \texttt{queja\_usuario}, \texttt{otro}).
+
+\subsubsection{Estados, Secuencia y Sincronización Idempotente}
+
+\begin{itemize}
+    \item \textbf{Codificación automática:} cada incidencia recibe un código secuencial único \texttt{INC-XXXXX} definido en \texttt{data/transporte\_calidad\_data.xml}.
+    \item \textbf{Flujo de atención:} las incidencias nacen en estado \texttt{abierta} y evolucionan mediante las acciones \texttt{action\_atender()} (\texttt{en\_atencion}), \texttt{action\_resolver()} (\texttt{resuelta}) o \texttt{action\_descartar()} (\texttt{descartada}).
+    \item \textbf{Clave de idempotencia:} en \texttt{\_sincronizar\_incidencias(detectadas)}, cada incidencia automática se indexa mediante la tupla $(\text{tipo}, \text{viaje\_parada\_id})$. Al reevaluar un viaje 3 o más veces (\texttt{CP-15}):
+    \begin{enumerate}
+        \item Si la clave ya existe, actualiza sus valores medidos sin crear duplicados.
+        \item Si la clave no existe, crea una nueva incidencia vinculada al bus, ruta, viaje y parada con la fecha exacta del evento (\texttt{\_fecha\_incidencia()}).
+        \item Si una incidencia existente dejó de cumplirse (por ejemplo, tras ampliar tolerancias en Ajustes), \textbf{solo se elimina} cuando su estado sigue siendo \texttt{abierta}; las incidencias ya gestionadas (\texttt{en\_atencion}, \texttt{resuelta}, \texttt{descartada}) se conservan intactas para preservar el historial de gestión.
+    \end{enumerate}
+\end{itemize}
+
+\subsubsection{Orquestación Central en \texttt{evaluar\_viaje()} y Resumen de Paradas}
+
+La función principal \texttt{evaluar\_viaje(datos, tol)} en \texttt{lib/reglas.py} consolida los conteos de paradas, invoca secuencialmente las funciones puras de regla según el estado del recorrido (en curso vs. finalizado) y construye el veredicto unificado:
+
+\begin{lstlisting}[language=Python, caption={Función orquestadora evaluar\_viaje() y cálculo de resumen de paradas en lib/reglas.py.}]
+def _resumen_paradas(filas, datos, finalizado):
+    programadas = len(filas)
+    atendidas = [f for f in filas if f['clase'] in ('puntual', 'atrasada', 'adelantada')]
+    destino = filas[-1] if filas else None
+    destino_atendido = bool(destino and destino['estado'] == 'atendida')
+    r = {
+        'paradas_programadas': programadas,
+        'paradas_atendidas': len(atendidas),
+        'paradas_omitidas': len([f for f in filas if f['clase'] == 'omitida']),
+        'paradas_puntuales': len([f for f in filas if f['clase'] == 'puntual']),
+        'paradas_atrasadas': len([f for f in filas if f['clase'] == 'atrasada']),
+        'paradas_adelantadas': len([f for f in filas if f['clase'] == 'adelantada']),
+        'porcentaje_paradas': porcentaje(len(atendidas), programadas),
+        'retraso_promedio_min': promedio([max(0.0, f['retraso']) for f in atendidas]),
+        'retraso_maximo_min': max([f['retraso'] for f in atendidas], default=None),
+        'retraso_acumulado_min': atendidas[-1]['retraso'] if atendidas else None,
+        'retraso_inicio_min': minutos_entre(datos.get('salida_plan'), datos.get('salida_real')),
+        'retraso_llegada_min': None,
+        'duracion_estimada_min': minutos_entre(datos.get('salida_plan'), datos.get('llegada_plan')),
+        'duracion_real_min': None,
+        'diferencia_duracion_min': None,
+        'diferencia_duracion_pct': None,
+        'completo': finalizado and datos['estado'] == 'completed' and destino_atendido,
+        'filas': filas,
+    }
+    r['porcentaje_puntualidad'] = porcentaje(r['paradas_puntuales'], len(atendidas))
+    llegada_efectiva = destino['hora_real'] if destino_atendido else datos.get('llegada_real')
+    return r, destino_atendido, llegada_efectiva
+
+def evaluar_viaje(datos, tol=None):
+    tol = dict(TOLERANCIAS_DEFECTO, **(tol or {}))
+    finalizado = datos['estado'] in ESTADOS_FINALIZADOS
+    filas, incidencias = _evaluar_paradas(datos.get('paradas') or [], finalizado, tol)
+    r, destino_atendido, llegada_efectiva = _resumen_paradas(filas, datos, finalizado)
+
+    incidencias += _regla_retraso_inicio(r, tol)
+    if finalizado:
+        if destino_atendido:
+            incidencias += _regla_retraso_llegada(r, datos, llegada_efectiva, tol)
+        incidencias += _regla_diferencia_tiempo(r, datos, llegada_efectiva, tol)
+        incidencias += _regla_recorrido_incompleto(r, datos)
+    _diferencia_distancia(r, datos)
+    incidencias += _reglas_gps(
+        r, datos, llegada_efectiva if finalizado else datos.get('ahora'), tol)
+    _veredicto(r, finalizado, tol)
+    r['incidencias'] = incidencias
+    return r
+\end{lstlisting}
+
+\subsubsection{Gestión del Trazado de Referencia en \texttt{transporte\_ruta.py}}
+
+\begin{lstlisting}[language=Python, caption={Validación JSON y selección del trazado de referencia en transporte\_calidad/models/transporte\_ruta.py.}]
+def _leer_trazado_json(self):
+    self.ensure_one()
+    if not self.trazado_referencia:
+        return []
+    try:
+        datos = json.loads(self.trazado_referencia)
+        return [(float(p[0]), float(p[1])) for p in datos]
+    except (ValueError, TypeError, IndexError):
+        return []
+
+@api.constrains('trazado_referencia')
+def _check_trazado(self):
+    for rec in self:
+        if rec.trazado_referencia and len(rec._leer_trazado_json()) < 2:
+            raise ValidationError(_(
+                'El trazado de referencia debe ser un JSON [[lat, lon], ...] '
+                'con al menos 2 puntos.'
+            ))
+
+def _trazado_evaluacion(self):
+    self.ensure_one()
+    return self._leer_trazado_json() or [
+        (p.parada_id.latitude, p.parada_id.longitude)
+        for p in self.parada_ids.sorted('secuencia')
+    ]
+\end{lstlisting}
+
+\subsubsection{Cron de Evaluación Periódica y Captura de Trazado de Referencia}
+
+El archivo \texttt{addons/transporte\_calidad/data/ir\_cron.xml} programa la tarea automática \texttt{\_cron\_evaluar\_viajes\_en\_curso} con intervalo de \SI{5}{min}. Paralelamente, cualquier viaje evaluado con telemetría válida permite ejecutar \texttt{action\_usar\_como\_trazado\_referencia()}:
+\begin{enumerate}
+    \item Extrae la lista cronológica de coordenadas válidas $(lat, lon)$ del viaje.
+    \item Si el recorrido supera los \texttt{MAX\_PUNTOS\_TRAZADO = 400} puntos, aplica muestreo uniforme conservando el primer y último punto para mantener el JSON ligero en base de datos y en Leaflet.
+    \item Persiste el JSON en \texttt{ruta\_id.trazado\_referencia} y registra el código del viaje origen en \texttt{ruta\_id.trazado\_origen}.
+    \item A partir de ese instante, la evaluación de desviación de corredor de futuros recorridos de esa línea mide distancias contra las calles reales de ese trazado de referencia.
+\end{enumerate}
+
+\subsubsection{Catálogo Completo de los 13 Tipos de Incidencia en \texttt{transporte.incidencia}}
+
+\begin{table}[H]
+\centering
+\caption{Taxonomía completa de tipos, orígenes y severidades en \texttt{transporte.incidencia}.}
+\label{tab:taxonomia_incidencias}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.4cm} p{2.4cm} p{2.8cm} X}
+\toprule
+Tipo & Origen & Unidad medida & Significado operativo \\
+\midrule
+\texttt{retraso\_inicio} & Automática & \texttt{min} & Despacho iniciado más tarde que la tolerancia desde parada 1. \\
+\texttt{retraso\_parada} & Automática & \texttt{min} & Arribo a parada posterior a $\text{hora\_plan} + \tau_r$. \\
+\texttt{adelanto\_parada} & Automática & \texttt{min} & Arribo anticipado por debajo de $\text{hora\_plan} - \tau_a$. \\
+\texttt{retraso\_llegada} & Automática & \texttt{min} & Arribo tardío a la parada de destino final. \\
+\texttt{parada\_omitida} & Automática & \texttt{parada} & Punto de control sin paso detectado al finalizar viaje. \\
+\texttt{recorrido\_incompleto} & Automática & \texttt{\%} & Viaje cerrado o cancelado sin completar destino. \\
+\texttt{diferencia\_tiempo} & Automática & \texttt{min} & Desajuste temporal $> 20\%$ y $> 5\text{ min}$ frente a duración estimada. \\
+\texttt{desviacion\_ruta} & Automática & \texttt{m} & $\ge 3$ muestras seguidas fuera del corredor de referencia. \\
+\texttt{perdida\_senal} & Automática & \texttt{min} & Hueco de reporte GPS superior a \SI{3}{min} dentro del viaje. \\
+\texttt{falla\_mecanica} & Manual & (libre) & Avería mecánica reportada en unidad vehicular. \\
+\texttt{accidente} & Manual & (libre) & Siniestro o incidente vial registrado por operaciones. \\
+\texttt{queja\_usuario} & Manual & (libre) & Reporte o reclamo formal de estudiantes/usuarios. \\
+\texttt{otro} & Manual & (libre) & Cualquier evento operativo extraordinario documentado. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Trazado de Referencia por Calles Reales (\texttt{transporte.ruta})}
+
+En \texttt{addons/transporte\_calidad/models/transporte\_ruta.py}, las rutas incorporan el campo \texttt{trazado\_referencia} (JSON de pares \texttt{[[lat, lon], ...]}) y \texttt{ancho\_corredor\_m}. Cuando un recorrido real limpio concluye correctamente, el administrador puede pulsar \textit{Usar como trazado de referencia} en el viaje; el sistema reduce la traza a un máximo de \texttt{MAX\_PUNTOS\_TRAZADO = 400} puntos representativos y la guarda en la ruta. Esto resuelve el problema de las curvas urbanas donde una polilínea recta entre paradas puede distar más de \SI{150}{m} de las calles reales.
+
+\subsection{Código Fuente de \texttt{transporte\_incidencia.py} y Escenarios de Validación}
+
+\subsubsection{Modelo \texttt{transporte.incidencia} con Protección de Auditoría}
+
+\begin{lstlisting}[language=Python, caption={Implementación del modelo de incidencias y bloqueo de eliminación en transporte\_incidencia.py.}]
+class TransporteIncidencia(models.Model):
+    _name = 'transporte.incidencia'
+    _description = 'Incidencia del Servicio de Transporte'
+    _inherit = ['mail.thread']
+    _order = 'fecha desc, id desc'
+
+    name = fields.Char(string='Codigo', required=True, readonly=True, copy=False, default='/')
+    fecha = fields.Datetime(string='Fecha', required=True, default=fields.Datetime.now, index=True, tracking=True)
+    tipo = fields.Selection(TIPOS, string='Tipo', required=True, index=True, tracking=True)
+    severidad = fields.Selection(
+        [('baja', 'Baja'), ('media', 'Media'), ('alta', 'Alta'), ('critica', 'Critica')],
+        string='Severidad', required=True, default='media', tracking=True)
+    estado = fields.Selection(
+        [('abierta', 'Abierta'), ('en_atencion', 'En atencion'),
+         ('resuelta', 'Resuelta'), ('descartada', 'Descartada')],
+        string='Estado', required=True, default='abierta', tracking=True)
+    origen = fields.Selection(
+        [('automatica', 'Detectada automaticamente'), ('manual', 'Registrada manualmente')],
+        string='Origen', required=True, default='manual', readonly=True)
+    viaje_id = fields.Many2one('transporte.viaje', string='Viaje', ondelete='cascade', index=True)
+    viaje_parada_id = fields.Many2one('transporte.viaje.parada', string='Parada del viaje', ondelete='cascade')
+    parada_id = fields.Many2one('transporte.parada', string='Parada', ondelete='set null')
+    vehicle_id = fields.Many2one('fleet.vehicle', string='Bus', ondelete='set null', index=True)
+    ruta_id = fields.Many2one('transporte.ruta', string='Ruta', ondelete='set null', index=True)
+    valor = fields.Float(string='Valor medido', digits=(10, 2))
+    unidad = fields.Char(string='Unidad')
+    descripcion = fields.Text(string='Descripcion')
+    regla = fields.Char(string='Regla aplicada', readonly=True)
+    simulado = fields.Boolean(string='Simulado', related='viaje_id.simulado', store=True)
+
+    def unlink(self):
+        if not self.env.context.get('reevaluacion') and any(r.origen == 'automatica' for r in self):
+            raise UserError(_(
+                'Las incidencias detectadas automaticamente no se eliminan: '
+                'marquelas como "Descartada" para conservar la trazabilidad.'
+            ))
+        return super().unlink()
+
+    def action_atender(self):
+        self.write({'estado': 'en_atencion'})
+
+    def action_resolver(self):
+        self.write({'estado': 'resuelta'})
+
+    def action_descartar(self):
+        self.write({'estado': 'descartada'})
+\end{lstlisting}
+
+\subsubsection{Matriz de Escenarios de Detección Verificados en Simulación y Campo}
+
+El generador \texttt{lib/simulador.py} y el plan de 10 recorridos reales (\texttt{docs/GUIA\_TRABAJO\_CAMPO.md §6}) prueban de manera exhaustiva todos los tipos de incumplimiento e incidencias esperadas:
+
+\begin{longtable}{>{\bfseries}p{1.2cm} p{2.8cm} p{3.6cm} p{3.6cm} p{2.6cm}}
+\caption{Escenarios de validación de detección automática de incidencias (\texttt{CP-13} y campo).} \label{tab:escenarios_incidencias} \\
+\toprule
+Esc. & Nombre escenario & Condición provocada & Incidencias esperadas & Veredicto viaje \\
+\midrule
+\endfirsthead
+\toprule
+Esc. & Nombre escenario & Condición provocada & Incidencias esperadas & Veredicto viaje \\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+E-01 & Puntual normal & Salida a hora, sigue corredor, paradas dentro de $[-2,+5]\text{ min}$. & \texttt{ninguna} & \texttt{cumple} \\
+\addlinespace
+E-02 & Salida tarde & Partida con $+10\text{ min}$ sobre hora programada. & \texttt{retraso\_inicio}, \texttt{retraso\_parada}, \texttt{retraso\_llegada} & \texttt{incumple} \\
+\addlinespace
+E-03 & Congestión progresiva & Demoras crecientes entre paradas superando $+20\%$ y $+\SI{5}{min}$. & \texttt{retraso\_parada}, \texttt{retraso\_llegada}, \texttt{diferencia\_tiempo} & \texttt{incumple} \\
+\addlinespace
+E-04 & Parada omitida & Paso por calle paralela a $> \SI{100}{m}$ fuera del radio de la parada. & \texttt{parada\_omitida} & \texttt{incumple} \\
+\addlinespace
+E-05 & Desvío de ruta & $\ge 3$ muestras consecutivas a $\sim \SI{448}{m}$ del trazado de referencia. & \texttt{desviacion\_ruta} & \texttt{incumple} \\
+\addlinespace
+E-06 & Recorrido incompleto & Finalización o cancelación antes de alcanzar la última parada. & \texttt{recorrido\_incompleto}, \texttt{parada\_omitida} & \texttt{incumple} \\
+\addlinespace
+E-07 & Pérdida de señal GPS & Detención de envío GPS por $\ge \SI{5}{min}$ en mitad del trayecto. & \texttt{perdida\_senal} & \texttt{cumple}* \\
+\addlinespace
+E-08 & Muestreo disperso & Reportes cada \SI{120}{s} pasando por paradas (valida geocerca por tramo). & \texttt{ninguna} & \texttt{cumple} \\
+\end{longtable}
+
+\textit{*Nota:} Conforme a la especificación del dominio (\texttt{D-06}), la incidencia \texttt{perdida\_senal} evalúa calidad de datos telemáticos y no penaliza el cumplimiento operativo del viaje si las paradas y horarios fueron satisfechos.
+
+\subsubsection{Auditoría de Resultados de Incidencias en los 10 Recorridos Simulados}
+
+Sobre los 10 recorridos de demostración en \texttt{transporte\_universitario\_gc}, el sistema detectó \textbf{22 incidencias} con concordancia exacta (\texttt{deteccion\_correcta = 100\%}, 10/10 en un día y 60/60 en pruebas de 6 días con semillas distintas). La distribución de Pareto resultante mostró que \textit{Retraso en parada} concentró el 50\% de los eventos, seguido por \textit{Parada omitida} (18\%, sumando 68\% acumulado) y \textit{Retraso en llegada} (9\%, alcanzando 77\% acumulado).
+
+\subsubsection{Parámetros de Tolerancia Configurables en \textit{Ajustes de Calidad}}
+
+\begin{table}[H]
+\centering
+\caption{Tolerancias parametrizables para evaluación e incidencias en \texttt{res.config.settings}.}
+\label{tab:tolerancias_calidad}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{4.0cm} c X}
+\toprule
+Parámetro & Valor defecto & Justificación de diseño \\
+\midrule
+\texttt{retraso\_min} & \SI{5,0}{min} & Estándar de puntualidad urbana y ejemplo base del enunciado ($08{:}15 \rightarrow 08{:}23 = 8\text{ min}$). \\
+\texttt{adelanto\_min} & \SI{2,0}{min} & Ventana clásica OTP $[-2, +5]\text{ min}$; evita que buses adelantados dejen pasajeros en parada. \\
+\texttt{ancho\_corredor\_m} & \SI{150,0}{m} & Semiancho equivalente a media cuadra más error GNSS típico (\SI{5}{m}--\SI{20}{m}). \\
+\texttt{fuera\_consecutivas} & \texttt{3} & Descarta picos multipath aislados exigiendo al menos 30--\SI{90}{s} fuera del trazado. \\
+\texttt{gap\_senal\_min} & \SI{3,0}{min} & Con intervalo estándar de \SI{30}{s}, representa $\ge 6$ tramas consecutivas perdidas. \\
+\texttt{duracion\_pct} & \SI{20,0}{\%} & Combinada con $\Delta t > \SI{5}{min}$, evita alertas en rutas muy cortas. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Casos de Frontera y Auditoría SQL del Historial e Incidencias}
+
+\subsubsection{Pruebas de Frontera Verificadas sobre Reglas e Idempotencia}
+
+Las pruebas automatizadas de \texttt{transporte\_calidad} verifican sistemáticamente los valores límite de cada regla de detección y la conservación consistente del historial:
+
+\begin{enumerate}
+    \item \textbf{Fronteras inclusivas de puntualidad (\texttt{CP-05} y \texttt{CP-06}):}
+    \begin{itemize}
+        \item Parada programada a las 08:15 con llegada real a las 08:23 ($\tau_r = 5$): produce retraso exacto de \SI{8,0}{min}, estado \texttt{atrasada}, incidencia \texttt{retraso\_parada} de severidad \texttt{media} y viaje \texttt{incumple}.
+        \item Llegada exactamente a $+5{,}00\text{ min}$ o $-2{,}00\text{ min}$ se clasifica \texttt{puntual} ($0$ incidencias); $+5{,}01\text{ min}$ y $-2{,}01\text{ min}$ disparan respectivamente \texttt{retraso\_parada} y \texttt{adelanto\_parada}.
+    \end{itemize}
+
+    \item \textbf{Paradas omitidas y recorridos incompletos (\texttt{CP-07} y \texttt{CP-08}):}
+    \begin{itemize}
+        \item Si la parada intermedia 3 queda sin llegada al finalizar, se genera \texttt{parada\_omitida}, pero no \texttt{recorrido\_incompleto} si alcanzó el destino.
+        \item Si la última parada queda sin llegada o el viaje se cancela tras haber salido, se dispara \texttt{recorrido\_incompleto} y \textbf{se omite} la regla \texttt{retraso\_llegada} (porque no existe arribo a destino).
+    \end{itemize}
+
+    \item \textbf{Doble condición de diferencia de tiempo (\texttt{CP-09}):}
+    \begin{itemize}
+        \item En una ruta corta de \SI{10}{min} que tarda \SI{13}{min} ($+30\% > 20\%$, pero $\Delta t = \SI{3}{min} \le 5\text{ min}$), no se genera incidencia.
+        \item En una ruta de \SI{30}{min} que tarda \SI{42}{min} ($+40\% > 20\%$ y $\Delta t = \SI{12}{min} > 5\text{ min}$), sí se dispara \texttt{diferencia\_tiempo}.
+    \end{itemize}
+
+    \item \textbf{Racha consecutiva de desvío y bordes de señal (\texttt{CP-10} y \texttt{CP-10b}):}
+    \begin{itemize}
+        \item 2 posiciones consecutivas a \SI{300}{m} del corredor no disparan desvío; 3 posiciones seguidas sí disparan \texttt{desviacion\_ruta}.
+        \item Posiciones recibidas a los minutos 1, 2, 8 y 9 de un viaje de 10 min detectan exactamente el hueco de \SI{6}{min} entre los minutos 2 y 8; un corte al inicio o al final también queda capturado gracias a la inclusión de los bordes \texttt{salida\_real} y \texttt{fin\_ventana}.
+    \end{itemize}
+
+    \item \textbf{Idempotencia y reevaluación ante cambio de tolerancias (\texttt{CP-15}):}
+    \begin{itemize}
+        \item Reevaluar el mismo viaje 3 veces consecutivas conserva exactamente 1 incidencia por clave.
+        \item Si una incidencia automática fue marcada manualmente como \texttt{resuelta} y posteriormente se amplía \texttt{retraso\_min} a \SI{10}{min} pulsando \textit{Guardar y reevaluar}, el viaje pasa a \texttt{cumple} y las incidencias \texttt{abierta} se limpian, mientras que la incidencia \texttt{resuelta} se conserva intacta en el historial.
+    \end{itemize}
+\end{enumerate}
+
+\subsubsection{Consultas SQL de Auditoría Histórica}
+
+\begin{lstlisting}[language=SQL, caption={Consultas PostgreSQL para auditar trazabilidad histórica e incidencias por viaje.}]
+-- Historial completo de evaluacion de viajes (excluyendo simulados si se requiere)
+SELECT name, fecha_viaje, state, resultado, cumple_ruta, puntual,
+       paradas_atendidas, total_paradas_viaje, retraso_promedio_min,
+       max_desviacion_m, huecos_senal, simulado
+FROM transporte_viaje
+WHERE resultado IN ('cumple', 'incumple')
+ORDER BY fecha_viaje DESC, name DESC;
+
+-- Trazabilidad de incidencias por viaje y estado de gestion
+SELECT v.name AS viaje, i.name AS cod_incidencia, i.tipo, i.severidad,
+       i.estado, i.origen, i.valor, i.unidad, i.regla
+FROM transporte_incidencia i
+JOIN transporte_viaje v ON v.id = i.viaje_id
+ORDER BY i.fecha DESC, i.id DESC;
+\end{lstlisting}
+
+\subsection{Flujo Operativo de Atención de Incidencias y Evidencias}
+
+\subsubsection{Ciclo Operativo y Reglas de Trazabilidad en Incidencias}
+
+Para garantizar la rendición de cuentas en la operación universitaria, el modelo \texttt{transporte.incidencia} impone un flujo de gestión estricto según el rol del usuario:
+\begin{itemize}
+    \item \textbf{Creación automática (\texttt{origen='automatica'}):} generada exclusivamente por el motor de evaluación en \texttt{\_sincronizar\_incidencias()} con código secuencial \texttt{INC-XXXXX}, regla aplicada (\texttt{regla}), valor medido (\texttt{valor}), unidad y descripción detallada.
+    \item \textbf{Registro manual (\texttt{origen='manual'}):} permitido únicamente al perfil \texttt{group\_transporte\_manager} para registrar fallas mecánicas, accidentes viales, quejas de usuarios u otros eventos externos al GPS. Al seleccionar el viaje, \texttt{\_onchange\_viaje()} autocompleta el vehículo y la ruta asociados.
+    \item \textbf{Gestión de estados:} el operador o responsable transiciona la incidencia mediante botones de acción:
+    \begin{enumerate}
+        \item \textit{Atender} (\texttt{action\_atender}): pasa de \texttt{abierta} a \texttt{en\_atencion} registrando el cambio en el chatter.
+        \item \textit{Resolver} (\texttt{action\_resolver}): pasa a \texttt{resuelta} una vez documentada la acción correctiva.
+        \item \textit{Descartar} (\texttt{action\_descartar}): pasa a \texttt{descartada} cuando el operador justifica una falsa alarma (excluyéndola de los conteos y Pareto del dashboard, pero conservando el registro físico en PostgreSQL).
+    \end{enumerate}
+    \item \textbf{Protección contra supresión:} el método \texttt{unlink()} rechaza cualquier intento de eliminar una incidencia automática desde la interfaz o RPC, lanzando \texttt{UserError}. Únicamente las incidencias en estado \texttt{abierta} que dejan de cumplirse tras reevaluar un viaje o cambiar tolerancias se depuran bajo contexto interno \texttt{reevaluacion=True}.
+\end{itemize}
+
+\subsubsection{Evidencias Requeridas de Almacenamiento e Incidencias (A5 y A6)}
+
+De acuerdo con \texttt{docs/GUIA\_TRABAJO\_CAMPO.md §8.3}, cada recorrido evaluado produce seis artefactos verificables en Odoo:
+\begin{enumerate}
+    \item \textbf{A5-Rnn-viaje:} formulario completo del viaje con ruta, bus, conductor, horas planificadas/reales y estado \textit{Completado}.
+    \item \textbf{A5-Rnn-paradas:} pestaña \textit{Control de paradas} exhibiendo hora real, retraso en minutos, clasificación de puntualidad y método de captura (\texttt{GPS} o \texttt{Manual}).
+    \item \textbf{A5-Rnn-mapa:} visor Leaflet del viaje con trazado recorrido y paradas coloreadas según atención u omisión.
+    \item \textbf{A5-Rnn-evaluacion:} pestaña \textit{Evaluación de calidad} con veredicto (\textit{Cumple} / \textit{Incumple}), retrasos, duración, diferencia de distancia, desvío máximo y huecos de señal.
+    \item \textbf{A6-Rnn-incidencias:} listado de incidencias vinculadas al viaje con su código \texttt{INC-XXXXX}, severidad, valor medido y regla disparada.
+    \item \textbf{A5-Rnn-pdf:} informe QWeb PDF exportado como archivo documental inmutable del recorrido.
+\end{enumerate}
+
+\subsubsection{Resumen de Protecciones Transaccionales en Persistencia}
+
+\begin{table}[H]
+\centering
+\caption{Mecanismos de protección de integridad histórica en PostgreSQL y ORM.}
+\label{tab:protecciones_historial}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.4cm} p{3.6cm} X}
+\toprule
+Objeto protegido & Mecanismo técnico & Amenaza prevenida \\
+\midrule
+Posiciones GPS & \texttt{unique(traccar\_position\_id)} + \textit{savepoint} & Duplicación por solape de cron o colisión con webhook. \\
+\addlinespace
+Horarios planificados & Snapshot en \texttt{transporte.viaje.parada} & Alteración retroactiva al editar rutas maestras. \\
+\addlinespace
+Viajes completados & Bloqueo en \texttt{write()} y \texttt{unlink()} & Manipulación de ruta, bus, conductor o marcas reales tras cierre. \\
+\addlinespace
+Incidencias automáticas & Bloqueo en \texttt{unlink()} sin \texttt{reevaluacion} & Borrado encubierto de fallas detectadas por el sistema. \\
+\addlinespace
+Datos reales vs. simulados & Bandera \texttt{simulado} + IDs negativos & Contaminación de estadísticas reales con datos de prueba. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Desglose de Casos de Prueba Unitarios en \texttt{transporte\_calidad/tests/pytest/}}
+
+Además de las pruebas de integración dentro del servidor Odoo, la lógica pura de \texttt{lib/reglas.py} está respaldada por 74 pruebas unitarias \texttt{pytest} (97\% de cobertura por ramas) distribuidas en seis bloques temáticos:
+
+\begin{enumerate}
+    \item \textbf{Utilidades numéricas y temporales (\texttt{test\_utilidades}):}
+    \begin{itemize}
+        \item Verifica \texttt{minutos\_entre()} con valores positivos, negativos, nulos y redondeo a 2 decimales.
+        \item Verifica \texttt{porcentaje()} retornando \texttt{None} cuando el denominador es cero y calculando con precisión de dos decimales en denominadores positivos.
+        \item Verifica \texttt{percentil()} ($P_{50}$, $P_{95}$, lista vacía y un solo elemento).
+    \end{itemize}
+
+    \item \textbf{Clasificación de puntualidad y severidades (\texttt{test\_reglas\_paradas}):}
+    \begin{itemize}
+        \item Valida el ejemplo oficial del enunciado ($08{:}15 \rightarrow 08{:}23 = +8{,}0\text{ min}$, severidad \texttt{media}).
+        \item Verifica fronteras exactas: $+5{,}00\text{ min}$ y $-2{,}00\text{ min}$ como \texttt{puntual}; $+5{,}01\text{ min}$ y $-2{,}01\text{ min}$ disparando incidencia.
+        \item Verifica escalado de severidad: hasta $2\tau_r$ (\texttt{media}), hasta $4\tau_r$ (\texttt{alta}) y superior a $4\tau_r$ (\texttt{critica}).
+    \end{itemize}
+
+    \item \textbf{Corredor geográfico y detección de desvíos (\texttt{test\_desviacion\_ruta}):}
+    \begin{itemize}
+        \item Comprueba distancia punto-segmento en polilíneas de múltiples tramos y caso degenerado de trazado con un único punto.
+        \item Verifica que 1 o 2 posiciones aisladas fuera del corredor no generan \texttt{desviacion\_ruta}, mientras 3 consecutivas sí la disparan.
+        \item Verifica elevación a severidad \texttt{alta} cuando el alejamiento máximo excede $3 \times \text{corredor}$.
+    \end{itemize}
+
+    \item \textbf{Huecos de señal GPS (\texttt{test\_huecos\_senal}):}
+    \begin{itemize}
+        \item Valida detección de cortes intermedios, cortes al inicio entre \texttt{salida\_real} y primera posición, y cortes al final entre última posición y llegada.
+        \item Comprueba que la presencia de \texttt{perdida\_senal} genera incidencia de calidad de datos pero conserva \texttt{cumple\_ruta = True} y \texttt{puntual = True} si no hubo fallas operativas.
+    \end{itemize}
+
+    \item \textbf{Simulador determinista y detección esperada (\texttt{test\_simulador}):}
+    \begin{itemize}
+        \item Valida los 8 escenarios sobre múltiples semillas aleatorias comprobando que \texttt{comparar\_deteccion()} retorna \texttt{correcta = True} sin falsos positivos ni falsos negativos.
+        \item Verifica la huella determinista SHA-256 de las trazas generadas para garantizar reproducibilidad en regresiones.
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Código Fuente Verificado de Ajustes de Tolerancia (\texttt{res\_config\_settings.py})}
+
+La parametrización de todas las tolerancias operativas y el mecanismo de reevaluación masiva residen en \texttt{addons/transporte\_calidad/models/res\_config\_settings.py}:
+
+\begin{lstlisting}[language=Python, caption={Parámetros de tolerancia y acción de reevaluación global en res\_config\_settings.py.}]
+class ResConfigSettings(models.TransientModel):
+    _inherit = 'res.config.settings'
+
+    tol_retraso_min = fields.Float(
+        string='Tolerancia de retraso (min)',
+        config_parameter='transporte_calidad.retraso_min', default=5.0)
+    tol_adelanto_min = fields.Float(
+        string='Tolerancia de adelanto (min)',
+        config_parameter='transporte_calidad.adelanto_min', default=2.0)
+    tol_ancho_corredor_m = fields.Float(
+        string='Ancho de corredor (m)',
+        config_parameter='transporte_calidad.ancho_corredor_m', default=150.0)
+    tol_fuera_consecutivas = fields.Integer(
+        string='Posiciones consecutivas fuera',
+        config_parameter='transporte_calidad.fuera_consecutivas', default=3)
+    tol_gap_senal_min = fields.Float(
+        string='Hueco de senal GPS (min)',
+        config_parameter='transporte_calidad.gap_senal_min', default=3.0)
+    tol_duracion_pct = fields.Float(
+        string='Diferencia de duracion (%)',
+        config_parameter='transporte_calidad.duracion_pct', default=20.0)
+
+    def action_guardar_y_reevaluar(self):
+        self.execute()
+        viajes = self.env['transporte.viaje'].search([
+            ('hora_salida_real', '!=', False),
+            ('state', 'in', ('in_progress', 'completed', 'cancelled')),
+        ])
+        viajes._evaluar_calidad()
+        return {
+            'type': 'ir.actions.client', 'tag': 'display_notification',
+            'params': {'title': _('Reevaluacion completada'), 'type': 'success',
+                       'message': _('%s recorridos reevaluados.') % len(viajes)},
+        }
+\end{lstlisting}
+
+\subsubsection{Impacto en Calidad del Historial de Viajes}
+
+Gracias a esta arquitectura, todo cambio de políticas operativas (por ejemplo, flexibilizar la tolerancia de retraso ante obras viales o ajustar el semiancho del corredor tras fijar el trazado real) puede aplicarse retrospectiva y determinísticamente sobre los viajes evaluados sin pérdida de integridad ni duplicación de incidencias, conservando intactas las resoluciones humanas previas.
+
+\subsubsection{Checklist de Auditoría para Evidencias de Almacenamiento e Incidencias}
+
+Antes de dar por validado un lote de recorridos (simulados o reales), el auditor verifica cuatro puntos clave sobre la base de datos y las vistas de Odoo:
+\begin{enumerate}
+    \item Todo viaje finalizado posee \texttt{evaluado\_en} no nulo y \texttt{resultado} distinto de \texttt{sin\_evaluar}.
+    \item La suma \texttt{paradas\_puntuales + paradas\_atrasadas + paradas\_adelantadas + paradas\_omitidas} coincide con \texttt{total\_paradas\_viaje}.
+    \item Ninguna incidencia automática repetida aparece para la misma combinación de viaje, parada y tipo.
+    \item Todo viaje generado por el simulador exhibe \texttt{simulado = True} y no contamina el filtro \textit{Solo reales}.
+\end{enumerate}
+
+\subsection{Alineación con la Rúbrica de Evaluación del Criterio 5}
+
+\begin{table}[H]
+\centering
+\caption{Evidencia de cumplimiento frente a la rúbrica del Criterio 5.}
+\label{tab:rubrica_c5}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{4.0cm} X p{4.2cm}}
+\toprule
+Elemento de la rúbrica & Evidencia verificada en SGM-TB & Estado \\
+\midrule
+Almacenamiento consistente & Restricciones SQL (\texttt{UNIQUE}, \texttt{EXCLUDE}), instantáneas congeladas de paradas y bloqueo de edición/borrado en viajes completados. & \checkedbox\ Verificado \\
+\addlinespace
+Conservación de recorridos históricos & Persistencia de viajes, posiciones GPS válidas/inválidas y métricas almacenadas en PostgreSQL; separación \texttt{simulado}. & \checkedbox\ Verificado \\
+\addlinespace
+Detección automática de retrasos & Clasificación puntual/atrasada/adelantada en paradas, retraso en salida, llegada a destino y diferencia de tiempo. & \checkedbox\ Verificado (\texttt{CP-05}, \texttt{CP-06}, \texttt{CP-09}) \\
+\addlinespace
+Detección automática de desviaciones e incumplimientos & 9 reglas automáticas en \texttt{lib/reglas.py} con racha consecutiva de corredor, omitidas, incompletos e incidencias idempotentes. & \checkedbox\ Verificado (\texttt{CP-07}--\texttt{CP-15}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%------------------------------------------------
+
+\section{Conclusiones}
+
+\begin{itemize}
+    \item La combinación de restricciones relacionales en PostgreSQL 15, bloqueo transaccional sobre viajes finalizados y prohibición de borrado físico sobre incidencias automáticas garantiza un historial operativo consistente y auditable.
+    \item La formalización de las nueve reglas de evaluación en el módulo puro \texttt{lib/reglas.py} permite verificar matemáticamente cada umbral (incluyendo límites inclusivos $[-2, +5]\text{ min}$, doble condición de duración y rachas de desviación) con 74 pruebas \texttt{pytest} y cobertura por ramas del 97\%.
+    \item El análisis de corredor con requisito de $\ge 3$ posiciones consecutivas fuera del trazado de referencia y la captura de trazados reales de calles eliminan falsas alertas por ruido multipath o curvatura vial.
+    \item La sincronización idempotente indexada por $(\text{tipo}, \text{viaje\_parada\_id})$ garantiza que reevaluaciones periódicas (cron de \SI{5}{min}) o cambios globales de tolerancias jamás dupliquen incidencias ni borren eventos ya atendidos o resueltos.
+    \item La diferenciación explícita entre incumplimientos operativos (omisión, desvío, retraso, incompleto) e incidencias de calidad de datos (\texttt{perdida\_senal}), unida al aislamiento estricto de recorridos simulados (\texttt{simulado=True}), asegura diagnósticos justos y confiables.
+\end{itemize}
+
+\bibliographystyle{IEEEtran}
+\bibliography{biblio}
+\nocite{*}
+
+\end{document}
