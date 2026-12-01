@@ -1,0 +1,1004 @@
+\documentclass{article}
+
+\usepackage[spanish]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[letterpaper,top=2cm,bottom=5cm,left=3cm,right=3cm,marginparwidth=1.75cm]{geometry}
+
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{placeins}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[colorlinks=true, allcolors=blue]{hyperref}
+\usepackage{amssymb,stackengine}
+\usepackage{fancyhdr}
+\usepackage{multicol}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    keywordstyle=\color{blue!70!black},
+    commentstyle=\color{green!45!black},
+    stringstyle=\color{orange!65!black},
+    showstringspaces=false,
+    literate=
+        {á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+        {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+        {ñ}{{\~n}}1 {Ñ}{{\~N}}1 {ü}{{\"u}}1 {Ü}{{\"U}}1
+        {¿}{{?`}}1 {¡}{{!`}}1 {–}{{--}}1 {—}{{---}}1
+}
+
+\pagestyle{fancy}
+\setlength{\parindent}{0pt}
+\newcommand{\checkedbox}{\stackinset{c}{0pt}{c}{0pt}{\checkmark}{$\square$}}
+
+\fancyhf{}
+\setlength{\headheight}{70pt}
+
+\fancyhead[C]{%
+    \begin{minipage}[c]{2.5cm}
+        \centering
+        \includegraphics[width=2.2cm]{imagenes/uta.png}
+    \end{minipage}%
+    \hfill
+    \begin{minipage}[c]{8cm}
+        \centering
+        \small {\textbf{UNIVERSIDAD TÉCNICA DE AMBATO}} \\[0.1cm]
+        \scriptsize \textit{FACULTAD DE INGENIERÍA EN SISTEMAS, ELECTRÓNICA E INDUSTRIAL} \\[0.1cm]
+        \scriptsize \textbf{PERIODO ACADÉMICO: ENERO - JULIO 2026}
+    \end{minipage}%
+    \hfill
+    \begin{minipage}[c]{2.5cm}
+        \centering
+        \includegraphics[width=2.2cm]{imagenes/fisei.png}
+    \end{minipage}%
+}
+
+\begin{document}
+
+\begin{center}
+    {\large \textbf{TAREA DE INVESTIGACIÓN — INFORME 04}} \\
+\end{center}
+
+\section{Portada}
+
+\begin{flushleft}
+\begin{tabular}{ l l }
+    \textbf{Alumnos participantes:} & Aguilar Erick \\
+    & Falcon Alejandro \\
+    & Mariño Jaim \\
+    & Sailema Jorge \\
+    \textbf{Carrera:} & Software \\
+    \textbf{Nivel y Paralelo:} & 7mo - A \\
+    \textbf{Asignatura:} & Gestión de Calidad del Software \\
+    \textbf{Docente:} & Ing. Alex Maigua Mg. \\
+    \textbf{Tema:} & Gestión operativa de rutas, paradas, flota, horarios y recorridos (\texttt{transporte\_core}) \\
+\end{tabular}
+\end{flushleft}
+
+%------------------------------------------------
+
+\section{Objetivos}
+
+\subsection{Objetivo General}
+
+Diseñar, implementar y verificar el núcleo operativo del sistema SGM-TB mediante el módulo \texttt{transporte\_core}, garantizando la administración consistente de múltiples rutas, paradas georreferenciadas, flota vehicular, conductores habilitados, programación de horarios y despacho seguro de recorridos con prevención de conflictos.
+
+\subsection{Objetivos Específicos}
+
+\begin{itemize}
+    \item Modelar el catálogo maestro de paradas georreferenciadas (\texttt{transporte.parada}) con validación estricta de coordenadas WGS84, unicidad de códigos y radios de detección configurables.
+    \item Estructurar la gestión de líneas y rutas (\texttt{transporte.ruta} y \texttt{transporte.ruta.parada}) incorporando tipología operativa, cómputo automático de origen y destino, tiempos acumulados desde origen y estimación geodésica de distancia.
+    \item Extender los modelos estándar \texttt{fleet.vehicle} y \texttt{hr.employee} de Odoo 16 para controlar capacidades de aforo, estado operativo del bus y vigencia real de licencias profesionales.
+    \item Implementar la máquina de estados y reglas de despacho de \texttt{transporte.viaje} y \texttt{transporte.viaje.parada}, impidiendo solapamientos de horario para buses o conductores y congelando instantáneas históricas al programar.
+    \item Establecer el catálogo de datos demostrativos reproducibles mediante \texttt{scripts/cargar\_datos\_demo.py} y el procedimiento estandarizado para el levantamiento de rutas reales en campo.
+\end{itemize}
+
+%------------------------------------------------
+
+\section{Introducción}
+
+Toda plataforma de monitoreo telemático y evaluación de calidad del transporte público carece de sustento si no se apoya sobre un núcleo operativo sólido que modele qué debería suceder en la operación diaria \cite{tcrp165}. Antes de comparar la posición GPS de un autobús contra un corredor o determinar si arribó tarde a una terminal, el sistema debe conocer con exactitud la topología de cada ruta, la ubicación y radio de sus puntos de control, los tiempos teóricos entre paradas, la capacidad y disponibilidad de cada vehículo, la habilitación legal del conductor y los despachos programados sin conflictos de asignación.
+
+En el proyecto SGM-TB, esta responsabilidad corresponde al módulo base \texttt{transporte\_core}, diseñado para operar tanto de manera autónoma (registro manual de arribos) como sirviendo de cimiento a las capas telemática (\texttt{transporte\_gps\_traccar}), analítica (\texttt{transporte\_calidad}) y de presentación (\texttt{transporte\_ui}). En concordancia con el Criterio 4 de la rúbrica de evaluación (\textit{Gestión de rutas, paradas y recorridos}, ponderación 10/100 puntos), el sistema debe administrar múltiples rutas, vehículos, puntos de control, horarios y asignaciones correctamente. El presente informe documenta integralmente la arquitectura de modelos, restricciones de dominio, lógica de programación y despacho, datos demostrativos y protocolo de levantamiento de rutas reales.
+
+%------------------------------------------------
+
+\section{Desarrollo}
+
+\subsection{Modelo de Catálogo de Paradas Georreferenciadas (\texttt{transporte.parada})}
+
+Las paradas representan los puntos de control físicos a lo largo de la red de transporte universitario. Implementadas en \texttt{addons/transporte\_core/models/transporte\_parada.py}, cada registro encapsula su identificación, coordenadas geográficas en el sistema de referencia WGS84 \cite{wgs84} y parámetro de geocerca:
+
+\begin{table}[H]
+\centering
+\caption{Especificación de atributos y reglas del modelo \texttt{transporte.parada}.}
+\label{tab:modelo_parada}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.0cm} p{2.4cm} X}
+\toprule
+Campo & Tipo / Precisión & Validación e implicación operativa \\
+\midrule
+\texttt{name} & \texttt{Char}, req & Denominación común legible (ej. \textit{Terminal Norte}, \textit{Parque Central}). \\
+\texttt{codigo} & \texttt{Char}, unique & Código único validado por SQL (\texttt{unique(codigo)}) y \texttt{=ilike} en \texttt{\_check\_codigo\_unique()}. \\
+\texttt{latitude} & \texttt{Float(10,6)} & Latitud decimal restringida estrictamente a $[-90{,}0;\, 90{,}0]$ grados. \\
+\texttt{longitude} & \texttt{Float(10,6)} & Longitud decimal restringida estrictamente a $[-180{,}0;\, 180{,}0]$ grados. \\
+\texttt{radio\_deteccion} & \texttt{Float}, def \SI{35,0}{m} & Radio geodésico positivo ($> 0{,}0\text{ m}$); se ajusta entre \SI{30}{m} y \SI{50}{m} según geometría vial. \\
+\texttt{active} & \texttt{Boolean} & Permite archivar paradas obsoletas sin romper la integridad referencial histórica. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Administración de Múltiples Rutas y Secuencias (\texttt{transporte.ruta})}
+
+El modelo \texttt{transporte.ruta} (\texttt{addons/transporte\_core/models/transporte\_ruta.py}) administra las líneas de bus con su tabla intermedia ordenada \texttt{transporte.ruta.parada}:
+
+\begin{itemize}
+    \item \textbf{Clasificación operativa:} soporta cuatro tipologías (\texttt{urbana}, \texttt{troncal}, \texttt{alimentadora}, \texttt{interurbana}) con código de línea único (\texttt{codigo}) y tiempo estimado total (\texttt{tiempo\_estimado\_min} $\ge 0$).
+    \item \textbf{Cómputo automático de origen, destino y total:} mediante \texttt{@api.depends('parada\_ids', 'parada\_ids.secuencia', 'parada\_ids.parada\_id')} con almacenamiento en BD (\texttt{store=True}), ordena las paradas por \texttt{secuencia} y asigna la primera a \texttt{origen\_parada\_id} y la última a \texttt{destino\_parada\_id}.
+    \item \textbf{Estimación geométrica de distancia (\texttt{action\_sugerir\_distancia}):} calcula la cota inferior de longitud sumando la distancia ortodrómica Haversine entre pares consecutivos de paradas:
+    \begin{equation}
+        D_{\text{lineal}}(\text{ruta}) = \frac{1}{1000} \sum_{i=1}^{n-1} d_{\text{Haversine}}(P_i, P_{i+1}) \quad [\text{km}]
+    \end{equation}
+    En la carga de demostración (\texttt{scripts/cargar\_datos\_demo.py}), cuando falta la distancia vial real, se inicializa multiplicando esta cota por un factor de tortuosidad urbana de $1{,}25$, permitiendo luego al administrador ajustarla a la distancia medida por calles en Google Maps o tras el primer recorrido real.
+    \item \textbf{Horarios relativos por parada:} cada fila de \texttt{transporte.ruta.parada} registra \texttt{secuencia} y \texttt{tiempo\_desde\_origen\_min}, permitiendo desacoplar la definición de la ruta de los horarios específicos de cada despacho diario.
+\end{itemize}
+
+\subsection{Gestión de Flota Vehicular (\texttt{fleet.vehicle}) y Conductores (\texttt{hr.employee})}
+
+SGM-TB reutiliza y extiende mediante herencia \texttt{\_inherit} los módulos oficiales \texttt{fleet} y \texttt{hr} de Odoo 16:
+
+\subsubsection{Extensión de Buses de Pasajeros}
+
+En \texttt{addons/transporte\_core/models/fleet\_vehicle.py}:
+\begin{itemize}
+    \item \textbf{Capacidad de aforo:} define \texttt{capacidad\_sentados}, \texttt{capacidad\_pie} y el campo calculado almacenado \texttt{capacidad\_total}. La restricción \texttt{\_check\_capacidades()} impide valores negativos y exige $\text{capacidad\_total} > 0$ cuando \texttt{es\_bus\_pasajeros = True} (verificado en \texttt{CP-01}).
+    \item \textbf{Tipología vehicular:} distingue \texttt{microbus} ($< 30$ pax), \texttt{padron} ($30$--$60$ pax), \texttt{articulado} ($60$--$120$ pax) y \texttt{biarticulado} ($> 120$ pax).
+    \item \textbf{Máquina de estado operativo:} controla \texttt{estado\_operativo} entre \texttt{disponible}, \texttt{en\_servicio}, \texttt{mantenimiento} y \texttt{fuera\_servicio} con trazabilidad en chatter (\texttt{tracking=True}).
+\end{itemize}
+
+\subsubsection{Extensión de Conductores Profesionales}
+
+En \texttt{addons/transporte\_core/models/hr\_employee.py}:
+\begin{itemize}
+    \item \textbf{Requisitos documentales:} cuando \texttt{es\_conductor = True}, la restricción \texttt{\_check\_datos\_conductor()} exige obligatoriamente número de licencia no vacío (\texttt{licencia\_nro}), categoría profesional (\texttt{tipo\_c}, \texttt{tipo\_d}, \texttt{tipo\_e}, \texttt{profesional\_otra}) y fecha de vencimiento vigente ($\ge \text{hoy}$).
+    \item \textbf{Campo buscable en tiempo real (\texttt{licencia\_habilitada}):} implementa tanto \texttt{\_compute\_licencia\_habilitada()} como \texttt{\_search\_licencia\_habilitada()}, permitiendo usar dominios Odoo dinámicos en selectores de conductores al despachar viajes.
+\end{itemize}
+
+\subsection{Programación de Horarios, Asignaciones y Control de Paradas (\texttt{transporte.viaje})}
+
+El modelo \texttt{transporte.viaje} (\texttt{addons/transporte\_core/models/transporte\_viaje.py}) constituye el centro neurálgico del despacho operativo.
+
+\subsubsection{Validaciones Previas y Prevención de Conflictos Horarios}
+
+Un mismo bus o conductor puede ejecutar múltiples rutas distintas en una misma jornada, siempre que sus ventanas horarias sean estrictamente disjuntas. Al programar un despacho, \texttt{\_check\_conflictos\_horarios()} evalúa todos los viajes activos (\texttt{state in ('scheduled', 'in\_progress')}) del mismo vehículo y del mismo conductor verificando la condición matemática de intersección de intervalos abiertos:
+\begin{equation}
+    \text{Conflicto}(A, B) \iff (S_A < L_B) \;\land\; (L_A > S_B)
+\end{equation}
+donde $S$ y $L$ denotan \texttt{hora\_salida\_planificada} y \texttt{hora\_llegada\_planificada}. Si dos viajes tocan exactamente en un extremo ($L_A = S_B$, por ejemplo 08:00--09:00 y 09:00--10:00), la desigualdad estricta permite encadenar recorridos consecutivos sin falsos bloqueos; cualquier solape parcial o total dispara \texttt{ValidationError} detallando el código de despacho en conflicto (\texttt{CP-04}).
+
+\subsubsection{Instantánea Inmutable y Ciclo de Vida del Viaje}
+
+Al invocar \texttt{action\_programar()}, el sistema verifica simultáneamente cinco precondiciones: (1) estado \texttt{draft}, (2) ruta con al menos una parada, (3) bus de pasajeros con aforo $> 0$ en estado \texttt{disponible}, (4) conductor habilitado con licencia vigente para \texttt{fecha\_viaje}, y (5) ausencia de conflictos horarios. Superadas todas, genera los registros en \texttt{transporte.viaje.parada} congelando:
+\[
+    \text{hora\_planificada}_k = \text{hora\_salida\_planificada} + \Delta t_{\text{origen},k}
+\]
+Durante la ejecución:
+\begin{itemize}
+    \item \texttt{action\_iniciar()} revalida vigencia de licencia al día de hoy y disponibilidad del bus, fija \texttt{hora\_salida\_real} y transiciona el viaje a \texttt{in\_progress} y el bus a \texttt{en\_servicio}.
+    \item Durante el trayecto, cada parada pasa de \texttt{pendiente} a \texttt{atendida} ya sea automáticamente por geocerca GPS (\texttt{metodo\_registro = 'gps'}) o manualmente mediante \texttt{action\_registrar\_llegada\_manual()} (\texttt{metodo\_registro = 'manual'}).
+    \item \texttt{action\_completar()} convierte toda parada restante en \texttt{omitida}, registra \texttt{hora\_llegada\_real}, cambia el viaje a \texttt{completed} y libera el bus a \texttt{disponible} únicamente si permanecía \texttt{en\_servicio} (preservando estados de \texttt{mantenimiento} o \texttt{fuera\_servicio} si fueron asignados durante una falla en ruta).
+    \item Una vez completado, \texttt{write()} bloquea modificaciones sobre ruta, bus, conductor y marcas horarias, y \texttt{unlink()} prohíbe eliminar viajes en curso, programados o completados.
+\end{itemize}
+
+\subsection{Catálogo Demostrativo y Protocolo de Rutas Reales en Campo}
+
+Para pruebas inmediatas y demostraciones reproducibles, \texttt{scripts/cargar\_datos\_demo.py} carga de forma idempotente 12 paradas (\texttt{DEMO-PAR-01} a \texttt{DEMO-PAR-12}), 3 rutas (\texttt{DEMO-RUT-01} Troncal Norte-Sur de 7 paradas y \SI{45}{min}, \texttt{DEMO-RUT-02} Transversal Este-Oeste de 6 paradas y \SI{35}{min}, \texttt{DEMO-RUT-03} Expreso Periférico de 5 paradas y \SI{40}{min}), 4 buses (\texttt{TB-DEMO-01} a \texttt{TB-DEMO-04}, uno en mantenimiento), 4 empleados (3 conductores habilitados + 1 administrativo no conductor) y 2 viajes base.
+
+Adicionalmente, \texttt{docs/GUIA\_TRABAJO\_CAMPO.md} define el estándar para registrar las 3 rutas reales universitarias (\texttt{UTA-R1}, \texttt{UTA-R2}, \texttt{UTA-R3}) con un mínimo de 4 paradas separadas $\ge \SI{200}{m}$ por línea, coordenadas WGS84 a 6 decimales tomadas en sitio, recorrido previo de reconocimiento para medir los \texttt{tiempo\_desde\_origen\_min} reales y captura del primer recorrido limpio como trazado de referencia mediante \textit{Usar como trazado de referencia}.
+
+\subsection{Implementación Detallada de Validaciones y Despacho en \texttt{transporte\_core}}
+
+Para garantizar que ninguna inconsistencia operativa ingrese al sistema antes de llegar a la fase de telemetría o evaluación de calidad, \texttt{transporte\_core} aplica restricciones multinivel tanto en base de datos (\texttt{\_sql\_constraints}) como en la capa de negocio (\texttt{@api.constrains} y métodos de acción).
+
+\subsubsection{Control de Secuencias, Horas Congeladas y Registro Manual en \texttt{transporte.viaje.parada}}
+
+Cada parada asignada a un viaje vive como una fila independiente en \texttt{transporte.viaje.parada} (\texttt{addons/transporte\_core/models/transporte\_viaje\_parada.py}). Este diseño cumple un doble propósito: preservar la trazabilidad histórica y habilitar la operación dual (automática por GPS o manual por operador).
+
+\begin{lstlisting}[language=Python, caption={Restricción de secuencia única y registro manual de arribo en transporte\_viaje\_parada.py.}]
+_sql_constraints = [
+    ('viaje_secuencia_unique', 'unique(viaje_id, secuencia)',
+     'No se puede repetir el numero de secuencia de parada dentro del mismo viaje.')
+]
+
+def action_registrar_llegada_manual(self):
+    """Registra manualmente el arribo a la parada durante un viaje en curso."""
+    for record in self:
+        if record.viaje_id.state != 'in_progress':
+            raise UserError(
+                "Solo se puede registrar la llegada en viajes que esten "
+                "actualmente en estado 'En Ruta'."
+            )
+        if record.estado_parada == 'atendida':
+            raise UserError(
+                f"La parada '{record.parada_id.name}' ya fue registrada como "
+                f"atendida a las {record.hora_llegada_real}."
+            )
+        if record.estado_parada == 'omitida':
+            raise UserError(
+                f"La parada '{record.parada_id.name}' se encuentra marcada como "
+                "omitida y no puede ser registrada."
+            )
+        record.write({
+            'hora_llegada_real': fields.Datetime.now(),
+            'estado_parada': 'atendida',
+            'metodo_registro': 'manual',
+        })
+\end{lstlisting}
+
+\subsubsection{Lógica Completa de Programación, Inicio y Cierre de Viajes}
+
+El método \texttt{action\_programar()} en \texttt{transporte\_viaje.py} ejecuta la batería completa de validaciones operativas antes de generar las instantáneas de paradas y cambiar el estado a \texttt{scheduled}:
+
+\begin{lstlisting}[language=Python, caption={Generación de instantáneas congeladas y validación de elegibilidad en action\_programar().}]
+def action_programar(self):
+    for record in self:
+        if record.state != 'draft':
+            raise UserError("Solo se pueden programar viajes en estado Borrador.")
+        if not record.ruta_id.parada_ids:
+            raise ValidationError(
+                f"La ruta '{record.ruta_id.name}' no tiene paradas configuradas."
+            )
+        if not record.vehicle_id.es_bus_pasajeros or record.vehicle_id.capacidad_total <= 0:
+            raise ValidationError("El vehiculo no es un bus valido con aforo > 0.")
+        if record.vehicle_id.estado_operativo != 'disponible':
+            raise ValidationError(
+                f"El bus '{record.vehicle_id.name}' no esta disponible."
+            )
+        if not record.driver_id.es_conductor or not record.driver_id.licencia_nro:
+            raise ValidationError("Conductor sin rol o sin numero de licencia.")
+        if (not record.driver_id.licencia_fecha_vencimiento
+                or record.driver_id.licencia_fecha_vencimiento < record.fecha_viaje):
+            raise ValidationError("Licencia del conductor vencida para la fecha del viaje.")
+
+        record._check_conflictos_horarios()
+        record.parada_line_ids.unlink()
+        lineas = []
+        for p in record.ruta_id.parada_ids.sorted('secuencia'):
+            hora_parada = record.hora_salida_planificada + timedelta(
+                minutes=p.tiempo_desde_origen_min)
+            lineas.append((0, 0, {
+                'parada_id': p.parada_id.id,
+                'secuencia': p.secuencia,
+                'tiempo_desde_origen_min': p.tiempo_desde_origen_min,
+                'hora_planificada': hora_parada,
+                'estado_parada': 'pendiente',
+                'metodo_registro': 'manual',
+            }))
+        record.write({'parada_line_ids': lineas, 'state': 'scheduled'})
+\end{lstlisting}
+
+Complementariamente, la protección de integridad en \texttt{write()} y \texttt{unlink()} impide que usuarios modifiquen retrospectivamente la ruta, bus, conductor o marcas temporales reales de un viaje que ya alcanzó el estado \texttt{completed}, así como eliminar despachos activos o históricos (\texttt{scheduled}, \texttt{in\_progress}, \texttt{completed}).
+
+\subsection{Implementación Completa de Modelos del Núcleo Operativo}
+
+A continuación se documentan los fragmentos normativos del código fuente verificado en \texttt{addons/transporte\_core/models/}, evidenciando el diseño modular sin dependencias hacia telemetría ni calidad.
+
+\subsubsection{Validación de Paradas (\texttt{transporte\_parada.py}) y Rutas (\texttt{transporte\_ruta.py})}
+
+El modelo \texttt{transporte.parada} garantiza consistencia geográfica y unicidad de identificadores antes de que cualquier parada pueda asociarse a una ruta o geocerca:
+
+\begin{lstlisting}[language=Python, caption={Implementación completa de transporte\_parada.py con validaciones WGS84 y unicidad.}]
+class TransporteParada(models.Model):
+    _name = 'transporte.parada'
+    _description = 'Parada de Bus Georreferenciada'
+    _order = 'name asc'
+
+    name = fields.Char(string='Nombre de la Parada', required=True, index=True)
+    codigo = fields.Char(string='Codigo Unico', required=True, index=True, copy=False)
+    latitude = fields.Float(string='Latitud', digits=(10, 6), required=True)
+    longitude = fields.Float(string='Longitud', digits=(10, 6), required=True)
+    radio_deteccion = fields.Float(string='Radio de Deteccion (m)', default=35.0, required=True)
+    active = fields.Boolean(string='Activo', default=True)
+
+    _sql_constraints = [
+        ('codigo_unique', 'unique(codigo)', 'El codigo de la parada debe ser unico.')
+    ]
+
+    @api.constrains('codigo')
+    def _check_codigo_unique(self):
+        for record in self:
+            if record.codigo:
+                duplicados = self.search_count([
+                    ('codigo', '=ilike', record.codigo.strip()),
+                    ('id', '!=', record.id)
+                ])
+                if duplicados > 0:
+                    raise ValidationError(
+                        f"El codigo de parada '{record.codigo}' ya se encuentra registrado."
+                    )
+
+    @api.constrains('latitude', 'longitude')
+    def _check_coordenadas(self):
+        for record in self:
+            if not (-90.0 <= record.latitude <= 90.0):
+                raise ValidationError(
+                    f"Latitud invalida ({record.latitude}). Rango: -90.0 a 90.0."
+                )
+            if not (-180.0 <= record.longitude <= 180.0):
+                raise ValidationError(
+                    f"Longitud invalida ({record.longitude}). Rango: -180.0 a 180.0."
+                )
+
+    @api.constrains('radio_deteccion')
+    def _check_radio_deteccion(self):
+        for record in self:
+            if record.radio_deteccion <= 0.0:
+                raise ValidationError(
+                    f"El radio de deteccion ({record.radio_deteccion} m) debe ser > 0 metros."
+                )
+\end{lstlisting}
+
+Por su parte, \texttt{transporte.ruta} implementa el cálculo automático de origen, destino y distancia lineal sugerida:
+
+\begin{lstlisting}[language=Python, caption={Cómputo de origen/destino y distancia Haversine en transporte\_ruta.py.}]
+@api.depends('parada_ids', 'parada_ids.secuencia', 'parada_ids.parada_id')
+def _compute_origen_destino(self):
+    for record in self:
+        ordenadas = record.parada_ids.sorted('secuencia')
+        record.origen_parada_id = ordenadas[:1].parada_id
+        record.destino_parada_id = ordenadas[-1:].parada_id
+
+def _distancia_lineal_paradas_km(self):
+    self.ensure_one()
+    total_m = 0.0
+    puntos = [(p.parada_id.latitude, p.parada_id.longitude)
+              for p in self.parada_ids.sorted('secuencia')]
+    for (la1, lo1), (la2, lo2) in zip(puntos, puntos[1:]):
+        p1, p2 = math.radians(la1), math.radians(la2)
+        dphi, dlmb = p2 - p1, math.radians(lo2 - lo1)
+        a = math.sin(dphi / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dlmb / 2) ** 2
+        total_m += 2 * 6371008.8 * math.asin(min(1.0, math.sqrt(a)))
+    return round(total_m / 1000.0, 3)
+
+def action_sugerir_distancia(self):
+    for record in self:
+        record.distancia_estimada_km = record._distancia_lineal_paradas_km()
+\end{lstlisting}
+
+\subsubsection{Control de Flota (\texttt{fleet\_vehicle.py}) y Vigencia de Conductores (\texttt{hr\_employee.py})}
+
+\begin{lstlisting}[language=Python, caption={Validación de capacidad de buses y búsqueda dinámica de licencia vigente.}]
+# fleet_vehicle.py
+@api.constrains('capacidad_sentados', 'capacidad_pie', 'es_bus_pasajeros')
+def _check_capacidades(self):
+    for record in self:
+        if record.capacidad_sentados < 0 or record.capacidad_pie < 0:
+            raise ValidationError("Las capacidades de pasajeros no pueden ser negativas.")
+        if record.es_bus_pasajeros and (record.capacidad_sentados + record.capacidad_pie) <= 0:
+            raise ValidationError(
+                "Un bus destinado al transporte de pasajeros debe tener capacidad total > 0."
+            )
+
+# hr_employee.py
+@api.depends('es_conductor', 'licencia_nro', 'licencia_fecha_vencimiento')
+def _compute_licencia_habilitada(self):
+    hoy = fields.Date.today()
+    for record in self:
+        if record.es_conductor and record.licencia_nro and record.licencia_fecha_vencimiento:
+            record.licencia_habilitada = bool(record.licencia_fecha_vencimiento >= hoy)
+        else:
+            record.licencia_habilitada = False
+
+def _search_licencia_habilitada(self, operator, value):
+    hoy = fields.Date.today()
+    if (operator == '=' and value is True) or (operator == '!=' and value is False):
+        return [
+            ('es_conductor', '=', True),
+            ('licencia_nro', '!=', False),
+            ('licencia_fecha_vencimiento', '>=', hoy)
+        ]
+    return ['|', '|',
+        ('es_conductor', '=', False),
+        ('licencia_nro', '=', False),
+        ('licencia_fecha_vencimiento', '<', hoy)
+    ]
+\end{lstlisting}
+
+\subsubsection{Transiciones Seguras en \texttt{transporte\_viaje.py}}
+
+Durante la ejecución, cancelación y cierre de un recorrido, \texttt{transporte.viaje} protege el estado de la flota y el historial operativo:
+
+\begin{lstlisting}[language=Python, caption={Métodos action\_iniciar, action\_completar, action\_cancelar, write y unlink en transporte\_viaje.py.}]
+def action_iniciar(self):
+    for record in self:
+        if record.state != 'scheduled':
+            raise UserError("Solo se pueden iniciar viajes en estado 'Programado'.")
+        hoy = fields.Date.today()
+        if record.driver_id.licencia_fecha_vencimiento < hoy:
+            raise ValidationError("La licencia del conductor esta vencida a hoy.")
+        if record.vehicle_id.estado_operativo not in ['disponible', 'en_servicio']:
+            raise ValidationError("El bus no esta disponible para iniciar el viaje.")
+        record.write({'hora_salida_real': fields.Datetime.now(), 'state': 'in_progress'})
+        record.vehicle_id.write({'estado_operativo': 'en_servicio'})
+
+def action_completar(self):
+    for record in self:
+        if record.state != 'in_progress':
+            raise UserError("Solo se pueden completar viajes 'En Ruta'.")
+        pendientes = record.parada_line_ids.filtered(lambda p: p.estado_parada == 'pendiente')
+        if pendientes:
+            pendientes.write({'estado_parada': 'omitida'})
+        record.write({'hora_llegada_real': fields.Datetime.now(), 'state': 'completed'})
+        if record.vehicle_id.estado_operativo == 'en_servicio':
+            record.vehicle_id.write({'estado_operativo': 'disponible'})
+
+def action_cancelar(self):
+    for record in self:
+        if record.state in ['completed']:
+            raise UserError("No se puede cancelar un viaje que ya ha sido completado.")
+        if record.vehicle_id.estado_operativo == 'en_servicio':
+            record.vehicle_id.write({'estado_operativo': 'disponible'})
+        pendientes = record.parada_line_ids.filtered(lambda p: p.estado_parada == 'pendiente')
+        if pendientes:
+            pendientes.write({'estado_parada': 'omitida'})
+        record.write({'state': 'cancelled'})
+
+def write(self, vals):
+    for record in self:
+        if record.state == 'completed':
+            bloqueados = [
+                'ruta_id', 'vehicle_id', 'driver_id',
+                'hora_salida_planificada', 'hora_llegada_planificada',
+                'hora_salida_real', 'hora_llegada_real'
+            ]
+            if any(campo in vals for campo in bloqueados):
+                raise UserError("No se pueden modificar datos operativos de un viaje completado.")
+    return super().write(vals)
+
+def unlink(self):
+    for record in self:
+        if record.state not in ['draft', 'cancelled']:
+            raise UserError("Solo se pueden eliminar viajes en Borrador o Cancelado.")
+    return super().unlink()
+\end{lstlisting}
+
+\subsection{Catálogo Completo de Datos Demostrativos (\texttt{cargar\_datos\_demo.py})}
+
+El script idempotente \texttt{scripts/cargar\_datos\_demo.py} provee un conjunto coherente de entidades demostrativas para validar la gestión de múltiples rutas, paradas y flota sin alterar datos reales. Las Tablas~\ref{tab:paradas_demo}, \ref{tab:rutas_demo} y \ref{tab:flota_demo} documentan el inventario exacto cargado en \texttt{transporte\_universitario\_gc}.
+
+\begin{longtable}{>{\bfseries}p{2.4cm} p{4.8cm} r r r}
+\caption{Catálogo de las 12 paradas demostrativas cargadas por \texttt{cargar\_datos\_demo.py}.} \label{tab:paradas_demo} \\
+\toprule
+Código & Nombre de la parada & Latitud & Longitud & Radio (m) \\
+\midrule
+\endfirsthead
+\toprule
+Código & Nombre de la parada & Latitud & Longitud & Radio (m) \\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+DEMO-PAR-01 & DEMO SGM-TB - Terminal Norte & -1.238400 & -78.621500 & 35 \\
+DEMO-PAR-02 & DEMO SGM-TB - Parque Central & -1.242300 & -78.625400 & 30 \\
+DEMO-PAR-03 & DEMO SGM-TB - Hospital Metropolitano & -1.247100 & -78.629800 & 40 \\
+DEMO-PAR-04 & DEMO SGM-TB - Plaza Bolívar & -1.251500 & -78.633200 & 30 \\
+DEMO-PAR-05 & DEMO SGM-TB - Centro Financiero & -1.256000 & -78.637500 & 35 \\
+DEMO-PAR-06 & DEMO SGM-TB - Mercado Mayorista & -1.261200 & -78.641000 & 45 \\
+DEMO-PAR-07 & DEMO SGM-TB - Terminal Sur & -1.268500 & -78.647000 & 50 \\
+DEMO-PAR-08 & DEMO SGM-TB - Zona Industrial Este & -1.244000 & -78.612000 & 40 \\
+DEMO-PAR-09 & DEMO SGM-TB - Intercambiador Este & -1.250500 & -78.618500 & 35 \\
+DEMO-PAR-10 & DEMO SGM-TB - Complejo Polideportivo & -1.258000 & -78.624000 & 30 \\
+DEMO-PAR-11 & DEMO SGM-TB - Av. Circunvalación Norte & -1.233000 & -78.628000 & 40 \\
+DEMO-PAR-12 & DEMO SGM-TB - Portal de la Sierra & -1.272000 & -78.652000 & 50 \\
+\end{longtable}
+
+\begin{table}[H]
+\centering
+\caption{Rutas demostrativas, secuencia de paradas y distancias calculadas.}
+\label{tab:rutas_demo}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{2.2cm} p{3.6cm} p{1.8cm} r r X}
+\toprule
+Código & Nombre & Tipo & Tiempo & Dist. (km) & Secuencia de paradas (min desde origen) \\
+\midrule
+DEMO-RUT-01 & Línea 101 Troncal Norte-Sur & \texttt{troncal} & \SI{45}{min} & 5,49 & P01 (0) $\rightarrow$ P02 (8) $\rightarrow$ P03 (16) $\rightarrow$ P04 (23) $\rightarrow$ P05 (30) $\rightarrow$ P06 (38) $\rightarrow$ P07 (45) \\
+\addlinespace
+DEMO-RUT-02 & Línea 202 Transversal Este-Oeste & \texttt{urbana} & \SI{35}{min} & 9,96 & P08 (0) $\rightarrow$ P09 (7) $\rightarrow$ P03 (15) $\rightarrow$ P05 (22) $\rightarrow$ P10 (29) $\rightarrow$ P07 (35) \\
+\addlinespace
+DEMO-RUT-03 & Línea 303 Expreso Periférico & \texttt{interurbana} & \SI{40}{min} & 8,51 & P11 (0) $\rightarrow$ P01 (9) $\rightarrow$ P09 (20) $\rightarrow$ P06 (31) $\rightarrow$ P12 (40) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Flota de buses y personal cargados por \texttt{cargar\_datos\_demo.py}.}
+\label{tab:flota_demo}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{2.2cm} p{2.2cm} r r p{2.4cm} X}
+\toprule
+Unidad / Placa & Tipo & Sentados & Pie & Estado & Conductor / Dispositivo asociado \\
+\midrule
+TB-DEMO-01 & \texttt{padron} & 35 & 25 & \texttt{disponible} & Traccar ID 1 (\texttt{sgmtb-bus01}); Carlos Silva (Lic. D) \\
+TB-DEMO-02 & \texttt{articulado} & 50 & 70 & \texttt{disponible} & Traccar ID 2 (\texttt{sgmtb-bus02}); Manuel Paredes (Lic. E) \\
+TB-DEMO-03 & \texttt{microbus} & 22 & 8 & \texttt{disponible} & Andrea Morales (Lic. C) \\
+TB-DEMO-04 & \texttt{padron} & 36 & 24 & \texttt{mantenimiento} & Reservado para pruebas de bloqueo de despacho \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Especificación Detallada de Campos Computados y Dominios en \texttt{transporte\_core}}
+
+Para comprender la reactividad y consistencia de los formularios de despacho en Odoo 16, la Tabla~\ref{tab:campos_computados_core} detalla las dependencias (\texttt{@api.depends} y \texttt{@api.onchange}) que recalculan automáticamente métricas y valores por defecto en el módulo núcleo.
+
+\begin{longtable}{>{\bfseries}p{3.0cm} p{3.2cm} p{3.4cm} p{4.2cm}}
+\caption{Campos computados, almacenados y disparadores de interfaz en \texttt{transporte\_core}.} \label{tab:campos_computados_core} \\
+\toprule
+Modelo & Campo / Método & Disparadores (\texttt{@api}) & Comportamiento técnico \\
+\midrule
+\endfirsthead
+\toprule
+Modelo & Campo / Método & Disparadores (\texttt{@api}) & Comportamiento técnico \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+\texttt{transporte.ruta} & \texttt{total\_paradas} & \texttt{parada\_ids} & Cuenta el número de paradas ordenadas en la línea (\texttt{store=True}). \\
+\addlinespace
+\texttt{transporte.ruta} & \texttt{origen\_parada\_id} & \texttt{parada\_ids.secuencia} & Toma la parada con menor secuencia en la ruta (\texttt{store=True}). \\
+\addlinespace
+\texttt{transporte.ruta} & \texttt{destino\_parada\_id} & \texttt{parada\_ids.secuencia} & Toma la parada con mayor secuencia en la ruta (\texttt{store=True}). \\
+\addlinespace
+\texttt{fleet.vehicle} & \texttt{capacidad\_total} & \texttt{capacidad\_sentados}, \texttt{capacidad\_pie} & Suma ambos aforos en un entero indexable (\texttt{store=True}). \\
+\addlinespace
+\texttt{hr.employee} & \texttt{licencia\_habilitada} & \texttt{es\_conductor}, \texttt{licencia\_nro}, \texttt{licencia\_fecha\_vencimiento} & Verifica en vivo que el conductor tenga licencia completa y vigente a la fecha actual; implementa \texttt{\_search} para filtros ORM. \\
+\addlinespace
+\texttt{transporte.viaje} & \texttt{total\_paradas\_viaje} & \texttt{parada\_line\_ids.estado\_parada} & Fija el total de paradas de la instantánea del despacho (\texttt{store=True}). \\
+\addlinespace
+\texttt{transporte.viaje} & \texttt{paradas\_atendidas} & \texttt{parada\_line\_ids.estado\_parada} & Contabiliza dinámicamente paradas en estado \texttt{atendida} (\texttt{store=True}). \\
+\addlinespace
+\texttt{transporte.viaje} & \texttt{\_onchange\_ruta\_o\_salida} & \texttt{ruta\_id}, \texttt{hora\_salida\_planificada} & Propone automáticamente \texttt{hora\_llegada\_planificada} sumando \texttt{tiempo\_estimado\_min} de la ruta. \\
+\end{longtable}
+
+\subsubsection{Especificación de Restricciones en \texttt{transporte.ruta.parada} y \texttt{transporte.viaje}}
+
+Adicionalmente, el modelo intermedio \texttt{transporte.ruta.parada} y el despacho \texttt{transporte.viaje} implementan controles específicos para preservar la coherencia de las secuencias y horarios:
+
+\begin{itemize}
+    \item \textbf{Secuencia positiva y única por ruta:} dentro de una misma ruta en \texttt{transporte.ruta.parada}, las paradas se ordenan por \texttt{secuencia asc}; el tiempo acumulado desde origen (\texttt{tiempo\_desde\_origen\_min}) debe ser no negativo y monótonamente creciente para garantizar horas planificadas coherentes.
+    \item \textbf{Coherencia de intervalo de viaje:} \texttt{\_check\_horarios()} en \texttt{transporte.viaje} valida que \texttt{hora\_llegada\_planificada > hora\_salida\_planificada}; en caso contrario lanza \texttt{ValidationError} impidiendo despachos de duración nula o negativa.
+    \item \textbf{Validación temprana de elegibilidad:} tanto \texttt{\_check\_conductor\_elegible()} como \texttt{\_check\_bus\_elegible()} se ejecutan en cada guardado del formulario (\texttt{@api.constrains}), alertando inmediatamente al usuario si selecciona personal administrativo (\texttt{es\_conductor=False}), un vehículo utilitario (\texttt{es\_bus\_pasajeros=False}) o una unidad con aforo cero.
+    \item \textbf{Re-verificación al inicio real:} aunque un viaje haya sido programado días antes con una licencia que vencía el día anterior o un bus que luego ingresó a taller, \texttt{action\_iniciar()} vuelve a comprobar \texttt{licencia\_fecha\_vencimiento >= hoy} y \texttt{estado\_operativo in ['disponible', 'en\_servicio']} en el instante mismo de partida.
+\end{itemize}
+
+\subsubsection{Flujo Completo de Estados y Trazabilidad en Chatter}
+
+El modelo \texttt{transporte.viaje} hereda \texttt{mail.thread} y \texttt{mail.activity.mixin}, activando \texttt{tracking=True} sobre los campos \texttt{ruta\_id}, \texttt{vehicle\_id}, \texttt{driver\_id}, \texttt{fecha\_viaje}, \texttt{hora\_salida\_planificada}, \texttt{hora\_llegada\_planificada}, \texttt{hora\_salida\_real}, \texttt{hora\_llegada\_real} y \texttt{state}. De este modo, cada cambio de estado, reprogramación o ajuste operativo queda automáticamente auditado con usuario, fecha y valor anterior/nuevo en el historial de mensajes del registro.
+
+\subsection{Protocolo de Levantamiento y Registro de Rutas Reales en Campo}
+
+Con base en \texttt{docs/GUIA\_TRABAJO\_CAMPO.md}, el registro de rutas universitarias reales (\texttt{UTA-R1}, \texttt{UTA-R2}, \texttt{UTA-R3}) debe seguir cinco lineamientos técnicos para asegurar que la evaluación automática refleje la realidad física sin falsas incidencias:
+
+\begin{enumerate}
+    \item \textbf{Georreferenciación precisa de paradas:} cada ruta debe contar con al menos 4 paradas separadas entre sí por un mínimo de \SI{200}{m} para evitar solapamientos de geocercas. Las coordenadas se capturan con 6 decimales desde Google Maps en el punto exacto de detención.
+    \item \textbf{Calibración del radio de detección:} se asigna \SI{30}{m}--\SI{40}{m} en calles rectas de baja velocidad y \SI{50}{m} en paradas ubicadas en giros cerrados o avenidas rápidas (recomendación emanada del ciclo PDCA 1).
+    \item \textbf{Medición empírica de tiempos (\textit{recorrido de reconocimiento}):} antes de evaluar viajes, se realiza un recorrido de reconocimiento cronometrando los minutos reales transcurridos desde la parada 1 hasta cada parada subsiguiente para fijar \texttt{tiempo\_desde\_origen\_min} realistas (evitando falsos retrasos o adelantos sistémicos).
+    \item \textbf{Ajuste de distancia vial real:} tras pulsar \textit{Sugerir por paradas} (suma Haversine lineal), se ajusta \texttt{distancia\_estimada\_km} usando la distancia por calles reales de Google Maps (\textit{Cómo llegar}) o la distancia medida en el recorrido limpio inicial.
+    \item \textbf{Fijación del trazado de referencia:} concluido el primer recorrido real limpio de cada línea, se pulsa el botón \textit{Usar como trazado de referencia} en el viaje; a partir de ese instante, la regla de desviación de corredor compara las futuras posiciones contra las calles reales recorridas y no contra segmentos rectos entre paradas.
+\end{enumerate}
+
+\subsection{Código Fuente Verificado de \texttt{cargar\_datos\_demo.py} y Creación Idempotente}
+
+Para garantizar la reproducibilidad exacta de los catálogos iniciales de rutas, paradas, buses y choferes en cualquier entorno nuevo o base de pruebas, el script \texttt{scripts/cargar\_datos\_demo.py} emplea búsqueda previa por clave única antes de cada creación:
+
+\begin{lstlisting}[language=Python, caption={Lógica idempotente de carga de rutas, buses y viajes en scripts/cargar\_datos\_demo.py.}]
+for r_data in rutas_def:
+    existente = Ruta.search([('codigo', '=', r_data['codigo'])], limit=1)
+    if not existente:
+        ruta = Ruta.create({
+            'codigo': r_data['codigo'],
+            'name': r_data['name'],
+            'tipo_ruta': r_data['tipo_ruta'],
+            'tiempo_estimado_min': r_data['tiempo_estimado_min'],
+            'descripcion': r_data['descripcion'],
+        })
+        for p_code, sec, t_min in r_data['paradas']:
+            RutaParada.create({
+                'ruta_id': ruta.id,
+                'parada_id': paradas_map[p_code].id,
+                'secuencia': sec,
+                'tiempo_desde_origen_min': t_min,
+            })
+        rutas_map[r_data['codigo']] = ruta
+    else:
+        rutas_map[r_data['codigo']] = existente
+
+for ruta in rutas_map.values():
+    if 'distancia_estimada_km' in ruta._fields and not ruta.distancia_estimada_km:
+        ruta.distancia_estimada_km = round(
+            ruta._distancia_lineal_paradas_km() * 1.25, 2)
+\end{lstlisting}
+
+\subsubsection{Estructura de Vistas y Secuencias en \texttt{transporte\_core}}
+
+El módulo registra su secuencia automática \texttt{transporte.viaje} con prefijo \texttt{VJ/YYYY/} (5 dígitos) y organiza la experiencia de usuario en cuatro menús operativos principales:
+\begin{itemize}
+    \item \textbf{Viajes y Despachos:} vista Kanban/Lista/Formulario con barra de estado (\textit{Borrador} $\rightarrow$ \textit{Programado} $\rightarrow$ \textit{En Ruta} $\rightarrow$ \textit{Completado} / \textit{Cancelado}), botones de transición contextual y pestaña integrada de \textit{Control de paradas}.
+    \item \textbf{Líneas y Rutas:} vista formulario con campos calculados de origen, destino, total de paradas, botón \textit{Sugerir por paradas} y tabla embebida \texttt{one2many} de secuencia de paradas.
+    \item \textbf{Paradas:} vista lista y formulario georreferenciado con precisión de 6 decimales y radio en metros.
+    \item \textbf{Flota y Personal:} vistas extendidas sobre \texttt{fleet.vehicle} y \texttt{hr.employee} mostrando aforo total, estado operativo, categoría y semáforo de habilitación de licencia.
+\end{itemize}
+
+\subsection{Casos de Prueba y Cobertura del Módulo \texttt{transporte\_core}}
+
+Las validaciones funcionales de \texttt{transporte\_core} están cubiertas por 35 pruebas automatizadas en \texttt{addons/transporte\_core/tests/} más casos integrados de la matriz \texttt{CP-01} a \texttt{CP-04}:
+
+\begin{table}[H]
+\centering
+\caption{Casos de prueba críticos del núcleo operativo \texttt{transporte\_core}.}
+\label{tab:pruebas_core}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{1.6cm} p{3.6cm} X p{3.0cm}}
+\toprule
+Caso & Prueba automatizada & Condición evaluada & Resultado esperado \\
+\midrule
+CP-01 & \texttt{test\_02\_rechazo\_capacidades\_negativas\_o\_cero} & Bus de pasajeros con \texttt{capacidad\_sentados=0, pie=0} o valores negativos. & Lanza \texttt{ValidationError} \\
+\addlinespace
+CP-02 & \texttt{test\_origen\_destino\_distancia} & Ruta de 7 paradas; luego asignar \texttt{distancia\_estimada\_km = -1}. & Origen = P1, Destino = P7, distancia $> 3\text{ km}$; $-1$ rechazado \\
+\addlinespace
+CP-03 & \texttt{test\_02\_validacion\_coordenadas}, \texttt{test\_03\_validacion\_radio\_deteccion} & Latitud $95^\circ$, longitud $-190^\circ$ o \texttt{radio\_deteccion = 0}. & Lanza \texttt{ValidationError} en todos los casos \\
+\addlinespace
+CP-04 & \texttt{test\_06/07\_prevencion\_conflictos\_horarios\_*} & Asignar mismo bus o mismo conductor a dos viajes con franjas horarias superpuestas. & Lanza \texttt{ValidationError} detallando el viaje en conflicto \\
+\addlinespace
+Core-05 & \texttt{test\_inmutabilidad\_viaje\_completado} & Intentar editar \texttt{ruta\_id} o \texttt{vehicle\_id} o borrar un viaje en estado \texttt{completed}. & Lanza \texttt{UserError} bloqueando alteración histórica \\
+\addlinespace
+Core-06 & \texttt{test\_licencia\_vencida\_bloquea\_despacho} & Programar o iniciar viaje con conductor cuya licencia venció antes de la fecha del viaje. & Lanza \texttt{ValidationError} impidiendo despacho inseguro \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Trazabilidad con la Seguridad RBAC en \texttt{transporte\_core}}
+
+En \texttt{addons/transporte\_core/security/ir.model.access.csv}, el grupo \texttt{group\_transporte\_user} dispone de permisos de lectura sobre \texttt{transporte.parada}, \texttt{transporte.ruta}, \texttt{transporte.ruta.parada}, \texttt{fleet.vehicle}, \texttt{hr.employee} y \texttt{transporte.viaje}, además de escritura controlada sobre \texttt{transporte.viaje.parada} para permitir el registro manual en paradas en curso; mientras que \texttt{group\_transporte\_manager} concentra la administración completa de altas, bajas y cambios de estado (verificado frente al defecto \texttt{D-02} en \texttt{CP-18}).
+
+\subsection{Escenarios Operativos de Despacho y Reglas de Negocio}
+
+Para validar integralmente la capacidad de SGM-TB de administrar múltiples rutas, vehículos, horarios y asignaciones simultáneas, se detallan seis escenarios operativos críticos verificados sobre \texttt{transporte\_core}:
+
+\begin{enumerate}
+    \item \textbf{Operación multi-ruta con un mismo autobús:} el bus \texttt{TB-DEMO-01} puede ser programado en la ruta \texttt{DEMO-RUT-01} de 07:00 a 07:45 y posteriormente en \texttt{DEMO-RUT-03} de 08:00 a 08:40 (o incluso de 07:45 a 08:25, tocando exactamente en el límite). La consulta de solape \texttt{(hora\_salida\_planificada < L\_nuevo) \& (hora\_llegada\_planificada > S\_nuevo)} aprueba la asignación al no existir traslape abierto.
+    \item \textbf{Bloqueo por doble asignación simultánea:} si otro operador intenta despachar a \texttt{TB-DEMO-01} o al conductor \textit{Carlos Silva} entre 07:30 y 08:15, el sistema rechaza la programación identificando el código del viaje conflictivo (\texttt{VJ/2026/00001}).
+    \item \textbf{Bloqueo por unidad en mantenimiento:} intentar programar un despacho asignando el bus \texttt{TB-DEMO-04} (que se encuentra en estado \texttt{mantenimiento}) lanza \texttt{ValidationError} informando el estado actual del vehículo.
+    \item \textbf{Preservación de estado de falla al finalizar:} si un bus sufre un desperfecto durante un viaje \texttt{in\_progress} y el jefe de flota cambia manualmente el vehículo a \texttt{mantenimiento}, al finalizar o cancelar el recorrido \texttt{action\_completar()} verifica \texttt{if record.vehicle\_id.estado\_operativo == 'en\_servicio'}, evitando devolver erróneamente a \texttt{disponible} una unidad averiada.
+    \item \textbf{Operación autónoma sin GPS:} en ausencia de Traccar o cobertura celular, el usuario operativo (\texttt{group\_transporte\_user}) puede marcar la llegada en cada parada mediante el botón \textit{Registrar Llegada Manual} (\texttt{action\_registrar\_llegada\_manual()}), quedando registrado \texttt{metodo\_registro = 'manual'} con marca temporal exacta.
+    \item \textbf{Cancelación y reprogramación:} un viaje cancelado desde \texttt{scheduled} o \texttt{in\_progress} libera la unidad vehicular y marca paradas pendientes como omitidas; si el administrador desea reutilizar el despacho, \texttt{action\_borrador()} limpia las instantáneas y las marcas reales para permitir una nueva programación limpia.
+\end{enumerate}
+
+\subsubsection{Plantilla Estandarizada para Levantamiento de Rutas Reales (A4)}
+
+La Tabla~\ref{tab:plantilla_campo} reproduce la estructura operativa definida en \texttt{docs/GUIA\_TRABAJO\_CAMPO.md §5} para documentar en campo las tres líneas universitarias reales (\texttt{UTA-R1}, \texttt{UTA-R2}, \texttt{UTA-R3}) previo a su registro en Odoo.
+
+\begin{table}[H]
+\centering
+\caption{Plantilla de registro de campo para rutas universitarias reales (A4).}
+\label{tab:plantilla_campo}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{1.6cm} c p{3.2cm} p{2.2cm} p{2.2cm} c X}
+\toprule
+Ruta & Parada & Nombre en sitio & Latitud (6 dec.) & Longitud (6 dec.) & Radio (m) & Min. desde origen (reconocimiento) \\
+\midrule
+UTA-R1 & 1 & Origen Ruta 1 & \texttt{-1.xxxxxx} & \texttt{-78.xxxxxx} & 35--50 & 0 (obligatorio) \\
+UTA-R1 & 2 & Punto de control 2 & \texttt{-1.xxxxxx} & \texttt{-78.xxxxxx} & 35--50 & Medido en sitio \\
+UTA-R1 & 3 & Punto de control 3 & \texttt{-1.xxxxxx} & \texttt{-78.xxxxxx} & 35--50 & Medido en sitio \\
+UTA-R1 & 4 & Destino Ruta 1 & \texttt{-1.xxxxxx} & \texttt{-78.xxxxxx} & 35--50 & Tiempo total ruta 1 \\
+\addlinespace
+UTA-R2 & 1--4 & Paradas Línea 2 & \texttt{-1.xxxxxx} & \texttt{-78.xxxxxx} & 35--50 & Medido en sitio \\
+UTA-R3 & 1--4 & Paradas Línea 3 & \texttt{-1.xxxxxx} & \texttt{-78.xxxxxx} & 35--50 & Medido en sitio \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Evidencias Requeridas de Gestión de Rutas y Paradas}
+
+De acuerdo con el plan de trabajo de campo, la demostración completa del Criterio 4 se apoya en tres vistas verificables dentro de Odoo:
+\begin{itemize}
+    \item \textbf{A4-01 (Lista de rutas):} vista árbol de \textit{Líneas y Rutas} exhibiendo código, nombre, tipo, origen, destino, distancia estimada (km) y tiempo estimado (min) para las rutas configuradas.
+    \item \textbf{A4-02 (Formulario de ruta):} ficha abierta mostrando la secuencia ordenada de sus 4 o más paradas con \texttt{tiempo\_desde\_origen\_min}, además del trazado de referencia almacenado.
+    \item \textbf{A4-03 (Catálogo de paradas):} listado georreferenciado con códigos únicos, coordenadas WGS84 a seis decimales y radios calibrados entre \SI{30}{m} y \SI{50}{m}.
+\end{itemize}
+
+\subsection{Seguridad RBAC, Cobertura de Pruebas y Matriz Operativa del Núcleo}
+
+\subsubsection{Control de Acceso por Roles en \texttt{transporte\_core/security/ir.model.access.csv}}
+
+El módulo define una separación estricta entre el perfil de consulta/operación básica (\texttt{group\_transporte\_user}) y el perfil de administración (\texttt{group\_transporte\_manager}), verificada mediante las pruebas automatizadas \texttt{TestSeguridad}:
+
+\begin{table}[H]
+\centering
+\caption{Permisos de acceso definidos en \texttt{transporte\_core/security/ir.model.access.csv}.}
+\label{tab:acl_core}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.4cm} p{3.6cm} c c c c X}
+\toprule
+Modelo & Grupo & R & W & C & U & Justificación operativa \\
+\midrule
+\texttt{transporte.parada} & \texttt{group\_transporte\_user} & 1 & 0 & 0 & 0 & Lectura de puntos de control. \\
+\texttt{transporte.parada} & \texttt{group\_transporte\_manager} & 1 & 1 & 1 & 1 & Gestión completa del catálogo. \\
+\texttt{transporte.ruta} & \texttt{group\_transporte\_user} & 1 & 0 & 0 & 0 & Consulta de líneas y secuencias. \\
+\texttt{transporte.ruta} & \texttt{group\_transporte\_manager} & 1 & 1 & 1 & 1 & Alta y edición de rutas. \\
+\texttt{transporte.ruta.parada} & \texttt{group\_transporte\_user} & 1 & 0 & 0 & 0 & Visualización de horarios base. \\
+\texttt{transporte.ruta.parada} & \texttt{group\_transporte\_manager} & 1 & 1 & 1 & 1 & Edición de tiempos desde origen. \\
+\texttt{transporte.viaje} & \texttt{group\_transporte\_user} & 1 & 0 & 0 & 0 & Monitoreo de despachos. \\
+\texttt{transporte.viaje} & \texttt{group\_transporte\_manager} & 1 & 1 & 1 & 1 & Programación, inicio y cierre. \\
+\texttt{transporte.viaje.parada} & \texttt{group\_transporte\_user} & 1 & 1 & 0 & 0 & Permite clic de llegada manual. \\
+\texttt{transporte.viaje.parada} & \texttt{group\_transporte\_manager} & 1 & 1 & 1 & 1 & Control total de paradas del viaje. \\
+\texttt{fleet.vehicle} & \texttt{group\_transporte\_user} & 1 & 0 & 0 & 0 & Visibilidad de buses (fix \texttt{D-02}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Desglose de Pruebas Automatizadas del Módulo \texttt{transporte\_core}}
+
+Durante la Fase 1 y las regresiones posteriores en \texttt{scripts/ejecutar\_pruebas.sh}, las 35 pruebas automatizadas de \texttt{transporte\_core} validan integralmente cuatro bloques de funcionalidad:
+\begin{enumerate}
+    \item \textbf{Catálogo de paradas y rutas (10 pruebas):} unicidad de códigos insensible a mayúsculas, límites geográficos latitud/longitud, radio positivo, cálculo automático de origen y destino, cálculo de distancia lineal Haversine y rechazo de distancias/tiempos negativos.
+    \item \textbf{Flota de buses y conductores (8 pruebas):} rechazo de capacidades negativas o nulas, cálculo almacenado de \texttt{capacidad\_total}, exigencia de número y vigencia de licencia para \texttt{es\_conductor=True}, y funcionamiento del operador de búsqueda \texttt{\_search\_licencia\_habilitada}.
+    \item \textbf{Programación, colisiones y ciclo de vida (11 pruebas):} generación de instantánea inmutable en \texttt{transporte.viaje.parada}, aislamiento frente a ediciones posteriores de la ruta, bloqueo por conflicto horario de bus, bloqueo por conflicto horario de conductor, habilitación de horarios contiguos no superpuestos, flujo completo \texttt{draft} $\rightarrow$ \texttt{scheduled} $\rightarrow$ \texttt{in\_progress} $\rightarrow$ \texttt{completed}, preservación del estado \texttt{mantenimiento} al finalizar, bloqueo de \texttt{write()} en viajes completados y restricción de \texttt{unlink()}.
+    \item \textbf{Idempotencia demo y flujo E2E (6 pruebas):} verificación de que \texttt{cargar\_datos\_demo.py} ejecutado múltiples veces consecutivas mantiene intactos los conteos (12 paradas, 3 rutas, 4 buses, 4 empleados) sin duplicar registros ni provocar errores de restricción única.
+\end{enumerate}
+
+\subsubsection{Lista de Verificación Operativa para Despachadores}
+
+Antes de autorizar la salida diaria de unidades desde el campus, el despachador verifica cinco criterios directamente en Odoo:
+\begin{itemize}
+    \item \textbf{Vigencia documental:} el selector de conductores filtra únicamente personal con \texttt{licencia\_habilitada = True}.
+    \item \textbf{Disponibilidad mecánica:} el bus seleccionado presenta \texttt{estado\_operativo = 'disponible'} y \texttt{capacidad\_total > 0}.
+    \item \textbf{Integridad de ruta:} la ruta posee $\ge 4$ paradas ordenadas secuencialmente y \texttt{distancia\_estimada\_km > 0}.
+    \item \textbf{Snapshot verificado:} tras pulsar \textit{Programar Despacho}, la pestaña \textit{Control de paradas} muestra todas las paradas con sus horas planificadas correctamente convertidas a \texttt{America/Guayaquil}.
+    \item \textbf{Inicio oportuno:} el despacho permanece en \texttt{Programado} hasta el instante real de salida en la parada 1, evitando registrar retrasos artificiales por activación anticipada.
+\end{itemize}
+
+\subsection{Análisis de Casos Límite y Reglas de Integridad Referencial}
+
+Adicionalmente a los casos funcionales nominales, \texttt{transporte\_core} protege la consistencia relacional ante situaciones de frontera frecuentes en sistemas de despacho:
+
+\begin{longtable}{>{\bfseries}p{3.0cm} p{3.8cm} X}
+\caption{Comportamiento de \texttt{transporte\_core} ante casos límite de operación.} \label{tab:casos_limite_core} \\
+\toprule
+Caso límite & Mecanismo de protección & Comportamiento verificado \\
+\midrule
+\endfirsthead
+\toprule
+Caso límite & Mecanismo de protección & Comportamiento verificado \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+Código de ruta con distinta capitalización (\texttt{demo-rut-01}) & \texttt{\_check\_codigo\_unique()} usando \texttt{=ilike} & Rechaza el duplicado con \texttt{ValidationError} aunque varíen mayúsculas o espacios. \\
+\addlinespace
+Ruta con 1 sola parada o distancia 0 & \texttt{\_distancia\_lineal\_paradas\_km()} & Retorna \SI{0,0}{km}; \texttt{action\_programar()} admite rutas válidas con $\ge 1$ parada. \\
+\addlinespace
+Hora de llegada planificada igual a salida & \texttt{\_check\_horarios()} en \texttt{transporte.viaje} & Rechaza el registro exigiendo llegada estrictamente posterior ($L > S$). \\
+\addlinespace
+Conductor con licencia que vence hoy & \texttt{licencia\_fecha\_vencimiento >= hoy} & Permite programar e iniciar hoy; bloqueará automáticamente a partir de mañana. \\
+\addlinespace
+Dos viajes contiguos ($L_A = S_B$) & Consulta abierta \texttt{<} y \texttt{>} & Permite encadenar dos turnos consecutivos del mismo bus o conductor sin falso conflicto. \\
+\addlinespace
+Intento de eliminar parada usada en un viaje & FK \texttt{ondelete='restrict'} en \texttt{viaje.parada} & PostgreSQL impide borrar paradas con historial; se recomienda archivar (\texttt{active=False}). \\
+\addlinespace
+Intento de marcar parada ya atendida & \texttt{action\_registrar\_llegada\_manual()} & Lanza \texttt{UserError} preservando la marca temporal original de llegada. \\
+\addlinespace
+Intento de editar ruta o bus de viaje completado & Sobreescritura de \texttt{write()} & Lanza \texttt{UserError} manteniendo inmutable la auditoría del recorrido cerrado. \\
+\end{longtable}
+
+\subsection{Interoperabilidad de \texttt{transporte\_core} con las Capas Superiores}
+
+Para validar el principio de unidireccionalidad arquitectónica, la Tabla~\ref{tab:puntos_extension_core} resume los puntos de extensión exactos mediante los cuales los módulos superiores consumen y enriquecen los modelos de \texttt{transporte\_core} sin modificar su código fuente base:
+
+\begin{table}[H]
+\centering
+\caption{Puntos de extensión del núcleo \texttt{transporte\_core} hacia las capas superiores.}
+\label{tab:puntos_extension_core}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.2cm} p{3.6cm} X}
+\toprule
+Modelo base en Core & Módulo que extiende & Capacidades añadidas por herencia \\
+\midrule
+\texttt{fleet.vehicle} & \texttt{transporte\_gps\_traccar} & Asociación \texttt{traccar\_device\_id}, última posición real, semáforo \texttt{estado\_senal}, cron de sincronización y mapa. \\
+\addlinespace
+\texttt{transporte.viaje} & \texttt{transporte\_gps\_traccar} & Enlace a \texttt{posicion\_ids}, cálculo de \texttt{distancia\_recorrida\_km}, velocidades máxima/media y geocercas automáticas. \\
+\addlinespace
+\texttt{transporte.ruta} & \texttt{transporte\_calidad} & Parámetro \texttt{ancho\_corredor\_m}, polilínea \texttt{trazado\_referencia} JSON e indicadores históricos de cumplimiento y puntualidad por línea. \\
+\addlinespace
+\texttt{transporte.viaje} & \texttt{transporte\_calidad} & Evaluación automática por 9 reglas, resultado (\texttt{cumple}/\texttt{incumple}), retrasos, desvío máximo, huecos de señal, bandera \texttt{simulado} e informe PDF. \\
+\addlinespace
+\texttt{transporte.viaje.parada} & \texttt{transporte\_calidad} & Cálculo almacenado de \texttt{retraso\_min} y clasificación \texttt{puntualidad} (\texttt{puntual}, \texttt{atrasada}, \texttt{adelantada}, \texttt{omitida}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Código Fuente Verificado de Validaciones en \texttt{transporte\_viaje.py}}
+
+Para documentar integralmente las salvaguardas implementadas en el despacho de recorridos, el Listado~\ref{lst:viaje_validaciones} expone los métodos completos de verificación de elegibilidad de bus/conductor y detección de conflictos de horario en \texttt{addons/transporte\_core/models/transporte\_viaje.py}:
+
+\begin{lstlisting}[language=Python, caption={Validaciones de elegibilidad y detección de colisiones horarias en transporte\_viaje.py.}]
+@api.onchange('ruta_id', 'hora_salida_planificada')
+def _onchange_ruta_o_salida(self):
+    if self.ruta_id and self.hora_salida_planificada and self.ruta_id.tiempo_estimado_min > 0:
+        self.hora_llegada_planificada = self.hora_salida_planificada + timedelta(
+            minutes=self.ruta_id.tiempo_estimado_min
+        )
+
+@api.constrains('hora_salida_planificada', 'hora_llegada_planificada')
+def _check_horarios(self):
+    for record in self:
+        if record.hora_salida_planificada and record.hora_llegada_planificada:
+            if record.hora_llegada_planificada <= record.hora_salida_planificada:
+                raise ValidationError(
+                    "La hora de llegada planificada debe ser estrictamente posterior "
+                    "a la hora de salida planificada."
+                )
+
+@api.constrains('driver_id')
+def _check_conductor_elegible(self):
+    for viaje in self:
+        if viaje.driver_id:
+            if not viaje.driver_id.es_conductor:
+                raise ValidationError(
+                    f"El empleado '{viaje.driver_id.name}' no es conductor de bus."
+                )
+            if not viaje.driver_id.licencia_habilitada:
+                raise ValidationError(
+                    f"El conductor '{viaje.driver_id.name}' no tiene licencia vigente."
+                )
+
+@api.constrains('vehicle_id')
+def _check_bus_elegible(self):
+    for viaje in self:
+        if viaje.vehicle_id:
+            if not viaje.vehicle_id.es_bus_pasajeros:
+                raise ValidationError(
+                    f"El vehiculo '{viaje.vehicle_id.name}' no es bus de pasajeros."
+                )
+            if viaje.vehicle_id.capacidad_total <= 0:
+                raise ValidationError(
+                    f"El bus '{viaje.vehicle_id.name}' tiene capacidad total igual a 0."
+                )
+
+def _check_conflictos_horarios(self):
+    for record in self:
+        if record.state == 'cancelled':
+            continue
+        conflictos_bus = self.search([
+            ('id', '!=', record.id),
+            ('vehicle_id', '=', record.vehicle_id.id),
+            ('state', 'in', ['scheduled', 'in_progress']),
+            ('hora_salida_planificada', '<', record.hora_llegada_planificada),
+            ('hora_llegada_planificada', '>', record.hora_salida_planificada),
+        ])
+        if conflictos_bus:
+            otro = conflictos_bus[0]
+            raise ValidationError(
+                f"Conflicto de horario: El bus '{record.vehicle_id.name}' "
+                f"ya esta asignado al viaje '{otro.name}'."
+            )
+        conflictos_conductor = self.search([
+            ('id', '!=', record.id),
+            ('driver_id', '=', record.driver_id.id),
+            ('state', 'in', ['scheduled', 'in_progress']),
+            ('hora_salida_planificada', '<', record.hora_llegada_planificada),
+            ('hora_llegada_planificada', '>', record.hora_salida_planificada),
+        ])
+        if conflictos_conductor:
+            otro = conflictos_conductor[0]
+            raise ValidationError(
+                f"Conflicto de horario: El conductor '{record.driver_id.name}' "
+                f"ya esta asignado al viaje '{otro.name}'."
+            )
+\end{lstlisting}
+
+\subsubsection{Reglas de Negocio para Registro de Conductores en \texttt{hr\_employee.py}}
+
+Complementariamente, las restricciones en \texttt{hr\_employee.py} aseguran que ningún empleado sea marcado como conductor sin documentación completa y vigente:
+
+\begin{lstlisting}[language=Python, caption={Validación de datos obligatorios y vigencia de licencia en hr\_employee.py.}]
+@api.constrains('es_conductor', 'licencia_nro', 'licencia_fecha_vencimiento')
+def _check_datos_conductor(self):
+    hoy = fields.Date.today()
+    for record in self:
+        if record.es_conductor:
+            if not record.licencia_nro or not record.licencia_nro.strip():
+                raise ValidationError(
+                    "Es obligatorio ingresar el numero de licencia del conductor."
+                )
+            if not record.licencia_fecha_vencimiento:
+                raise ValidationError(
+                    "Es obligatorio indicar la fecha de vencimiento de licencia."
+                )
+            if record.licencia_fecha_vencimiento < hoy:
+                raise ValidationError(
+                    f"Licencia vencida ({record.licencia_fecha_vencimiento})."
+                )
+\end{lstlisting}
+
+\subsubsection{Beneficios Operativos de la Instantánea Inmutable}
+
+El patrón de copia de instantánea entre \texttt{transporte.ruta.parada} y \texttt{transporte.viaje.parada} proporciona cuatro garantías operativas esenciales:
+\begin{enumerate}
+    \item \textbf{Auditabilidad histórica:} si una ruta cambia su horario teórico de paso por una parada debido a una obra vial, los viajes ejecutados en meses anteriores conservan exactamente la hora planificada con la que fueron evaluados originalmente.
+    \item \textbf{Soporte a desvíos o paradas temporales:} permite inspeccionar el control individual de paradas de un despacho sin alterar el maestro de la línea.
+    \item \textbf{Aislamiento de cálculos de calidad:} la capa \texttt{transporte\_calidad} lee exclusivamente \texttt{transporte.viaje.parada}, por lo que el recalcular indicadores históricos con \textit{Guardar y reevaluar} produce siempre resultados consistentes.
+    \item \textbf{Seguridad por secuencia:} la restricción SQL \texttt{unique(viaje\_id, secuencia)} garantiza un orden estricto e inequívoco desde el origen hasta el destino en cada recorrido.
+\end{enumerate}
+
+\subsubsection{Trazabilidad de Auditoría y Campos Relacionados en \texttt{transporte.viaje.parada}}
+
+Además de las validaciones de estado, el modelo \texttt{transporte.viaje.parada} expone mediante campos relacionados (\texttt{related=...}) el código de parada y las coordenadas geográficas con seis decimales directamente sobre la tabla de control de paradas del viaje:
+
+\begin{itemize}
+    \item \texttt{parada\_codigo} (\texttt{related='parada\_id.codigo'}): facilita la identificación rápida en la pestaña \textit{Control de paradas} y en reportes PDF.
+    \item \texttt{parada\_latitude} y \texttt{parada\_longitude} (\texttt{digits=(10, 6)}): permiten a las capas superiores (\texttt{transporte\_gps\_traccar} y \texttt{transporte\_calidad}) acceder directamente a las coordenadas sin consultas adicionales al calcular geocercas, mapas Leaflet o distancias en el monitor \textit{En vivo}.
+    \item \texttt{observaciones}: almacena anotaciones operativas del despachador o la traza automática generada por el motor GPS (por ejemplo, distancia exacta en metros a la que se detectó el paso por la geocerca y si ocurrió por muestra puntual o tramo interpolado).
+    \item \texttt{viaje\_secuencia\_unique}: restricción SQL \texttt{unique(viaje\_id, secuencia)} complementada por \texttt{@api.constrains('viaje\_id', 'secuencia')} que garantiza orden correlativo estricto sin duplicidad de paradas dentro de un mismo recorrido.
+\end{itemize}
+
+\subsection{Alineación con la Rúbrica de Evaluación del Criterio 4}
+
+\begin{table}[H]
+\centering
+\caption{Evidencia de cumplimiento frente a la rúbrica del Criterio 4.}
+\label{tab:rubrica_c4}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{4.0cm} X p{4.2cm}}
+\toprule
+Elemento de la rúbrica & Evidencia verificada en SGM-TB & Estado \\
+\midrule
+Administración de múltiples rutas & Modelo \texttt{transporte.ruta} con códigos únicos, tipos, cálculo de origen/destino y distancia sugerida; 3 rutas demo + soporte para rutas reales. & \checkedbox\ Verificado (\texttt{CP-02}) \\
+\addlinespace
+Gestión de vehículos y conductores & Herencia en \texttt{fleet.vehicle} (capacidades, estado operativo) y \texttt{hr.employee} (licencia vigente buscable). & \checkedbox\ Verificado (\texttt{CP-01}) \\
+\addlinespace
+Gestión de puntos de control (paradas) & Modelo \texttt{transporte.parada} con coordenadas WGS84, radios configurables y control de paradas por viaje. & \checkedbox\ Verificado (\texttt{CP-03}) \\
+\addlinespace
+Horarios y asignaciones sin conflictos & Congelación de horarios en \texttt{transporte.viaje.parada} y validación de no solapamiento bus/conductor al programar. & \checkedbox\ Verificado (\texttt{CP-04}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%------------------------------------------------
+
+\section{Conclusiones}
+
+\begin{itemize}
+    \item El módulo \texttt{transporte\_core} modela de forma completa e independiente del hardware GPS toda la operación de rutas, paradas georreferenciadas, flota de buses, conductores profesionales y despacho de viajes.
+    \item La utilización de herencia Odoo (\texttt{\_inherit}) sobre \texttt{fleet.vehicle} y \texttt{hr.employee} preserva la compatibilidad nativa de Odoo 16 al tiempo que añade validaciones estrictas de aforo positivo y vigencia documental de licencias.
+    \item El mecanismo de instantánea congelada en \texttt{transporte.viaje.parada} asegura la inmutabilidad histórica de los horarios planificados frente a actualizaciones futuras en el catálogo maestro de rutas.
+    \item El algoritmo de detección de conflictos horarios por intersección abierta evita asignaciones duplicadas de buses o conductores mientras permite encadenar turnos adyacentes sin fricción operativa.
+    \item El conjunto de pruebas automatizadas del núcleo (35 pruebas en \texttt{transporte\_core} más validaciones integradas en \texttt{CP-01}--\texttt{CP-04}) confirma que las restricciones de negocio, transiciones de estado y bloqueos de integridad operan con cero errores.
+\end{itemize}
+
+\bibliographystyle{IEEEtran}
+\bibliography{biblio}
+\nocite{*}
+
+\end{document}
