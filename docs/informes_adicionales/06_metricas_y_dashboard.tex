@@ -1,0 +1,1001 @@
+\documentclass{article}
+
+\usepackage[spanish]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[letterpaper,top=2cm,bottom=5cm,left=3cm,right=3cm,marginparwidth=1.75cm]{geometry}
+
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{placeins}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[colorlinks=true, allcolors=blue]{hyperref}
+\usepackage{amssymb,stackengine}
+\usepackage{fancyhdr}
+\usepackage{multicol}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    keywordstyle=\color{blue!70!black},
+    commentstyle=\color{green!45!black},
+    stringstyle=\color{orange!65!black},
+    showstringspaces=false,
+    literate=
+        {á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+        {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+        {ñ}{{\~n}}1 {Ñ}{{\~N}}1 {ü}{{\"u}}1 {Ü}{{\"U}}1
+        {¿}{{?`}}1 {¡}{{!`}}1 {–}{{--}}1 {—}{{---}}1
+}
+
+\pagestyle{fancy}
+\setlength{\parindent}{0pt}
+\newcommand{\checkedbox}{\stackinset{c}{0pt}{c}{0pt}{\checkmark}{$\square$}}
+
+\fancyhf{}
+\setlength{\headheight}{70pt}
+
+\fancyhead[C]{%
+    \begin{minipage}[c]{2.5cm}
+        \centering
+        \includegraphics[width=2.2cm]{imagenes/uta.png}
+    \end{minipage}%
+    \hfill
+    \begin{minipage}[c]{8cm}
+        \centering
+        \small {\textbf{UNIVERSIDAD TÉCNICA DE AMBATO}} \\[0.1cm]
+        \scriptsize \textit{FACULTAD DE INGENIERÍA EN SISTEMAS, ELECTRÓNICA E INDUSTRIAL} \\[0.1cm]
+        \scriptsize \textbf{PERIODO ACADÉMICO: ENERO - JULIO 2026}
+    \end{minipage}%
+    \hfill
+    \begin{minipage}[c]{2.5cm}
+        \centering
+        \includegraphics[width=2.2cm]{imagenes/fisei.png}
+    \end{minipage}%
+}
+
+\begin{document}
+
+\begin{center}
+    {\large \textbf{TAREA DE INVESTIGACIÓN — INFORME 06}} \\
+\end{center}
+
+\section{Portada}
+
+\begin{flushleft}
+\begin{tabular}{ l l }
+    \textbf{Alumnos participantes:} & Aguilar Erick \\
+    & Falcon Alejandro \\
+    & Mariño Jaim \\
+    & Sailema Jorge \\
+    \textbf{Carrera:} & Software \\
+    \textbf{Nivel y Paralelo:} & 7mo - A \\
+    \textbf{Asignatura:} & Gestión de Calidad del Software \\
+    \textbf{Docente:} & Ing. Alex Maigua Mg. \\
+    \textbf{Tema:} & Métricas de transporte y calidad de software, dashboard analítico y pantalla En vivo \\
+\end{tabular}
+\end{flushleft}
+
+%------------------------------------------------
+
+\section{Objetivos}
+
+\subsection{Objetivo General}
+
+Diseñar, implementar y validar el sistema de cálculo en vivo de indicadores clave de desempeño (KPIs) y visualización analítica en Odoo 16 Community para SGM-TB, integrando ocho métricas de transporte, cuatro métricas de calidad del software, vistas multidimensionales, reportes PDF y tableros interactivos (\textit{Dashboard}, \textit{Inicio}, \textit{Mapa de rutas} y \textit{En vivo}) respaldados por consultas verificables sobre PostgreSQL 15.
+
+\subsection{Objetivos Específicos}
+
+\begin{itemize}
+    \item Formalizar algebraicamente los ocho indicadores obligatorios de desempeño del transporte y los cuatro indicadores técnicos de calidad del software en \texttt{lib/reglas.py} y \texttt{transporte.calidad.dashboard}.
+    \item Garantizar que todos los indicadores se calculen dinámicamente en vivo desde PostgreSQL 15 sin valores estáticos ni simulaciones ocultas, reflejando al instante nuevos recorridos y filtros por fecha, ruta, bus u origen de datos.
+    \item Implementar el Dashboard OWL en cinco pestañas temáticas (\textit{Resumen}, \textit{Flota}, \textit{Rutas}, \textit{Historial} y \textit{Software}) integrando Chart.js y Leaflet 1.9.4 local, con fórmulas visibles bajo demanda.
+    \item Desarrollar las vistas complementarias de decisión: pantalla \textit{Inicio} (\texttt{transporte.inicio}), \textit{Mapa de rutas} (\texttt{transporte.ruta}), monitor \textit{En vivo} (\texttt{transporte.en.vivo}), vistas Pivot/Graph e informe QWeb PDF por viaje.
+    \item Validar la exactitud matemática de todas las métricas frente a consultas SQL directas sobre \texttt{transporte\_universitario\_gc} y mediante pruebas automatizadas unitarias y de navegador headless.
+\end{itemize}
+
+%------------------------------------------------
+
+\section{Introducción}
+
+La medición objetiva del desempeño operativo y de la confiabilidad del propio software constituye el eslabón que convierte los datos crudos de telemetría en decisiones gerenciales fundamentadas \cite{tcrp165, juran1999}. En la evaluación de proyectos de transporte inteligente, no basta con exhibir gráficos estáticos: el Criterio 6 de la rúbrica (\textit{Métricas y dashboard}, ponderación 15/100 puntos) exige calcular correctamente los indicadores obligatorios y presentarlos integrados en Odoo con datos completamente verificables.
+
+Para responder a esta exigencia sin recurrir a conectores externos desconectados ni cifras fijas, SGM-TB implementa el motor de agregación en vivo \texttt{transporte.calidad.dashboard} apoyado en las fórmulas puras de \texttt{addons/transporte\_calidad/lib/reglas.py}, expuesto mediante componentes OWL 2 nativos de Odoo 16 (\textit{Dashboard de Calidad}, \textit{Mapa de rutas}, \textit{Inicio} y \textit{En vivo}). Adicionalmente, cada resultado presentado en la interfaz es contrastable bit a bit contra consultas SQL en PostgreSQL 15 documentadas en \texttt{docs/METRICAS.md §4} y verificadas automáticamente por los casos de prueba \texttt{CP-11}, \texttt{CP-20}, \texttt{CP-22}, \texttt{CP-25}, \texttt{CP-26} y \texttt{CP-27}. Este informe detalla la formulación matemática, la arquitectura de cálculo en vivo, los resultados de referencia, el diseño por pestañas y la verificación SQL de todos los indicadores.
+
+%------------------------------------------------
+
+\section{Desarrollo}
+
+\subsection{Formulación Matemática de los 8 Indicadores de Transporte}
+
+Todas las métricas de transporte se calculan sobre el conjunto de viajes evaluados ($\text{resultado} \in \{\text{cumple}, \text{incumple}\}$) dentro del rango filtrado, excluyendo incidencias en estado \texttt{descartada}. Cuando un denominador es cero, la función \texttt{reglas.porcentaje()} retorna \texttt{None} (visualizado como «—» en la interfaz) para evitar distorsiones por división entre cero.
+
+\begin{longtable}{>{\bfseries}p{0.8cm} p{2.8cm} p{4.8cm} p{2.4cm} p{3.0cm}}
+\caption{Especificación matemática de los 8 KPIs obligatorios de transporte (A7).} \label{tab:kpis_transporte} \\
+\toprule
+\# & Indicador & Fórmula matemática & Fuente ORM & Resultado demo (10 sim.) \\
+\midrule
+\endfirsthead
+\toprule
+\# & Indicador & Fórmula matemática & Fuente ORM & Resultado demo (10 sim.) \\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+1 & Cumplimiento de rutas & $\displaystyle \frac{|\{v \mid v.\text{cumple\_ruta}\}|}{N_{\text{eval}}} \times 100$ & \texttt{transporte.viaje} & \textbf{70,0\%} (7/10) \\
+\addlinespace
+2 & Puntualidad (paradas y viajes) & $\displaystyle \frac{\sum v.\text{paradas\_puntuales}}{\sum v.\text{paradas\_atendidas}} \times 100$ & \texttt{viaje.parada} / \texttt{viaje} & \textbf{80,7\%} paradas (46/57); 70,0\% viajes \\
+\addlinespace
+3 & Retraso promedio & $\displaystyle \frac{1}{N} \sum_{v} \left(\frac{1}{|A_v|} \sum_{p \in A_v} \max(0, \Delta t_p)\right)$ & \texttt{retraso\_promedio\_min} & \textbf{\SI{2,24}{min}} \\
+\addlinespace
+4 & Paradas cumplidas & $\displaystyle \frac{\sum v.\text{paradas\_atendidas}}{\sum v.\text{total\_paradas\_viaje}} \times 100$ & \texttt{transporte.viaje} & \textbf{93,44\%} (57/61) \\
+\addlinespace
+5 & Desviación de la ruta & $\displaystyle \frac{1}{|G|} \sum_{v \in G} v.\text{porcentaje\_fuera\_corredor}$ & \texttt{porcentaje\_fuera\_corredor}, \texttt{max\_desviacion\_m} & \textbf{1,38\%} (1 viaje desviado, máx. \SI{448}{m}) \\
+\addlinespace
+6 & Diferencia distancia est. vs. real & $\displaystyle \frac{1}{|D|} \sum_{v \in D} \frac{d_{\text{real}} - d_{\text{est}}}{d_{\text{est}}} \times 100$ & \texttt{distancia\_recorrida\_km}, \texttt{distancia\_estimada\_km} & \textbf{$-$24,7\%} ($-\SI{2,06}{km}$) \\
+\addlinespace
+7 & Tiempo promedio de recorrido & $\displaystyle \frac{1}{|C|} \sum_{v \in C} (t_{\text{dest}} - t_{\text{salida}})$ & \texttt{duracion\_real\_min}, \texttt{duracion\_estimada\_min} & \textbf{\SI{42,9}{min}} (est. \SI{41,1}{min}) \\
+\addlinespace
+8 & Número y frecuencia de incidencias & $|I|$; $\frac{|I|}{N_{\text{eval}}}\cdot 100$ (por 100 viajes); $\frac{|I|}{\text{días}}$ & \texttt{transporte.incidencia} & \textbf{22} total; 220 / 100 viajes \\
+\end{longtable}
+
+\subsubsection{Interpretación Técnica de la Diferencia de Distancia}
+
+En los 10 recorridos demostrativos simulados, el indicador 6 arrojó $-24{,}7\%$ ($-\SI{2,06}{km}$) porque las trazas sintéticas siguen tramos rectos entre paradas mientras que \texttt{distancia\_estimada\_km} incorpora un factor de tortuosidad urbana de $1{,}25$ ($1/1{,}25 - 1 = -20\%$, más el recorrido incompleto). En la operación real en calle, la distancia estimada se ajusta con la medición real del primer recorrido limpio, haciendo que la diferencia tienda hacia $\sim 0\%$.
+
+\subsection{Formulación Matemática de los 4 Indicadores de Calidad del Software}
+
+Adicionalmente a la operación del transporte, el tablero monitorea cuatro indicadores de calidad técnica del propio sistema (alineados a ISO/IEC 25010 \cite{iso25010}):
+
+\begin{longtable}{>{\bfseries}p{0.8cm} p{3.0cm} p{4.6cm} p{2.6cm} p{2.8cm}}
+\caption{Especificación de los 4 KPIs de calidad del software calculados en vivo.} \label{tab:kpis_software} \\
+\toprule
+\# & Indicador & Fórmula matemática & Fuente ORM & Valor observado \\
+\midrule
+\endfirsthead
+\toprule
+\# & Indicador & Fórmula matemática & Fuente ORM & Valor observado \\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+SW-1 & Integridad de registros GPS & $\displaystyle \frac{|\{p \mid p.\text{valida}\}|}{|P|} \times 100$ (+ duplicados descartados) & \texttt{gps.posicion}, \texttt{gps.sync.log} & \textbf{100\%} (1\,444/1\,444 sim.) \\
+\addlinespace
+SW-2 & Exactitud Traccar $\leftrightarrow$ Odoo & $\displaystyle \frac{|\{p \mid \text{idéntica en Traccar}\}|}{|\text{muestra}|} \times 100$ & \texttt{calidad.medicion} (\texttt{exactitud\_sync}) & 100\% en vivo (\texttt{CP-24}); 50\% fallo sim. (\texttt{CP-19}) \\
+\addlinespace
+SW-3 & Tiempo de respuesta & $\bar{t}$ y $P_{95}$ de mediciones de los últimos 30 días + duración media de sync & \texttt{calidad.medicion.duracion\_ms}, \texttt{sync.log} & Dashboard \SI{11}{ms}--\SI{48}{ms}; JSON-RPC máx. \SI{48,8}{ms} \\
+\addlinespace
+SW-4 & Detección correcta de incidencias & $\displaystyle \frac{|\{v \mid \text{detectadas} = \text{esperadas}\}|}{|\text{con escenario}|} \times 100$ & \texttt{viaje.deteccion\_correcta} & \textbf{100\%} (10/10; 60/60 en 6 días) \\
+\end{longtable}
+
+\subsection{Interpretación Detallada de Resultados en Escenario Demostrativo}
+
+Para validar la coherencia interna del sistema de indicadores antes de la captura masiva en campo, la Tabla~\ref{tab:analisis_demo_metricas} analiza los resultados obtenidos sobre los 10 recorridos simulados del 19/11/2026 en \texttt{transporte\_universitario\_gc}, contrastando cada métrica con su interpretación operativa.
+
+\begin{table}[H]
+\centering
+\caption{Análisis interpretativo de los indicadores de transporte y software en escenario base.}
+\label{tab:analisis_demo_metricas}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.4cm} p{2.8cm} X}
+\toprule
+Indicador & Valor obtenido & Diagnóstico operativo e interpretación \\
+\midrule
+Cumplimiento de rutas & 70,0\% (7/10) & Exactamente 3 recorridos fallan el cumplimiento estructural: los escenarios de parada omitida, desvío de ruta y recorrido incompleto. \\
+\addlinespace
+Puntualidad en paradas & 80,7\% (46/57) & 11 arribos quedaron fuera de la ventana $[-2, +5]\text{ min}$, concentrados íntegramente en los escenarios de salida tarde y congestión. \\
+\addlinespace
+Retraso promedio & \SI{2,24}{min} & Promedio global inferior a la tolerancia (\SI{5}{min}), evidenciando que las demoras son focalizadas y no generalizadas. \\
+\addlinespace
+Paradas cumplidas & 93,44\% (57/61) & Las 4 paradas faltantes corresponden 1 a omisión deliberada y 3 a paradas no alcanzadas en el recorrido incompleto. \\
+\addlinespace
+Desviación de la ruta & 1,38\% (máx. \SI{448}{m}) & Un único viaje se salió del corredor permitido durante un tramo sostenido cercano a \SI{450}{m}. \\
+\addlinespace
+Tiempo promedio recorrido & \SI{42,9}{min} vs. \SI{41,1}{min} & Desviación de $+4{,}4\%$ respecto a lo planificado, atribuible al escenario de congestión progresiva. \\
+\addlinespace
+Frecuencia e incidencias & 22 total (220 / 100 viajes) & El Pareto identifica que \textit{Retraso en parada} concentra el 50\% y junto a \textit{Parada omitida} alcanza el 68\% acumulado. \\
+\addlinespace
+Integridad GPS (SW-1) & 100\% (1\,444/1\,444) & En simulación todas las coordenadas generadas son válidas; en campo reflejará proporción real frente a tramas $(0,0)$. \\
+\addlinespace
+Detección correcta (SW-4) & 100\% (10/10; 60/60) & Tras la mejora de geocerca por tramo (PDCA 1), el 100\% de escenarios incluyendo muestreo disperso coincide con las incidencias esperadas. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Arquitectura del Modelo Analítico \texttt{transporte.calidad.dashboard}}
+
+El modelo abstracto \texttt{transporte.calidad.dashboard} (\texttt{addons/transporte\_calidad/models/transporte\_calidad\_dashboard.py}) expone el método principal \texttt{get\_dashboard\_data(filtros)}. Todo cálculo se ejecuta sobre registros reales de PostgreSQL aplicando dinámicamente cuatro filtros: \texttt{fecha\_desde}, \texttt{fecha\_hasta}, \texttt{ruta\_id}, \texttt{vehicle\_id} y \texttt{datos} (\texttt{todos}, \texttt{reales}, \texttt{simulados}).
+
+\subsubsection{Aislamiento Seguro y Respuesta a Filtros}
+
+Un punto crítico para evitar sesgos en la evaluación académica es la distinción entre registros simulados y reales:
+\begin{itemize}
+    \item \textbf{Filtro «Solo reales» (\texttt{datos='reales'}):} añade \texttt{('simulado', '=', False)} tanto al dominio de viajes como al de incidencias y posiciones GPS, permitiendo presentar en la defensa exclusivamente la telemetría de campo capturada con teléfonos.
+    \item \textbf{Contadores de transparencia:} el bloque \texttt{resumen} devuelve simultáneamente \texttt{reales} y \texttt{simulados}, habilitando cintas de advertencia automáticas cuando se incluyen datos de simulación.
+    \item \textbf{Auto-medición de rendimiento:} cada invocación de \texttt{get\_dashboard\_data()} mide su tiempo de cómputo con \texttt{time.perf\_counter()} (\texttt{calculo\_ms}) y puede persistirlo en \texttt{transporte.calidad.medicion} cuando \texttt{filtros['registrar']} está activo.
+\end{itemize}
+
+\subsection{Código Fuente Verificado de Agregación KPI (\texttt{reglas.py} y \texttt{dashboard.py})}
+
+La exactitud numérica de todos los indicadores exhibidos en Odoo descansa en el uso compartido de \texttt{reglas.calcular\_kpis\_transporte()} y \texttt{reglas.pareto()}, invocados tanto por las pruebas unitarias como por el modelo servidor \texttt{transporte.calidad.dashboard}.
+
+\begin{lstlisting}[language=Python, caption={Cálculo unificado de los 8 KPIs de transporte y Pareto en lib/reglas.py.}]
+def calcular_kpis_transporte(viajes, incidencias, dias_periodo):
+    n = len(viajes)
+    prog = sum(v['paradas_programadas'] for v in viajes)
+    atend = sum(v['paradas_atendidas'] for v in viajes)
+    punt = sum(v['paradas_puntuales'] for v in viajes)
+    con_gps = [v for v in viajes if v.get('porcentaje_fuera_corredor') is not None]
+    con_dist = [v for v in viajes if v.get('diferencia_distancia_km') is not None]
+    duraciones = [
+        v['duracion_real_min'] for v in viajes
+        if v.get('completo') and v.get('duracion_real_min') is not None
+    ]
+    por_tipo = {}
+    for inc in incidencias:
+        por_tipo[inc['tipo']] = por_tipo.get(inc['tipo'], 0) + 1
+    return {
+        'cumplimiento_rutas': {
+            'valor': porcentaje(sum(1 for v in viajes if v['cumple_ruta']), n),
+            'num': sum(1 for v in viajes if v['cumple_ruta']), 'den': n},
+        'puntualidad_paradas': {'valor': porcentaje(punt, atend), 'num': punt, 'den': atend},
+        'puntualidad_viajes': {
+            'valor': porcentaje(sum(1 for v in viajes if v['puntual']), n),
+            'num': sum(1 for v in viajes if v['puntual']), 'den': n},
+        'retraso_promedio': {
+            'valor': promedio([v['retraso_promedio_min'] for v in viajes]), 'den': n},
+        'paradas_cumplidas': {'valor': porcentaje(atend, prog), 'num': atend, 'den': prog},
+        'desviacion_ruta': {
+            'valor': promedio([v['porcentaje_fuera_corredor'] for v in con_gps]),
+            'viajes_desviados': sum(1 for v in con_gps if v.get('desviado')),
+            'max_m': max([v.get('max_desviacion_m') or 0.0 for v in con_gps], default=0.0),
+            'den': len(con_gps)},
+        'diferencia_distancia': {
+            'valor': promedio([v['diferencia_distancia_pct'] for v in con_dist]),
+            'km': promedio([v['diferencia_distancia_km'] for v in con_dist]),
+            'den': len(con_dist)},
+        'tiempo_promedio': {
+            'valor': promedio(duraciones),
+            'estimado': promedio([
+                v['duracion_estimada_min'] for v in viajes
+                if v.get('completo') and v.get('duracion_estimada_min')
+            ]),
+            'den': len(duraciones)},
+        'incidencias': {
+            'valor': len(incidencias),
+            'por_100_viajes': round(100.0 * len(incidencias) / n, 2) if n else None,
+            'por_dia': round(len(incidencias) / dias_periodo, 2) if dias_periodo else None,
+            'por_tipo': por_tipo},
+    }
+
+def pareto(conteos):
+    total = sum(conteos.values())
+    filas, acumulado = [], 0
+    for cat, n in sorted(conteos.items(), key=lambda x: (-x[1], x[0])):
+        acumulado += n
+        filas.append({
+            'categoria': cat, 'n': n,
+            'pct': porcentaje(n, total),
+            'pct_acumulado': porcentaje(acumulado, total),
+        })
+    return filas
+\end{lstlisting}
+
+\subsubsection{Agregación de KPIs de Software en \texttt{transporte\_calidad\_dashboard.py}}
+
+\begin{lstlisting}[language=Python, caption={Cálculo en vivo de los 4 KPIs de calidad de software en transporte\_calidad\_dashboard.py.}]
+@api.model
+def _kpis_software(self, filtros, desde, hasta, viajes_dominio):
+    Pos = self.env['transporte.gps.posicion'].sudo()
+    ini = datetime.combine(desde, datetime.min.time()) - timedelta(hours=12)
+    fin = datetime.combine(hasta, datetime.max.time()) + timedelta(hours=12)
+    dom_pos = [('fecha_gps', '>=', ini), ('fecha_gps', '<=', fin)]
+    if filtros.get('vehicle_id'):
+        dom_pos.append(('vehicle_id', '=', int(filtros['vehicle_id'])))
+    origen = filtros.get('datos') or 'todos'
+    if origen in ('reales', 'simulados'):
+        dom_pos.append(('simulado', '=', origen == 'simulados'))
+    total_pos = Pos.search_count(dom_pos)
+    validas = Pos.search_count(dom_pos + [('valida', '=', True)])
+
+    Log = self.env['transporte.gps.sync.log'].sudo()
+    logs = Log.search([('fecha', '>=', ini), ('fecha', '<=', fin)])
+    traidas = sum(logs.mapped('posiciones_traidas'))
+    duplicados = sum(logs.mapped('duplicados_descartados'))
+
+    Med = self.env['transporte.calidad.medicion'].sudo()
+    exactitud = Med.search([('tipo', '=', 'exactitud_sync')], limit=1)
+    tiempos = Med.search([
+        ('tipo', 'in', ('dashboard', 'mapa', 'consulta_viajes', 'prueba_rendimiento')),
+        ('fecha', '>=', fields.Datetime.now() - timedelta(days=30)),
+    ])
+    ms = tiempos.mapped('duracion_ms')
+    con_esperado = viajes_dominio.filtered(
+        lambda v: v.deteccion_correcta in ('correcta', 'incorrecta'))
+    correctas = con_esperado.filtered(lambda v: v.deteccion_correcta == 'correcta')
+    return {
+        'integridad_gps': {
+            'valor': reglas.porcentaje(validas, total_pos),
+            'num': validas, 'den': total_pos,
+            'duplicados_descartados': duplicados, 'traidas': traidas},
+        'exactitud_sync': {
+            'valor': exactitud.valor if exactitud else None,
+            'muestra': exactitud.registros if exactitud else 0,
+            'sync_ok': reglas.porcentaje(len(logs.filtered('ok')), len(logs)),
+            'syncs': len(logs)},
+        'tiempo_respuesta': {
+            'valor': reglas.promedio(ms), 'p95': reglas.percentil(ms, 95),
+            'mediciones': len(ms), 'sync_ms': reglas.promedio(logs.mapped('duracion_ms'))},
+        'deteccion_correcta': {
+            'valor': reglas.porcentaje(len(correctas), len(con_esperado)),
+            'num': len(correctas), 'den': len(con_esperado)},
+    }
+\end{lstlisting}
+
+\subsubsection{Filtros Dinámicos, Traducción de Filas y Verificación de Exactitud en \texttt{dashboard.py}}
+
+Para asegurar que las consultas del dashboard respondan consistentemente bajo cualquier combinación de fecha, ruta, unidad o filtro de origen (\texttt{todos}, \texttt{reales}, \texttt{simulados}), \texttt{transporte\_calidad\_dashboard.py} encapsula la construcción de dominios, la traducción de filas por viaje y la auditoría cruzada contra Traccar:
+
+\begin{lstlisting}[language=Python, caption={Construcción de dominios, resumen por vehículo y verificación de exactitud en transporte\_calidad\_dashboard.py.}]
+@api.model
+def _rango(self, filtros):
+    hoy = fields.Date.context_today(self)
+    hasta = (fields.Date.to_date(filtros.get('fecha_hasta'))
+             if filtros.get('fecha_hasta') else hoy)
+    desde = (fields.Date.to_date(filtros.get('fecha_desde'))
+             if filtros.get('fecha_desde') else hasta - timedelta(days=29))
+    if desde > hasta:
+        raise UserError(_('La fecha inicial no puede ser posterior a la final.'))
+    return desde, hasta
+
+@api.model
+def _dominio_viajes(self, filtros, desde, hasta):
+    dom = [('fecha_viaje', '>=', desde), ('fecha_viaje', '<=', hasta)]
+    if filtros.get('ruta_id'):
+        dom.append(('ruta_id', '=', int(filtros['ruta_id'])))
+    if filtros.get('vehicle_id'):
+        dom.append(('vehicle_id', '=', int(filtros['vehicle_id'])))
+    origen = filtros.get('datos') or 'todos'
+    if origen == 'reales':
+        dom.append(('simulado', '=', False))
+    elif origen == 'simulados':
+        dom.append(('simulado', '=', True))
+    return dom
+
+@api.model
+def _fila_kpi(self, v):
+    con_distancia = bool(v.distancia_estimada_km and v.distancia_recorrida_km)
+    return {
+        'paradas_programadas': v.total_paradas_viaje,
+        'paradas_atendidas': v.paradas_atendidas,
+        'paradas_puntuales': v.paradas_puntuales,
+        'cumple_ruta': v.cumple_ruta,
+        'puntual': v.puntual,
+        'retraso_promedio_min': v.retraso_promedio_min if v.paradas_atendidas else None,
+        'porcentaje_fuera_corredor': (
+            v.porcentaje_fuera_corredor if (v.tiene_gps and v.cantidad_posiciones) else None
+        ),
+        'desviado': v.desviado,
+        'max_desviacion_m': v.max_desviacion_m,
+        'diferencia_distancia_km': v.diferencia_distancia_km if con_distancia else None,
+        'diferencia_distancia_pct': v.diferencia_distancia_pct if con_distancia else None,
+        'completo': v.completo,
+        'duracion_real_min': v.duracion_real_min,
+        'duracion_estimada_min': v.duracion_estimada_min,
+    }
+
+@api.model
+def verificar_exactitud_sync(self, muestra=50, client=None):
+    inicio = time.perf_counter()
+    Pos = self.env['transporte.gps.posicion'].sudo()
+    Bus = self.env['fleet.vehicle'].sudo()
+    client = client or Bus._traccar_client()
+    verificadas, iguales, faltantes, distintas = 0, 0, 0, []
+    for bus in Bus.search([('traccar_device_id', '>', 0)]):
+        locales = Pos.search(
+            [('vehicle_id', '=', bus.id), ('simulado', '=', False)],
+            order='fecha_gps desc', limit=muestra)
+        if not locales:
+            continue
+        desde = min(locales.mapped('fecha_gps')) - timedelta(seconds=1)
+        hasta = max(locales.mapped('fecha_gps')) + timedelta(seconds=1)
+        remotas = {}
+        for raw in client.get_positions(
+                bus.traccar_device_id,
+                traccar_parser.formato_fecha_api(desde),
+                traccar_parser.formato_fecha_api(hasta)):
+            try:
+                p = traccar_parser.parse_posicion(raw)
+                remotas[p['traccar_position_id']] = p
+            except (ValueError, TypeError):
+                continue
+        for loc in locales:
+            verificadas += 1
+            rem = remotas.get(loc.traccar_position_id)
+            if not rem:
+                faltantes += 1
+                continue
+            if (abs(rem['latitud'] - loc.latitud) < 1e-6
+                    and abs(rem['longitud'] - loc.longitud) < 1e-6
+                    and rem['fecha_gps'] == loc.fecha_gps
+                    and abs(rem['velocidad_kmh'] - loc.velocidad_kmh) < 0.01):
+                iguales += 1
+            else:
+                distintas.append(loc.traccar_position_id)
+    if not verificadas:
+        raise UserError(_('No hay posiciones reales de Traccar para verificar.'))
+    valor = reglas.porcentaje(iguales, verificadas)
+    self.env['transporte.calidad.medicion'].registrar(
+        'exactitud_sync', (time.perf_counter() - inicio) * 1000,
+        registros=verificadas, valor=valor, ok=(iguales == verificadas))
+    return {
+        'valor': valor, 'verificadas': verificadas,
+        'iguales': iguales, 'faltantes': faltantes, 'distintas': len(distintas),
+    }
+\end{lstlisting}
+
+\subsection{Diseño Visual del Dashboard en 5 Pestañas, Inicio, Mapa de Rutas y En Vivo}
+
+Tras el rediseño visual (PR \#11) y el tercer ciclo PDCA (PR \#12), SGM-TB organiza la analítica siguiendo el principio de \textit{una pregunta por pantalla, respuesta inmediata y detalle bajo demanda}:
+
+\begin{table}[H]
+\centering
+\caption{Organización modular de las 5 pestañas del Dashboard de Calidad OWL (\texttt{dashboard.js}/\texttt{.xml}).}
+\label{tab:pestanas_dashboard}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{2.6cm} p{4.2cm} X}
+\toprule
+Pestaña & Componentes visuales & Indicadores y preguntas respondidas \\
+\midrule
+1. Resumen & Tarjetas KPI + 2 gráficos Chart.js + interruptor \textit{Fórmulas} & Presenta los 8 KPIs de transporte, Pareto de incidencias y evolución temporal; mantiene las fórmulas algebraicas ocultas hasta que el usuario las solicita (\texttt{CP-25}). \\
+\addlinespace
+2. Flota & Tabla de buses en servicio + Mapa Leaflet integrado & Muestra ubicación actual de cada bus, estado de señal, ruta en curso, paradas visitadas, retraso acumulado y desvío (el mapa se monta solo al abrir esta pestaña). \\
+\addlinespace
+3. Rutas & Tabla comparativa + gráfico por línea & Compara cumplimiento, puntualidad, retraso promedio, distancia y número de incidencias entre las distintas rutas del sistema. \\
+\addlinespace
+4. Historial & Listado reciente de viajes evaluados & Muestra los últimos 20 recorridos evaluados con resultado, puntualidad, retraso de llegada, distancia, incidencias y cinta \texttt{SIMULADO} si aplica. \\
+\addlinespace
+5. Software & 4 KPIs de calidad SW + tabla de tolerancias activas & Exhibe integridad GPS, exactitud Traccar, tiempos de respuesta ($P_{95}$), detección correcta de incidencias y tolerancias configuradas. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Pantallas Complementarias: Inicio, Mapa de Rutas, En Vivo e Informe PDF}
+
+\begin{enumerate}
+    \item \textbf{Pantalla \textit{Inicio} (\texttt{transporte.inicio}):} muestra los 4 KPIs ejecutivos de los últimos 7 días, franja de estado operativo en vivo, incidencias más frecuentes y 6 accesos rápidos filtrados dinámicamente mediante \texttt{ir.ui.menu.\_visible\_menu\_ids()} según el rol del usuario (\texttt{CP-22}, \texttt{CP-23}, \texttt{CP-26}).
+    \item \textbf{Pantalla \textit{Mapa de rutas} (\texttt{transporte.ruta.get\_mapa\_rutas}):} renderiza cada ruta con su trazado de referencia (real o polilínea de paradas), corredor permitido en metros, secuencia de paradas e indicadores históricos de cumplimiento y puntualidad (\texttt{CP-20}).
+    \item \textbf{Pantalla \textit{En vivo} (\texttt{transporte.en.vivo}, \texttt{CP-27}):} inspirada en aplicaciones de tránsito urbano (Moovit), asigna color distintivo por línea, sitúa al bus en su tramo actual, calcula la llegada estimada ($\text{ETA} = \text{hora\_planificada} + \max(0, \text{retraso\_acumulado})$) con cuenta regresiva cada segundo, refresca cada \SI{15}{s} y muestra el semáforo de confianza del dato (\texttt{alta} con GPS en vivo, \texttt{media} con señal desactualizada, \texttt{baja} según horario).
+    \item \textbf{Vistas Pivot/Graph e Informe PDF (\texttt{informe\_viaje.xml}):} proveen análisis OLAP multidimensional dentro de Odoo y exportación formal en PDF por recorrido evaluado.
+\end{enumerate}
+
+\subsubsection{Código Fuente de Construcción de Respuesta del Dashboard (\texttt{get\_dashboard\_data})}
+
+El método público \texttt{get\_dashboard\_data(filtros)} ensambla en una única llamada RPC toda la información requerida por las cinco pestañas OWL, evitando múltiples viajes de red desde el navegador:
+
+\begin{lstlisting}[language=Python, caption={Método público get\_dashboard\_data() y agregación temporal en transporte\_calidad\_dashboard.py.}]
+@api.model
+def _por_periodo(self, evaluados, incidencias, desde, hasta):
+    semanal = (hasta - desde).days > 31
+    grupos = OrderedDict()
+    for v in evaluados.sorted('fecha_viaje'):
+        clave = (v.fecha_viaje.strftime('S%G-%V') if semanal
+                 else fields.Date.to_string(v.fecha_viaje))
+        grupos.setdefault(clave, self.env['transporte.viaje'])
+        grupos[clave] |= v
+    filas = []
+    for clave, vs in grupos.items():
+        incs = incidencias.filtered(lambda i, ids=set(vs.ids): i.viaje_id.id in ids)
+        fila = self._resumen_grupo(vs, incs, 7 if semanal else 1)
+        fila['periodo'] = clave
+        filas.append(fila)
+    return {'agrupacion': 'semana' if semanal else 'dia', 'filas': filas}
+
+@api.model
+def get_dashboard_data(self, filtros=None):
+    inicio = time.perf_counter()
+    filtros = filtros or {}
+    desde, hasta = self._rango(filtros)
+    dias = (hasta - desde).days + 1
+    Viaje = self.env['transporte.viaje']
+    viajes = Viaje.search(self._dominio_viajes(filtros, desde, hasta))
+    evaluados = viajes.filtered(lambda v: v.resultado in ESTADOS_EVALUADOS)
+    incidencias = self.env['transporte.incidencia'].search(
+        self._dominio_incidencias(filtros, desde, hasta))
+    datos = {
+        'filtros': {
+            'fecha_desde': fields.Date.to_string(desde),
+            'fecha_hasta': fields.Date.to_string(hasta),
+            'ruta_id': filtros.get('ruta_id') or False,
+            'vehicle_id': filtros.get('vehicle_id') or False,
+            'datos': filtros.get('datos') or 'todos',
+        },
+        'resumen': {
+            'viajes': len(viajes),
+            'evaluados': len(evaluados),
+            'en_curso': len(viajes.filtered(lambda v: v.state == 'in_progress')),
+            'simulados': len(evaluados.filtered('simulado')),
+            'reales': len(evaluados.filtered(lambda v: not v.simulado)),
+            'cumplen': len(evaluados.filtered(lambda v: v.resultado == 'cumple')),
+            'dias': dias,
+        },
+        'tolerancias': Viaje._tolerancias(),
+        'transporte': self._kpis_transporte(evaluados, incidencias, dias),
+        'software': self._kpis_software(filtros, desde, hasta, viajes),
+        'periodos': self._por_periodo(evaluados, incidencias, desde, hasta),
+        'vehiculos': self._vehiculos(viajes),
+    }
+    ms = int((time.perf_counter() - inicio) * 1000)
+    datos['calculo_ms'] = ms
+    return datos
+\end{lstlisting}
+
+\subsection{Consultas SQL de Verificación Independiente en PostgreSQL}
+
+Para auditar que las cifras presentadas por el Dashboard coinciden exactamente con los registros en PostgreSQL 15 (\texttt{docs/METRICAS.md §4}), se ejecutan las consultas de verificación directa:
+
+\begin{lstlisting}[language=SQL, caption={Consultas SQL directas en PostgreSQL 15 para validar los KPIs del dashboard.}]
+-- 1 y 3. Cumplimiento de rutas, viajes puntuales y retraso promedio
+SELECT count(*) FILTER (WHERE cumple_ruta) * 100.0 / count(*) AS cumplimiento_pct,
+       avg(retraso_promedio_min) FILTER (WHERE paradas_atendidas > 0) AS retraso_promedio_min,
+       count(*) FILTER (WHERE puntual) * 100.0 / count(*) AS viajes_puntuales_pct
+FROM transporte_viaje
+WHERE resultado IN ('cumple', 'incumple');
+
+-- 2 y 4. Puntualidad en paradas y porcentaje de paradas cumplidas
+SELECT sum(paradas_puntuales) * 100.0 / sum(paradas_atendidas) AS puntualidad_pct,
+       sum(paradas_atendidas) * 100.0 / sum(total_paradas_viaje) AS paradas_cumplidas_pct
+FROM transporte_viaje
+WHERE resultado IN ('cumple', 'incumple');
+
+-- 8. Tabla de Pareto de incidencias con porcentaje acumulado (window function)
+SELECT tipo, count(*) AS n,
+       round(100.0 * sum(count(*)) OVER (ORDER BY count(*) DESC, tipo)
+             / sum(count(*)) OVER (), 2) AS pct_acumulado
+FROM transporte_incidencia
+WHERE estado <> 'descartada'
+GROUP BY tipo
+ORDER BY n DESC;
+
+-- SW-1 y SW-4. Integridad GPS y deteccion correcta
+SELECT count(*) FILTER (WHERE valida) * 100.0 / count(*) AS integridad_pct,
+       count(*) AS total,
+       count(*) FILTER (WHERE simulado) AS simuladas
+FROM transporte_gps_posicion;
+\end{lstlisting}
+
+\subsection{Implementación de Pantalla \textit{En vivo} y \textit{Mapa de Rutas}}
+
+\subsubsection{Cálculo de Tramo, Cuenta Regresiva y Confianza en \texttt{transporte\_en\_vivo.py}}
+
+Inspirada en aplicaciones modernas de tránsito urbano, la pantalla \textit{En vivo} (\texttt{addons/transporte\_ui/models/transporte\_en\_vivo.py}) responde en menos de dos clics dónde circula cada unidad y en cuántos minutos arribará a cada parada pendiente:
+
+\begin{lstlisting}[language=Python, caption={Cálculo de paradas, tramo actual, ETA y semáforo de confianza en transporte\_en\_vivo.py.}]
+CONFIANZA = {'con_senal': 'alta', 'sin_senal': 'media'}
+
+@api.model
+def _paradas_viaje(self, viaje):
+    retraso = max(viaje.retraso_acumulado_min or 0.0, 0.0)
+    filas, ultima_pasada = [], -1
+    for i, linea in enumerate(viaje.parada_line_ids.sorted('secuencia')):
+        fila = {
+            'secuencia': linea.secuencia, 'nombre': linea.parada_id.name,
+            'estado': linea.estado_parada,
+            'programada': self._iso(linea.hora_planificada),
+            'real': self._iso(linea.hora_llegada_real),
+            'eta': False, 'retraso': None,
+        }
+        if linea.estado_parada == 'atendida' and linea.hora_llegada_real and linea.hora_planificada:
+            fila['retraso'] = self._minutos(linea.hora_planificada, linea.hora_llegada_real)
+        if linea.estado_parada != 'pendiente':
+            ultima_pasada = i
+        elif linea.hora_planificada:
+            fila['eta'] = self._iso(linea.hora_planificada + timedelta(minutes=retraso))
+        filas.append(fila)
+    return filas, ultima_pasada
+
+@api.model
+def _bus_en_ruta(self, viaje, tolerancia):
+    bus = viaje.vehicle_id
+    paradas, ultima_pasada = self._paradas_viaje(viaje)
+    proxima = next((p for p in paradas[ultima_pasada + 1:] if p['estado'] == 'pendiente'), None)
+    con_gps = bool(bus.ultima_posicion_id)
+    retraso = viaje.retraso_acumulado_min or 0.0
+    if viaje.desviado:
+        estado = 'desviado'
+    elif retraso > tolerancia:
+        estado = 'retraso'
+    else:
+        estado = 'a_tiempo'
+    return {
+        'viaje_id': viaje.id, 'viaje': viaje.name,
+        'bus': bus.license_plate or bus.name,
+        'confianza': CONFIANZA.get(bus.estado_senal, 'baja'),
+        'senal': bus.estado_senal,
+        'lat': bus.ultima_latitud if con_gps else None,
+        'lon': bus.ultima_longitud if con_gps else None,
+        'retraso': retraso, 'estado': estado,
+        'paradas': paradas, 'tramo': ultima_pasada, 'proxima': proxima,
+    }
+\end{lstlisting}
+
+\subsubsection{Indicadores Agregados por Ruta (\texttt{transporte\_calidad/models/transporte\_ruta.py})}
+
+El método \texttt{get\_mapa\_rutas()} combina en una sola consulta la geometría de referencia (trazado de calles reales o polilínea entre paradas), el semiancho del corredor permitido y las métricas computadas vía \texttt{read\_group} sobre viajes evaluados: \texttt{viajes\_evaluados}, \texttt{cumplimiento\_pct} y \texttt{puntualidad\_pct}. De esta manera, el administrador identifica visualmente qué líneas requieren recalibración de horarios o ampliación de corredor.
+
+\subsection{Verificación Automatizada de Exactitud de Métricas e Interfaz}
+
+La confiabilidad de los cálculos y de su renderizado visual está respaldada por seis casos de prueba específicos de la matriz \texttt{docs/PLAN\_PRUEBAS.md}:
+
+\begin{table}[H]
+\centering
+\caption{Casos de prueba que validan fórmulas de KPIs, dashboard y pantallas analíticas.}
+\label{tab:pruebas_metricas_ui}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{1.4cm} p{3.8cm} X}
+\toprule
+Caso & Prueba automatizada & Criterio verificado \\
+\midrule
+CP-11 & \texttt{test\_kpis\_transporte\_formulas} y \texttt{test\_cp11\_kpis\_coinciden\_con\_registros} & Verifica contra oráculo exacto (2 viajes): cumplimiento 50\%, paradas 83,33\%, puntualidad 80\%, retraso 2,0 min, 3 incidencias. \\
+\addlinespace
+CP-20 & \texttt{test\_indicadores\_por\_ruta}, \texttt{test\_mapa\_rutas} & Comprueba agregación ponderada por paradas ($\sum \text{puntuales} / \sum \text{atendidas}$) y trazado en Mapa de rutas. \\
+\addlinespace
+CP-22 & \texttt{test\_inicio\_coincide\_con\_registros} & Valida que \textit{Inicio} muestra los mismos valores del dashboard en 7 días, lista buses en ruta y exhibe aviso de datos simulados. \\
+\addlinespace
+CP-25 & \texttt{test\_dashboard\_pestanas\_y\_formulas} & En Chromium headless recorre las 5 pestañas, activa el interruptor \textit{Fórmulas} y verifica montaje diferido del mapa en Flota. \\
+\addlinespace
+CP-26 & \texttt{test\_accesos\_principales}, \texttt{test\_inicio\_renderiza} & Verifica estructura compacta de 4 KPIs, 4 indicadores de estado y 6 accesos filtrados por rol. \\
+\addlinespace
+CP-27 & \texttt{test\_en\_vivo.py} (6 unitarias + 1 UI) & Verifica cálculo de tramo, ETA con retraso acumulado, manejo de parada omitida, confianza sin GPS y navegación lista $\rightarrow$ línea $\rightarrow$ búsqueda. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Validación de Rendimiento Extremo a Extremo del Dashboard}
+
+Según las mediciones registradas en \texttt{docs/evidencias/rendimiento\_jsonrpc.csv} bajo 60 recorridos y 8\,664 posiciones GPS, las llamadas del dashboard por JSON-RPC mantienen latencias promedio entre \SI{19,8}{ms} (ventana de 1 día) y \SI{43,4}{ms} (ventana de 7 días), con un máximo observado de \SI{48,8}{ms} en ventana de 90 días —más de 60 veces por debajo del umbral de \SI{3000}{ms} exigido por \texttt{RNF-03}.
+
+\subsection{Implementación de Pantalla \textit{Inicio} y Filtrado de Accesos por Rol}
+
+La pantalla de entrada \texttt{transporte.inicio} (\texttt{addons/transporte\_ui/models/transporte\_inicio.py}) consume directamente \texttt{transporte.calidad.dashboard.get\_dashboard\_data()} fijando una ventana móvil de los últimos 7 días, asegurando consistencia matemática absoluta entre \textit{Inicio} y el \textit{Dashboard de Calidad}. Su diseño incorpora tres salvaguardas de usabilidad y seguridad:
+\begin{enumerate}
+    \item \textbf{Coherencia numérica única:} muestra exactamente los 4 KPIs de mayor impacto ejecutivo en su primera vista (\textit{Cumplimiento de rutas}, \textit{Puntualidad}, \textit{Paradas cumplidas} y \textit{Total de incidencias}), junto a una franja de estado operativo con buses activos y conteo de recorridos reales vs. simulados.
+    \item \textbf{Filtrado estricto por permisos reales de menú:} consulta \texttt{ir.ui.menu.\_visible\_menu\_ids()} para ocultar botones de acceso administrativo (como \textit{Generar recorridos simulados} o \textit{Ajustes}) a usuarios con perfil \textit{Consulta} (\texttt{CP-23}).
+    \item \textbf{Transparencia frente a datos sintéticos:} si en la ventana de 7 días existe al menos un viaje con \texttt{simulado = True}, despliega automáticamente un aviso visible indicando la presencia de recorridos de demostración.
+\end{enumerate}
+
+\subsubsection{Detalle de las 11 Preguntas Operativas Respondidas por los Tableros}
+
+La Tabla~\ref{tab:preguntas_enunciado} mapea las interrogantes de gestión exigidas por el dominio universitario hacia la vista exacta de SGM-TB que las responde en vivo:
+
+\begin{longtable}{>{\bfseries}p{0.8cm} p{5.4cm} p{3.6cm} p{3.8cm}}
+\caption{Trazabilidad entre preguntas de negocio y visualizaciones de SGM-TB.} \label{tab:preguntas_enunciado} \\
+\toprule
+\# & Pregunta operativa del usuario & Pantalla / Pestaña & Métrica o elemento visual \\
+\midrule
+\endfirsthead
+\toprule
+\# & Pregunta operativa del usuario & Pantalla / Pestaña & Métrica o elemento visual \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+1 & ¿Dónde está cada bus ahora mismo? & \textit{En vivo} / Dashboard $\blacktriangleright$ \textit{Flota} & Mapa Leaflet + marcadores por señal. \\
+2 & ¿Cuándo llega el bus a mi parada? & \textit{En vivo} & Cuenta regresiva y ETA ajustada por retraso. \\
+3 & ¿Qué tan confiable es esa estimación? & \textit{En vivo} & Semáforo de confianza (verde/ámbar/gris). \\
+4 & ¿Las rutas cumplen su trazado? & Dashboard $\blacktriangleright$ \textit{Resumen} / \textit{Rutas} & KPI \textit{Cumplimiento de rutas} y \textit{Mapa de rutas}. \\
+5 & ¿Los buses llegan a tiempo? & Dashboard $\blacktriangleright$ \textit{Resumen} & KPI \textit{Puntualidad} y \textit{Retraso promedio}. \\
+6 & ¿Qué paradas se omiten con frecuencia? & Dashboard $\blacktriangleright$ \textit{Historial} / Viaje & KPI \textit{Paradas cumplidas} y control de paradas. \\
+7 & ¿Cuántos buses se desvían del corredor? & Dashboard $\blacktriangleright$ \textit{Flota} / \textit{Resumen} & KPI \textit{Desviación de la ruta} y máximo en metros. \\
+8 & ¿Coincide el tiempo estimado con el real? & Dashboard $\blacktriangleright$ \textit{Resumen} / \textit{Rutas} & KPI \textit{Tiempo promedio} vs. estimado. \\
+9 & ¿Cuáles son las fallas más recurrentes? & Dashboard $\blacktriangleright$ \textit{Resumen} & Gráfico de Pareto de incidencias. \\
+10 & ¿Los datos de Traccar son fieles y rápidos? & Dashboard $\blacktriangleright$ \textit{Software} & Integridad GPS, Exactitud Traccar y $P_{95}$. \\
+11 & ¿Cómo evolucionó el servicio esta semana? & Dashboard $\blacktriangleright$ \textit{Rutas} (Evolución) & Serie diaria/semanal por periodo. \\
+\end{longtable}
+
+\subsection{Código de Indicadores por Ruta y Mediciones de Software}
+
+Para documentar cómo el sistema agrega desempeño por línea en el \textit{Mapa de rutas} y registra sus propias métricas de latencia y exactitud, se incluyen las implementaciones verificadas de \texttt{transporte\_ruta.py} y \texttt{transporte\_calidad\_medicion.py}:
+
+\begin{lstlisting}[language=Python, caption={Cálculo agrupado por ruta y payload de Mapa de rutas en transporte\_calidad/models/transporte\_ruta.py.}]
+@api.depends('viaje_ids.resultado', 'viaje_ids.cumple_ruta',
+             'viaje_ids.paradas_puntuales', 'viaje_ids.paradas_atendidas')
+def _compute_indicadores_ruta(self):
+    grupos = self.env['transporte.viaje'].read_group(
+        [('ruta_id', 'in', self.ids), ('resultado', 'in', ('cumple', 'incumple'))],
+        ['ruta_id', 'paradas_puntuales:sum', 'paradas_atendidas:sum'],
+        ['ruta_id', 'cumple_ruta'], lazy=False)
+    datos = {}
+    for g in grupos:
+        d = datos.setdefault(g['ruta_id'][0], {'n': 0, 'ok': 0, 'punt': 0, 'aten': 0})
+        d['n'] += g['__count']
+        d['ok'] += g['__count'] if g['cumple_ruta'] else 0
+        d['punt'] += g['paradas_puntuales'] or 0
+        d['aten'] += g['paradas_atendidas'] or 0
+    for rec in self:
+        d = datos.get(rec.id, {'n': 0, 'ok': 0, 'punt': 0, 'aten': 0})
+        rec.viajes_evaluados = d['n']
+        rec.cumplimiento_pct = 100.0 * d['ok'] / d['n'] if d['n'] else 0.0
+        rec.puntualidad_pct = 100.0 * d['punt'] / d['aten'] if d['aten'] else 0.0
+
+@api.model
+def get_mapa_rutas(self):
+    corredor_global = float(self.env['ir.config_parameter'].sudo().get_param(
+        'transporte_calidad.ancho_corredor_m', 150))
+    return [{
+        'id': r.id, 'codigo': r.codigo, 'nombre': r.name,
+        'distancia': r.distancia_estimada_km, 'tiempo': r.tiempo_estimado_min,
+        'corredor': r.ancho_corredor_m or corredor_global,
+        'trazado_real': bool(r.trazado_referencia),
+        'trazado': [list(p) for p in r._trazado_evaluacion()],
+        'paradas': [{
+            'secuencia': l.secuencia, 'nombre': l.parada_id.name,
+            'codigo': l.parada_id.codigo, 'lat': l.parada_id.latitude,
+            'lon': l.parada_id.longitude, 'radio': l.parada_id.radio_deteccion,
+            'min': l.tiempo_desde_origen_min,
+        } for l in r.parada_ids.sorted('secuencia')],
+        'evaluados': r.viajes_evaluados,
+        'cumplimiento': round(r.cumplimiento_pct, 1),
+        'puntualidad': round(r.puntualidad_pct, 1),
+    } for r in self.search([])]
+\end{lstlisting}
+
+\subsubsection{Registro de Mediciones de Rendimiento y Exactitud (\texttt{transporte\_calidad\_medicion.py})}
+
+\begin{lstlisting}[language=Python, caption={Registro de telemetría interna de software invocable vía ORM y XML-RPC.}]
+class TransporteCalidadMedicion(models.Model):
+    _name = 'transporte.calidad.medicion'
+    _description = 'Medicion de Calidad del Software'
+    _order = 'fecha desc, id desc'
+
+    fecha = fields.Datetime(default=fields.Datetime.now, required=True, index=True)
+    tipo = fields.Selection([
+        ('dashboard', 'Calculo del dashboard'),
+        ('mapa', 'Consulta del mapa'),
+        ('consulta_viajes', 'Consulta de recorridos'),
+        ('exactitud_sync', 'Exactitud Traccar <-> Odoo'),
+        ('prueba_rendimiento', 'Prueba de rendimiento'),
+    ], required=True, index=True)
+    duracion_ms = fields.Integer(string='Duracion (ms)', group_operator='avg')
+    registros = fields.Integer(string='Registros procesados')
+    valor = fields.Float(string='Resultado', digits=(10, 2), group_operator='avg')
+    ok = fields.Boolean(string='Correcta', default=True)
+    detalle = fields.Text()
+
+    @api.model
+    def registrar(self, tipo, duracion_ms=0, registros=0, valor=0.0, ok=True, detalle=False):
+        return self.sudo().create({
+            'tipo': tipo, 'duracion_ms': int(duracion_ms),
+            'registros': int(registros), 'valor': valor, 'ok': ok, 'detalle': detalle,
+        }).id
+\end{lstlisting}
+
+\subsubsection{Evidencias de Auditoría del Dashboard e Indicadores (A7 y A8)}
+
+\begin{itemize}
+    \item \textbf{A8-01:} captura del Dashboard con el filtro \textit{Datos: Solo reales} mostrando KPIs calculados exclusivamente desde recorridos reales con teléfono.
+    \item \textbf{A8-02:} pestaña \textit{Flota} durante un recorrido activo mostrando ubicación, ruta en curso, progreso de paradas, retraso y desvío.
+    \item \textbf{A8-03:} pestaña \textit{Rutas} con comparativa entre líneas y evolución temporal diaria/semanal.
+    \item \textbf{A8-04:} gráfico de Pareto de incidencias ordenando causas de mayor a menor frecuencia y curva acumulada.
+    \item \textbf{A8-05:} comparación antes y después de registrar un nuevo recorrido comprobando actualización en vivo sin caché estático.
+    \item \textbf{A7-01:} vista Pivot de \textit{Análisis de recorridos} contrastada contra las consultas SQL de \texttt{docs/METRICAS.md §4}.
+\end{itemize}
+
+\subsection{Detalle de Componentes OWL y Gráficos en el Frontend (\texttt{dashboard.js})}
+
+La interfaz analítica del Dashboard en \texttt{addons/transporte\_calidad/static/src/js/dashboard.js} y su plantilla \texttt{dashboard.xml} implementan una arquitectura de estado reactivo sobre OWL 2 sin recargas completas de página:
+
+\begin{enumerate}
+    \item \textbf{Barra superior de filtros reactivos:}
+    \begin{itemize}
+        \item Selectores de rango temporal (\texttt{fecha\_desde}, \texttt{fecha\_hasta}), ruta (\texttt{ruta\_id}), vehículo (\texttt{vehicle\_id}) y origen de datos (\textit{Todos}, \textit{Solo reales}, \textit{Solo simulados}).
+        \item Cada cambio dispara una única petición JSON-RPC hacia \texttt{transporte.calidad.dashboard.get\_dashboard\_data}, actualizando simultáneamente tarjetas KPI, tablas, gráficos y mapa.
+    \end{itemize}
+
+    \item \textbf{Visualizaciones Chart.js integradas:}
+    \begin{itemize}
+        \item \textit{Gráfico de Pareto de incidencias:} diagrama combinado de barras descendentes (frecuencia por tipo de incidencia) y línea superpuesta de porcentaje acumulado ($0\%$--$100\%$).
+        \item \textit{Evolución temporal por periodo:} serie diaria (cuando el rango es $\le 31$ días) o semanal ISO (\texttt{S\%G-\%V} cuando supera 31 días) comparando \% de cumplimiento y \% de puntualidad.
+        \item \textit{Comparativa entre rutas:} barras agrupadas contrastando desempeño por cada línea configurada.
+    \end{itemize}
+
+    \item \textbf{Montaje perezoso del mapa en pestaña \textit{Flota}:}
+    \begin{itemize}
+        \item Siguiendo la lección del rediseño visual (PR \#11) y verificado por \texttt{CP-25}, el contenedor Leaflet del dashboard solo se instancia en el DOM cuando el usuario selecciona la pestaña \textit{Flota}, evitando cálculos de tamaño sobre nodos ocultos (\texttt{invalidateSize()}).
+    \end{itemize}
+
+    \item \textbf{Fórmulas bajo demanda:}
+    \begin{itemize}
+        \item Un interruptor explícito (\textit{Ver fórmulas}) oculta o muestra las expresiones matemáticas junto a cada KPI, manteniendo limpia la lectura ejecutiva diaria pero disponible inmediatamente para auditoría o defensa técnica.
+    \end{itemize}
+\end{enumerate}
+
+\subsubsection{Auditoría SQL Complementaria de Tiempos, Distancias y Control por Parada}
+
+Como complemento a las consultas agregadas globales de \texttt{docs/METRICAS.md §4}, las consultas siguientes permiten auditar el detalle por parada (incluyendo el ejemplo de referencia $08{:}15 \rightarrow 08{:}23 = \SI{8}{min}$) y contrastar distancias y tiempos reales vs. estimados por viaje:
+
+\begin{lstlisting}[language=SQL, caption={Consultas SQL de auditoría granular de paradas, duraciones y distancias en PostgreSQL.}]
+-- Detalle de puntualidad y retraso por parada en cada viaje
+SELECT v.name AS viaje, p.secuencia, pr.name AS parada,
+       p.hora_planificada, p.hora_llegada_real,
+       p.retraso_min, p.puntualidad, p.metodo_registro
+FROM transporte_viaje_parada p
+JOIN transporte_viaje v ON v.id = p.viaje_id
+JOIN transporte_parada pr ON pr.id = p.parada_id
+ORDER BY v.name, p.secuencia;
+
+-- Contraste de duracion y distancia estimada vs real por ruta
+SELECT r.codigo, count(v.id) AS viajes_completos,
+       round(avg(v.duracion_estimada_min)::numeric, 2) AS dur_est_min,
+       round(avg(v.duracion_real_min)::numeric, 2) AS dur_real_min,
+       round(avg(v.distancia_estimada_km)::numeric, 3) AS dist_est_km,
+       round(avg(v.distancia_recorrida_km)::numeric, 3) AS dist_real_km
+FROM transporte_viaje v
+JOIN transporte_ruta r ON r.id = v.ruta_id
+WHERE v.completo = true
+GROUP BY r.codigo
+ORDER BY r.codigo;
+\end{lstlisting}
+
+\subsubsection{Matriz de Criterios de Confianza en Pantalla \textit{En vivo}}
+
+\begin{table}[H]
+\centering
+\caption{Semáforo de confianza del dato en la pantalla \textit{En vivo} (\texttt{transporte\_en\_vivo.py}).}
+\label{tab:confianza_en_vivo}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{2.6cm} p{3.0cm} p{2.4cm} X}
+\toprule
+Estado señal & Nivel de confianza & Color visual & Significado mostrado al usuario \\
+\midrule
+\texttt{con\_senal} & \texttt{alta} & Verde & GPS en vivo ($\le \SI{5}{min}$); posición en mapa y ETA ajustada por retraso actual. \\
+\texttt{sin\_senal} & \texttt{media} & Ámbar & Señal desactualizada ($> \SI{5}{min}$); última ubicación conocida con advertencia. \\
+\texttt{sin\_datos} & \texttt{baja} & Gris & Sin reportes GPS; no dibuja marcador en el mapa y muestra «Según horario». \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Código Fuente Verificado de la Pantalla \textit{Inicio} (\texttt{transporte\_inicio.py})}
+
+Para completar la trazabilidad técnica de todas las vistas analíticas de SGM-TB, el Listado~\ref{lst:inicio_py} documenta el modelo \texttt{transporte.inicio} (\texttt{addons/transporte\_ui/models/transporte\_inicio.py}), demostrando cómo reutiliza \texttt{transporte.calidad.dashboard} y filtra los accesos directos según las reglas reales de seguridad del usuario autenticado:
+
+\begin{lstlisting}[language=Python, caption={Implementación del resumen en 7 días y accesos filtrados por rol en transporte\_inicio.py.}]
+class TransporteInicio(models.AbstractModel):
+    _name = 'transporte.inicio'
+    _description = 'Pantalla de inicio de SGM-TB'
+
+    @api.model
+    def get_inicio_data(self):
+        hoy = fields.Date.context_today(self)
+        desde = hoy - timedelta(days=6)
+        dash = self.env['transporte.calidad.dashboard'].get_dashboard_data({
+            'fecha_desde': fields.Date.to_string(desde),
+            'fecha_hasta': fields.Date.to_string(hoy),
+            'datos': 'todos',
+        })
+        visibles = self.env['ir.ui.menu']._visible_menu_ids()
+        accesos = []
+        for xmlid, titulo, desc, icono, color in self._definicion_accesos():
+            menu = self.env.ref(xmlid, raise_if_not_found=False)
+            if menu and menu.id in visibles:
+                accesos.append({
+                    'menu_id': menu.id,
+                    'action_id': menu.action.id if menu.action else False,
+                    'titulo': titulo, 'desc': desc, 'icono': icono, 'color': color,
+                })
+        return {
+            'usuario': self.env.user.name,
+            'desde': fields.Date.to_string(desde),
+            'hasta': fields.Date.to_string(hoy),
+            'resumen': dash['resumen'],
+            'transporte': dash['transporte'],
+            'software': dash['software'],
+            'vehiculos': dash['vehiculos'],
+            'accesos': accesos,
+        }
+\end{lstlisting}
+
+\subsubsection{Resumen de Beneficios Analíticos y de Usabilidad}
+
+La integración nativa de todos los indicadores dentro de Odoo 16 aporta cuatro ventajas verificables frente a soluciones externas desconectadas:
+\begin{enumerate}
+    \item \textbf{Cero latencia de sincronización ETL:} no existen exportaciones nocturnas ni conectores externos; cualquier viaje recién finalizado actualiza inmediatamente el Dashboard, \textit{Inicio} y \textit{Mapa de rutas}.
+    \item \textbf{Seguridad unificada:} el rol \textit{Usuario / Consulta} respeta las mismas reglas RBAC tanto en listados ORM como en tableros OWL y pantalla \textit{Inicio}.
+    \item \textbf{Trazabilidad bidireccional:} desde cada tarjeta o fila del historial en el dashboard, el operador puede navegar directamente al viaje, su mapa GPS, sus incidencias o su informe PDF.
+    \item \textbf{Verificabilidad matemática abierta:} el interruptor \textit{Fórmulas} y las consultas SQL en PostgreSQL permiten auditar cada número mostrado sin cajas negras.
+\end{enumerate}
+
+\subsubsection{Protocolo de Auditoría Cruzada entre Odoo y PostgreSQL}
+
+Para verificar durante la defensa técnica que ningún indicador del tablero ha sido precalculado ni maquillado, el evaluador puede ejecutar tres comprobaciones en vivo:
+\begin{enumerate}
+    \item \textbf{Variación instantánea al agregar un viaje (\texttt{A8-05}):} observar los valores del Dashboard, completar o generar un nuevo viaje con incidencia y refrescar; los porcentajes de cumplimiento, puntualidad y conteo de incidencias cambian de inmediato.
+    \item \textbf{Aislamiento de filtro \textit{Solo reales} (\texttt{A8-01}):} cambiar el selector de datos de \textit{Todos} a \textit{Solo reales} y comprobar que los recorridos simulados desaparecen de todas las tarjetas y del gráfico de Pareto.
+    \item \textbf{Conciliación SQL en consola (\texttt{A7-01}):} ejecutar las consultas de \texttt{docs/METRICAS.md §4} sobre \texttt{odoo16\_db} y confirmar que los porcentajes redondeados a dos decimales coinciden exactamente con los exhibidos en pantalla.
+\end{enumerate}
+
+\subsubsection{Estructura de Salida del Bloque de Transporte y Software (\texttt{get\_dashboard\_data})}
+
+La Tabla~\ref{tab:payload_dashboard} especifica las claves principales devueltas por el backend hacia la vista OWL del Dashboard de Calidad:
+
+\begin{table}[H]
+\centering
+\caption{Estructura JSON retornada por \texttt{transporte.calidad.dashboard.get\_dashboard\_data()}.}
+\label{tab:payload_dashboard}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{2.8cm} p{2.8cm} X}
+\toprule
+Clave JSON & Tipo de dato & Contenido analítico \\
+\midrule
+\texttt{filtros} & Objeto & Fechas normalizadas, \texttt{ruta\_id}, \texttt{vehicle\_id} y origen de datos aplicado. \\
+\texttt{opciones} & Objeto & Catálogos de rutas y buses de pasajeros para poblar selectores. \\
+\texttt{resumen} & Objeto & Totales: \texttt{viajes}, \texttt{evaluados}, \texttt{en\_curso}, \texttt{simulados}, \texttt{reales}, \texttt{cumplen}, \texttt{dias}. \\
+\texttt{tolerancias} & Objeto & Diccionario vigente de las 6 tolerancias de calidad. \\
+\texttt{transporte} & Objeto & Los 8 KPIs de transporte con numeradores, denominadores y tabla Pareto. \\
+\texttt{software} & Objeto & Los 4 KPIs de calidad del software (\texttt{integridad\_gps}, \texttt{exactitud\_sync}, \texttt{tiempo\_respuesta}, \texttt{deteccion\_correcta}). \\
+\texttt{rutas} & Lista & Resumen comparativo de cumplimiento, puntualidad, distancia e incidencias por línea. \\
+\texttt{periodos} & Objeto & Serie diaria o semanal agrupada para gráficos de tendencia. \\
+\texttt{vehiculos} & Lista & Posición, señal y progreso del viaje activo de cada bus. \\
+\texttt{historial} & Lista & Últimos 20 viajes evaluados con enlace directo y etiqueta \texttt{simulado}. \\
+\texttt{calculo\_ms} & Entero & Duración exacta del cálculo del lado servidor en milisegundos. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Alineación con la Rúbrica de Evaluación del Criterio 6}
+
+\begin{table}[H]
+\centering
+\caption{Evidencia de cumplimiento frente a la rúbrica del Criterio 6.}
+\label{tab:rubrica_c6}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{4.0cm} X p{4.2cm}}
+\toprule
+Elemento de la rúbrica & Evidencia verificada en SGM-TB & Estado \\
+\midrule
+Cálculo correcto de indicadores obligatorios & 8 KPIs de transporte y 4 de calidad SW en \texttt{lib/reglas.py} validados con pruebas unitarias y oráculos numéricos. & \checkedbox\ Verificado (\texttt{CP-11}, \texttt{CP-20}) \\
+\addlinespace
+Presentación integrada en Odoo & Dashboard OWL en 5 pestañas, Chart.js, Leaflet local, Inicio, Mapa de rutas, En vivo, Pivot/Graph e informe PDF. & \checkedbox\ Verificado (\texttt{CP-17}, \texttt{CP-25}--\texttt{27}) \\
+\addlinespace
+Datos en vivo y verificables & Consultas vivas desde PostgreSQL; cambia al registrar recorridos; verificable por SQL directo y filtro \textit{Solo reales}. & \checkedbox\ Verificado (\texttt{CP-22}, SQL §4) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%------------------------------------------------
+
+\section{Conclusiones}
+
+\begin{itemize}
+    \item El motor analítico de SGM-TB calcula en vivo los ocho indicadores de transporte y los cuatro indicadores de calidad del software directamente desde PostgreSQL 15, garantizando consistencia total entre los registros operativos y los tableros visuales.
+    \item La implementación de funciones agregadoras puras en \texttt{lib/reglas.py} con retorno seguro \texttt{None} ante denominadores nulos evita errores aritméticos y falsas lecturas en filtros sin datos.
+    \item La organización del Dashboard OWL en cinco pestañas con fórmulas bajo demanda y el diseño de la pantalla \textit{En vivo} mejoraron drásticamente la claridad y velocidad de consulta sin sacrificar profundidad analítica ni requerir herramientas externas desconectadas.
+    \item La separación transparente entre registros reales y simulados mediante filtros dedicados y contadores diferenciados protege la integridad ética y estadística de los informes presentados.
+    \item La verificación cruzada mediante pruebas automatizadas (\texttt{CP-11}, \texttt{CP-20}, \texttt{CP-22}, \texttt{CP-25}--\texttt{CP-27}) y consultas SQL directas confirma una concordancia del 100\% entre el tablero y la base de datos con tiempos de respuesta entre \SI{11}{ms} y \SI{49}{ms}.
+\end{itemize}
+
+\bibliographystyle{IEEEtran}
+\bibliography{biblio}
+\nocite{*}
+
+\end{document}
